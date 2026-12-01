@@ -1,13 +1,17 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 android {
     namespace 'com.novahome.launcher'
     compileSdk 35
     defaultConfig {
+        // Keep the installed app identity: this must remain unchanged for in-place updates.
         applicationId 'com.novahome.launcher'
-        minSdk 23
-        targetSdk 35
-        versionCode 20200
-        versionName '2.2.0'
+        minSdk 26
+        targetSdk 34
+        versionCode 20300
+        versionName '2.3.0'
     }
     signingConfigs {
         release {
@@ -28,4 +32,5 @@ android {
 }
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.documentfile:documentfile:1.0.1'
 }
