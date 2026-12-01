@@ -131,7 +131,7 @@ class FileActionEngine(context: Context) {
     private fun cleanName(value: String): String {
         val name = value.trim()
         if (name.isEmpty() || name == "." || name == ".." ||
-            name.contains('/') || name.contains('\\u0000')) {
+            name.contains('/') || name.contains('\u0000')) {
             throw IllegalArgumentException("Enter a valid file or folder name.")
         }
         return name
