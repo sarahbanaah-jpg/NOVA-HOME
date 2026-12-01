@@ -1,438 +1,410 @@
 package com.novahome.launcher;
 
 import android.app.*;
-import android.app.DownloadManager;
+import android.media.MediaPlayer;
 import android.content.*;
-import android.content.pm.*;
+import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.StatFs;
+import java.io.File;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
-import android.provider.Settings;
-import android.text.*;
+import android.provider.DocumentsContract;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import org.json.*;
-import java.io.*;
-import java.net.*;
-import java.text.DateFormat;
+import java.text.DecimalFormat;
 import java.util.*;
-import java.util.concurrent.*;
-import java.security.KeyStore;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
-import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class LauncherActivity extends Activity {
-    private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
-    private static final String SUPABASE_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
-    private static final String RELEASES_API = "https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/latest";
-    private static final String PREF = "nova_private";
-    private static final int BG=0xFF090B12, PANEL=0xFF191D2A, ACCENT=0xFFFF7298, MUTED=0xFF9DA4B5;
-    private final ExecutorService io=Executors.newSingleThreadExecutor();
-    private LinearLayout root, appGrid;
+    private static final int PICK_STORAGE=41;
+    private static final int BG=0xFF07070D, SURFACE=0xFF151321, VIOLET=0xFF9B78FF, MUTED=0xFFAAA5BD;
+    private static final String PREFS="nova_files", TREE="tree_uri";
+    private Uri treeUri, currentUri;
+    private String currentName="Storage";
+    private LinearLayout root, list, content, browserTools, homePanel, dock, playerBar;
+    private MediaPlayer mediaPlayer;
+    private TextView playerTitle, playerToggle;
+    private String activePage="Home", categoryFilter="";
     private EditText search;
-    private ArrayList<ResolveInfo> apps=new ArrayList<>();
-    private TextView statusText;
-    private long downloadId=-1;
-    private BroadcastReceiver downloadReceiver;
+    private TextView pathText, storageText, emptyText;
+    private final ArrayList<Entry> entries=new ArrayList<>();
+    private UpdateManager updateManager;
+    private BetaAccessManager betaAccess;
+    private boolean shellInitialized=false;
+    private static class Entry {
+        Uri uri; String name,mime; boolean directory; long size;
+        Entry(Uri u,String n,String m,boolean d,long s){uri=u;name=n;mime=m;directory=d;size=s;}
+    }
 
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        buildHome(); loadApps();
-        registerDownloadReceiver();
+        betaAccess=new BetaAccessManager(this);
+        showAccessGate("Checking your beta licence…");
+        betaAccess.restore(this::handleAccessResult);
+    }
+    private void handleAccessResult(JSONObject result){
+        if(isFinishing())return;
+        if(result.optBoolean("allowed",false)){initializeMainApp();return;}
+        String message=result.optString("error","");
+        if(!message.isEmpty()&&message.toLowerCase(Locale.ROOT).contains("session"))betaAccess.signOut();
+        showAccessGate(message.isEmpty()?accessMessage(result.optString("status","not_requested")):message);
+    }
+    private String accessMessage(String status){
+        if("pending".equals(status))return "Your beta request is waiting for developer approval.";
+        if("rejected".equals(status))return "Your beta request was not approved. You may submit another request.";
+        if("revoked".equals(status))return "Your beta licence has been revoked. Contact the developer.";
+        if("expired".equals(status))return "Your beta licence has expired. Request access again.";
+        if("device_limit".equals(status))return "Your approved device limit has been reached. Contact the developer.";
+        return "Sign in or create an account to request NOVA FILES beta access.";
+    }
+    private void initializeMainApp(){
+        if(shellInitialized)return;shellInitialized=true;
+        String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
+        if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
+        buildShell();
+        updateManager=new UpdateManager(this,new UpdateManager.Listener(){
+            public void onMessage(String message){toast(message);}
+            public void onUpdateAvailable(String version,String notes,Runnable download){
+                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES update "+version+" available")
+                    .setMessage(notes).setNegativeButton("Later",null).setPositiveButton("Download update",(d,w)->download.run()).show();
+            }
+        });
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
+        if(treeUri==null) chooseStorage(); else refresh();
+        updateManager.showWhatsNewIfNeeded();
+        new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
+    }
+    private void showAccessGate(String message){
+        root=vertical();root.setPadding(dp(24),dp(28),dp(24),dp(20));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF0C0916,0xFF1A0D28}));
+        setContentView(root);
+        TextView brand=text("NOVA FILES",27,Color.WHITE,true);root.addView(brand);
+        TextView sub=text("PRIVATE BETA · DEVELOPER APPROVAL",10,0xFFC9B6FF,true);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
+        TextView status=text(message,13,0xFFE0D8EC,false);status.setPadding(0,dp(20),0,dp(14));root.addView(status);
+        if(betaAccess.isSignedIn()){
+            TextView account=text("Signed in as "+getSharedPreferences("nova_beta_session",0).getString("email",""),11,0xFFB7AEC9,false);
+            root.addView(account);
+            TextView request=action("Request / refresh beta access");
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(48));rp.topMargin=dp(16);root.addView(request,rp);
+            request.setOnClickListener(v->{request.setEnabled(false);betaAccess.call("request",new JSONObject(),r->{request.setEnabled(true);handleAccessResult(r);});});
+            TextView refresh=action("Check approval status");
+            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(46));fp.topMargin=dp(9);root.addView(refresh,fp);
+            refresh.setOnClickListener(v->betaAccess.call("status",new JSONObject(),this::handleAccessResult));
+            if("leonelsquare7@gmail.com".equalsIgnoreCase(getSharedPreferences("nova_beta_session",0).getString("email",""))){
+                TextView admin=action("Developer approval console");
+                LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(46));ap.topMargin=dp(9);root.addView(admin,ap);
+                admin.setOnClickListener(v->showBetaAdminPanel());
+            }
+            TextView signout=action("Sign out");
+            LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(44));op.topMargin=dp(9);root.addView(signout,op);
+            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA FILES beta access.");});
+        }else{
+            EditText email=new EditText(this);email.setSingleLine(true);email.setTextColor(Color.WHITE);email.setHintTextColor(0xFF9F96B2);email.setHint("Email address");email.setInputType(33);email.setPadding(dp(14),0,dp(14),0);email.setBackground(panel(0x44211B30,0x667D65B9,16));
+            root.addView(email,new LinearLayout.LayoutParams(-1,dp(50)));
+            EditText password=new EditText(this);password.setSingleLine(true);password.setTextColor(Color.WHITE);password.setHintTextColor(0xFF9F96B2);password.setHint("Password (minimum 8 characters)");password.setInputType(129);password.setPadding(dp(14),0,dp(14),0);password.setBackground(panel(0x44211B30,0x667D65B9,16));
+            LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(50));pp.topMargin=dp(10);root.addView(password,pp);
+            TextView login=action("Sign in");
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(16);root.addView(login,lp);
+            login.setOnClickListener(v->authenticateGate(email,password,false));
+            TextView signup=action("Create beta account");
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(48));cp.topMargin=dp(9);root.addView(signup,cp);
+            signup.setOnClickListener(v->authenticateGate(email,password,true));
+            root.addView(text("New accounts may need email confirmation before signing in.",10,0xFFAAA0B9,false));
+        }
+    }
+    private void authenticateGate(EditText email,EditText password,boolean create){
+        String e=email.getText().toString().trim(),p=password.getText().toString();
+        if(e.isEmpty()||p.length()<8){toast("Enter a valid email and a password of at least 8 characters.");return;}
+        showAccessGate(create?"Creating your beta account…":"Signing in…");
+        betaAccess.authenticate(e,p,create,result->{
+            if(result.optBoolean("allowed",false)){initializeMainApp();return;}
+            String error=result.optString("error","");
+            if(result.optBoolean("signup_pending",false)){showAccessGate(error);return;}
+            if(result.optBoolean("authenticated",false)){handleAccessResult(result);return;}
+            showAccessGate(error.isEmpty()? "Sign-in failed. Check your details and try again.":error);
+        });
+    }
+    private void showBetaAdminPanel(){
+        betaAccess.call("admin_list",new JSONObject(),result->{
+            JSONArray rows=result.optJSONArray("licenses");
+            if(rows==null){toast(result.optString("error","Could not load beta requests."));return;}
+            if(rows.length()==0){new AlertDialog.Builder(this).setTitle("Beta approvals").setMessage("No beta access requests yet.").setPositiveButton("OK",null).show();return;}
+            String[] labels=new String[rows.length()];for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);labels[i]=item.optString("email")+" · "+item.optString("status");}
+            new AlertDialog.Builder(this).setTitle("Beta tester requests").setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index))).setNegativeButton("Close",null).show();
+        });
+    }
+    private void showBetaDecision(JSONObject item){
+        String id=item.optString("user_id","");String email=item.optString("email","Tester");
+        String[] choices={"Approve for 90 days (2 devices)","Reject request","Revoke licence"};
+        new AlertDialog.Builder(this).setTitle(email).setItems(choices,(d,w)->{
+            String action=w==0?"approve":w==1?"reject":"revoke";
+            JSONObject payload=new JSONObject();try{payload.put("user_id",id);payload.put("expiry_days",90);payload.put("max_devices",2);}catch(Exception ignored){}
+            betaAccess.call(action,payload,result->{toast(result.optBoolean("ok",false)?"Beta licence "+action+"d.":result.optString("error","Action failed."));showBetaAdminPanel();});
+        }).setNegativeButton("Cancel",null).show();
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
-    private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
-    private TextView label(String s,int size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+    private GradientDrawable panel(int color,int stroke,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+    }
+    private TextView text(String value,int size,int color,boolean bold){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);
         if(bold)t.setTypeface(Typeface.create("sans-serif-medium",0));return t;
     }
-    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
-    private TextView action(String s){TextView t=label(s,14,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(13),dp(14),dp(13));t.setBackground(shape(PANEL,18));return t;}
-    private void buildHome(){
-        root=column();
-        root.setPadding(dp(18),dp(18),dp(18),dp(12));
-        GradientDrawable wallpaper=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xFF17243B,0xFF101827,0xFF242039,0xFF111722});
-        root.setBackground(wallpaper);
-        setContentView(root);
-
-        LinearLayout top=new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand=label("nova",23,Color.WHITE,true);
-        brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
-        TextView menu=label("•••",21,Color.WHITE,true);
-        menu.setGravity(Gravity.CENTER);
-        menu.setBackground(glassShape(0x33FFFFFF,0x44FFFFFF,30));
-        menu.setOnClickListener(v->showMenu());
-        top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(42)));
-        root.addView(top);
-
-        TextView greeting=label(greetingText(),13,0xFFCBD3E1,true);
-        greeting.setPadding(dp(2),dp(23),0,0);
-        root.addView(greeting);
-
-        TextClock clock=new TextClock(this);
-        clock.setFormat12Hour("h:mm");
-        clock.setFormat24Hour("HH:mm");
-        clock.setTextSize(58);
-        clock.setTextColor(Color.WHITE);
-        clock.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
-        clock.setIncludeFontPadding(false);
-        clock.setPadding(0,dp(1),0,0);
-        root.addView(clock);
-
-        TextClock date=new TextClock(this);
-        date.setFormat12Hour("EEEE, d MMMM");
-        date.setFormat24Hour("EEEE, d MMMM");
-        date.setTextSize(14);
-        date.setTextColor(0xFFD0D7E4);
-        date.setPadding(dp(2),dp(2),0,dp(19));
-        root.addView(date);
-
-        LinearLayout info=new LinearLayout(this);
-        info.setGravity(Gravity.CENTER_VERTICAL);
-        info.setPadding(dp(15),dp(13),dp(15),dp(13));
-        info.setBackground(glassShape(0x332B3549,0x44FFFFFF,22));
-        LinearLayout infoText=column();
-        TextView infoTitle=label("A little space for everything",14,Color.WHITE,true);
-        TextView infoSub=label("Your apps, right where you need them",11,0xFFBBC5D5,false);
-        infoText.addView(infoTitle);infoText.addView(infoSub);
-        info.addView(infoText,new LinearLayout.LayoutParams(0,-2,1));
-        TextView sparkle=label("✦",24,0xFFBBD7FF,true);
-        sparkle.setGravity(Gravity.CENTER);
-        info.addView(sparkle,new LinearLayout.LayoutParams(dp(34),dp(34)));
-        root.addView(info);
-
-        search=new EditText(this);
-        search.setSingleLine(true);
-        search.setTextColor(Color.WHITE);
-        search.setHintTextColor(0xFFD0D7E4);
-        search.setHint("Search apps");
-        search.setTextSize(14);
-        search.setCompoundDrawablePadding(dp(10));
-        search.setPadding(dp(16),0,dp(16),0);
-        search.setBackground(glassShape(0x44FFFFFF,0x55FFFFFF,26));
-        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(50));
-        searchParams.topMargin=dp(13);
-        root.addView(search,searchParams);
-
-        LinearLayout section=new LinearLayout(this);
-        section.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading=label("All apps",16,Color.WHITE,true);
-        section.addView(heading,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView hint=label("A–Z  ›",11,0xFFBBC5D5,true);
-        section.addView(hint);
-        section.setOnClickListener(v->showAppDrawer());
-        applyFlowFeedback(section);
-        hint.setOnClickListener(v->showAppDrawer());
-        LinearLayout.LayoutParams sectionParams=new LinearLayout.LayoutParams(-1,-2);
-        sectionParams.topMargin=dp(9);
-        root.addView(section,sectionParams);
-
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        appGrid=new LinearLayout(this);
-        appGrid.setOrientation(1);
-        scroll.addView(appGrid);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-
-        LinearLayout dock=new LinearLayout(this);
-        dock.setGravity(Gravity.CENTER);
-        dock.setPadding(dp(7),dp(7),dp(7),dp(7));
-        dock.setBackground(glassShape(0x552C3548,0x66FFFFFF,30));
-        addDockItem(dock,"⚙","Settings",()->showSettings());
-        addDockItem(dock,"◎","Account",()->showAccount());
-        addDockItem(dock,"↻","Updates",()->checkUpdates(true));
-        root.addView(dock,new LinearLayout.LayoutParams(-1,dp(62)));
-
+    private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    private void buildShell(){
+        root=vertical();root.setPadding(dp(18),dp(14),dp(18),dp(10));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF090811,0xFF170D22});
+        root.setBackground(bg);setContentView(root);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout brand=vertical();
+        brand.addView(text("NOVA FILES",23,Color.WHITE,true));
+        brand.addView(text("Your storage. Everything organised.",11,0xFFB7AEC9,false));
+        top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(44)));
+        menu.setOnClickListener(v->showMenu());root.addView(top);
+        content=vertical();LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1);cp.topMargin=dp(14);root.addView(content,cp);
+        homePanel=vertical();homePanel.setPadding(dp(16),dp(16),dp(16),dp(14));
+        homePanel.setBackground(panel(0x55251A3A,0x777D5BC4,24));
+        LinearLayout summary=new LinearLayout(this);summary.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout labels=vertical();labels.addView(text("STORAGE OVERVIEW",10,0xFFD8C8FF,true));
+        storageText=text("Choose internal storage or an SD card",14,Color.WHITE,true);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(7);labels.addView(storageText,slp);
+        labels.addView(text("Internal storage and removable storage",10,0xFFB5ABC9,false));
+        summary.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        StorageRing ring=new StorageRing();summary.addView(ring,new LinearLayout.LayoutParams(dp(88),dp(88)));
+        homePanel.addView(summary);
+        LinearLayout quick= new LinearLayout(this);quick.setGravity(Gravity.CENTER_VERTICAL);quick.setPadding(0,dp(14),0,0);
+        addCategoryTile(quick,"▧","Photos","image/");
+        addCategoryTile(quick,"▷","Videos","video/");
+        addCategoryTile(quick,"♫","Music","audio/");
+        addCategoryTile(quick,"▤","Documents","application/");
+        homePanel.addView(quick);
+        content.addView(homePanel);
+        LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,dp(14),0,dp(6));
+        pathText=text("Recent files",17,Color.WHITE,true);titleRow.addView(pathText,new LinearLayout.LayoutParams(0,dp(36),1));
+        TextView change=text("STORAGE",10,0xFFD7C6FF,true);change.setGravity(Gravity.CENTER);titleRow.addView(change,new LinearLayout.LayoutParams(dp(76),dp(36)));change.setOnClickListener(v->chooseStorage());
+        content.addView(titleRow);
+        browserTools=new LinearLayout(this);browserTools.setGravity(Gravity.CENTER_VERTICAL);browserTools.setPadding(0,dp(4),0,dp(8));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF9F96B2);
+        search.setHint("Search files and folders");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);
+        search.setBackground(panel(0x44211B30,0x667D65B9,24));
+        browserTools.addView(search,new LinearLayout.LayoutParams(0,dp(46),1));
+        TextView add=action("+");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(46),dp(46));ap.leftMargin=dp(8);browserTools.addView(add,ap);add.setOnClickListener(v->createFolder());
+        content.addView(browserTools);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        list=vertical();scroll.addView(list);content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        playerBar=new LinearLayout(this);playerBar.setGravity(Gravity.CENTER_VERTICAL);playerBar.setPadding(dp(12),dp(6),dp(8),dp(6));
+        playerBar.setBackground(panel(0x662B1D3A,0x997E5AB5,18));playerBar.setVisibility(View.GONE);
+        playerTitle=text("Now playing",11,Color.WHITE,true);playerBar.addView(playerTitle,new LinearLayout.LayoutParams(0,dp(38),1));
+        playerToggle=action("Ⅱ");playerBar.addView(playerToggle,new LinearLayout.LayoutParams(dp(42),dp(38)));
+        playerToggle.setOnClickListener(v->togglePlayback());
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(8);root.addView(playerBar,pp);
+        dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(7),dp(7),dp(7),dp(7));
+        dock.setBackground(panel(0x55231B35,0x887F66B9,25));
+        addDockItem("⌂","Home");addDockItem("▤","Files");addDockItem("◈","Categories");addDockItem("⚙","Settings");
+        LinearLayout.LayoutParams dp0=new LinearLayout.LayoutParams(-1,-2);dp0.topMargin=dp(10);root.addView(dock,dp0);
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
-            public void onTextChanged(CharSequence s,int st,int b,int c){renderApps(s.toString());}
+            public void onTextChanged(CharSequence s,int st,int before,int count){render(s.toString());}
             public void afterTextChanged(Editable e){}
         });
+        selectPage("Home");
     }
-    private GradientDrawable glassShape(int fill,int stroke,int radius){
-        GradientDrawable d=shape(fill,radius);
-        d.setStroke(dp(1),stroke);
-        return d;
+    private void addCategoryTile(LinearLayout row,String glyph,String label,String filter){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
+        TextView icon=text(glyph,21,0xFFE2D4FF,true);icon.setGravity(Gravity.CENTER);
+        tile.addView(icon);TextView name=text(label,9,0xFFE5DDF2,true);name.setGravity(Gravity.CENTER);tile.addView(name);
+        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
     }
-    private String greetingText(){
-        int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        if(hour<12)return "Good morning";
-        if(hour<18)return "Good afternoon";
-        return "Good evening";
+    private void addDockItem(String glyph,String label){
+        LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setPadding(dp(7),dp(5),dp(7),dp(5));
+        TextView icon=text(glyph,19,0xFFDACBFF,true);icon.setGravity(Gravity.CENTER);item.addView(icon);
+        TextView caption=text(label,9,0xFFB9AFCB,true);caption.setGravity(Gravity.CENTER);item.addView(caption);
+        dock.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        item.setOnClickListener(v->{if(label.equals("Settings")){showSettings();return;}if(label.equals("Categories"))categoryFilter="";if(label.equals("Files"))categoryFilter="";selectPage(label);render(search.getText().toString());});
     }
-    private void addDockItem(LinearLayout dock,String symbol,String title,Runnable action){
-        LinearLayout item=column();
-        item.setGravity(Gravity.CENTER);
-        TextView icon=label(symbol,20,Color.WHITE,true);
-        icon.setGravity(Gravity.CENTER);
-        item.addView(icon,new LinearLayout.LayoutParams(-1,dp(27)));
-        TextView caption=label(title,10,0xFFE1E6EF,true);
-        caption.setGravity(Gravity.CENTER);
-        item.addView(caption,new LinearLayout.LayoutParams(-1,dp(17)));
-        item.setOnClickListener(v->action.run());
-        dock.addView(item,new LinearLayout.LayoutParams(0,-1,1));
+    private void selectPage(String page){
+        activePage=page;homePanel.setVisibility(page.equals("Home")?View.VISIBLE:View.GONE);
+        browserTools.setVisibility(page.equals("Settings")?View.GONE:View.VISIBLE);
+        if(page.equals("Home")){pathText.setText("Recent files");categoryFilter="";}
+        else if(page.equals("Files"))pathText.setText(currentName);
+        else if(page.equals("Categories"))pathText.setText(categoryFilter.isEmpty()?"Browse by category":"Category · "+categoryFilter.replace("/",""));
+        else pathText.setText("Settings");
     }
-    // Elastic touch feedback inspired by ColorOS 17 Living Flow.
-    private void applyFlowFeedback(View view){
-        view.setOnTouchListener((v,event)->{
-            if(event.getAction()==MotionEvent.ACTION_DOWN){
-                v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(95)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            }else if(event.getAction()==MotionEvent.ACTION_UP || event.getAction()==MotionEvent.ACTION_CANCEL){
-                v.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
-            }
-            return false;
-        });
-    }
-    // Dedicated full-screen A–Z drawer with its own live search.
-    private void showAppDrawer(){
-        Dialog dialog=new Dialog(this);
-        LinearLayout page=column();
-        page.setPadding(dp(20),dp(22),dp(20),dp(16));
-        page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xFF18263A,0xFF0B111D,0xFF201D35}));
-        LinearLayout header=new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label("Your apps",25,Color.WHITE,true);
-        header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView close=label("×",30,Color.WHITE,false);
-        close.setGravity(Gravity.CENTER);
-        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        page.addView(header);
-        TextView subtitle=label("Everything in one place",12,0xFFBBC7D8,false);
-        subtitle.setPadding(dp(2),0,0,dp(14));
-        page.addView(subtitle);
-        EditText filter=new EditText(this);
-        filter.setSingleLine(true);filter.setTextColor(Color.WHITE);
-        filter.setHintTextColor(0xFFD0D7E4);filter.setHint("Search all apps");
-        filter.setTextSize(14);filter.setPadding(dp(16),0,dp(16),0);
-        filter.setBackground(glassShape(0x33FFFFFF,0x66FFFFFF,25));
-        page.addView(filter,new LinearLayout.LayoutParams(-1,dp(50)));
-        ScrollView list=new ScrollView(this);
-        list.setFillViewport(false);list.setVerticalScrollBarEnabled(false);
-        LinearLayout drawerGrid=column();list.addView(drawerGrid);
-        LinearLayout.LayoutParams listParams=new LinearLayout.LayoutParams(-1,0,1);
-        listParams.topMargin=dp(12);page.addView(list,listParams);
-        LinearLayout previousGrid=appGrid;
-        appGrid=drawerGrid;
-        renderApps("");
-        filter.addTextChangedListener(new TextWatcher(){
-            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
-            public void onTextChanged(CharSequence s,int st,int before,int count){renderApps(s.toString());}
-            public void afterTextChanged(Editable e){}
-        });
-        close.setOnClickListener(v->dialog.dismiss());
-        applyFlowFeedback(close);
-        dialog.setContentView(page);
-        dialog.setOnDismissListener(d->appGrid=previousGrid);
-        dialog.show();
-        if(dialog.getWindow()!=null){
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout(-1,-1);
-            dialog.getWindow().setWindowAnimations(android.R.style.Animation_Activity);
-        }
-    }
-    private void loadApps(){
-        Intent i=new Intent(Intent.ACTION_MAIN,null);i.addCategory(Intent.CATEGORY_LAUNCHER);
-        PackageManager pm=getPackageManager();apps=new ArrayList<>(pm.queryIntentActivities(i,0));
-        Collections.sort(apps,(a,b)->a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString()));
-        renderApps(search==null?"":search.getText().toString());
-    }
-    private void renderApps(String q){
-        if(appGrid==null)return;appGrid.removeAllViews();PackageManager pm=getPackageManager();String needle=q==null?"":q.trim().toLowerCase(Locale.ROOT);
-        int col=0;LinearLayout row=null;
-        for(ResolveInfo info:apps){
-            String name=info.loadLabel(pm).toString();if(!name.toLowerCase(Locale.ROOT).contains(needle))continue;
-            if(col%4==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);appGrid.addView(row,new LinearLayout.LayoutParams(-1,-2));}
-            LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(10),dp(3),dp(10));
-            ImageView icon=new ImageView(this);
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            icon.setPadding(dp(7),dp(7),dp(7),dp(7));
-            icon.setBackground(glassShape(0x22FFFFFF,0x33FFFFFF,17));
-            try{icon.setImageDrawable(info.loadIcon(pm));}catch(Exception ignored){}
-            tile.addView(icon,new LinearLayout.LayoutParams(dp(54),dp(54)));
-            TextView title=label(name,11,Color.WHITE,false);title.setGravity(Gravity.CENTER);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,dp(25));tp.topMargin=dp(5);tile.addView(title,tp);
-            applyFlowFeedback(tile);
-            tile.setAlpha(0f);
-            tile.setTranslationY(dp(12));
-            tile.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(col*12,180)).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            tile.setOnClickListener(v->{try{
-                Intent launch=new Intent(Intent.ACTION_MAIN);
-                launch.addCategory(Intent.CATEGORY_LAUNCHER);
-                launch.setComponent(new ComponentName(info.activityInfo.packageName,info.activityInfo.name));
-                if(Build.VERSION.SDK_INT>=23 && v.getWidth()>0 && v.getHeight()>0){
-                    android.app.ActivityOptions options=android.app.ActivityOptions.makeScaleUpAnimation(v,0,0,v.getWidth(),v.getHeight());
-                    startActivity(launch,options.toBundle());
-                }else startActivity(launch);
-            }catch(Exception e){toast("Unable to open this app.");}});
-            tile.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"App info","Uninstall"},(d,w)->{Intent x=w==0?new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+info.activityInfo.packageName)):new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+info.activityInfo.packageName));startActivity(x);}).show();return true;});
-            row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));col++;
-        }
-        if(col==0){TextView empty=label("No apps found",14,MUTED,false);empty.setPadding(0,dp(25),0,0);appGrid.addView(empty);}
-    }
-    private void showMenu(){String[] a={"Settings","Account / Sign in","Check for updates","Wallpaper","Choose default home app","Refresh apps"};
-        new AlertDialog.Builder(this).setTitle("NOVA HOME").setItems(a,(d,w)->{switch(w){case 0:showSettings();break;case 1:showAccount();break;case 2:checkUpdates(true);break;case 3:try{startActivity(new Intent(Intent.ACTION_SET_WALLPAPER));}catch(Exception e){}break;case 4:try{startActivity(new Intent("android.settings.HOME_SETTINGS"));}catch(Exception e){startActivity(new Intent(Settings.ACTION_SETTINGS));}break;case 5:loadApps();break;}}).show();}
     private void showSettings(){
-        LinearLayout box=column();box.setPadding(dp(4),dp(4),dp(4),dp(4));
-        String[] opts={"Account and sign-in","Check for app updates","Refresh application list","Wallpaper and home screen","Choose NOVA as default launcher","About NOVA HOME"};
-        new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{switch(w){case 0:showAccount();break;case 1:checkUpdates(true);break;case 2:loadApps();toast("App list refreshed");break;case 3:startActivity(new Intent(Intent.ACTION_SET_WALLPAPER));break;case 4:try{startActivity(new Intent("android.settings.HOME_SETTINGS"));}catch(Exception e){startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}break;case 5:new AlertDialog.Builder(this).setTitle("NOVA HOME").setMessage("Version 1.3.0\nA native Android home-screen launcher.\n\nPackage: com.novahome.launcher\nUpdates are delivered through GitHub Releases.").setPositiveButton("OK",null).show();break;}}).show();
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES"};
+        new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
+            if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
+            else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
+            else new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+        }).show();
     }
-    private void showAccount(){
-        String email=getSharedPreferences(PREF,0).getString("email",null);
-        String savedToken=decryptValue(getSharedPreferences(PREF,0).getString("access_token_enc",null));
-        if(email!=null && savedToken!=null && !savedToken.isEmpty()){new AlertDialog.Builder(this).setTitle("NOVA account").setMessage("Signed in as\n"+email).setPositiveButton("Sign out",(d,w)->{getSharedPreferences(PREF,0).edit().clear().apply();toast("Signed out");}).setNegativeButton("Close",null).show();return;}
-        LinearLayout form=column();form.setPadding(dp(8),dp(8),dp(8),0);
-        EditText em=new EditText(this);em.setSingleLine(true);em.setHint("Email address");em.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);form.addView(em);
-        EditText pw=new EditText(this);pw.setSingleLine(true);pw.setHint("Password");pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(pw);
-        new AlertDialog.Builder(this).setTitle("NOVA account").setMessage("Sign in or create an account using Supabase.").setView(form)
-          .setPositiveButton("Sign in",(d,w)->auth(em.getText().toString().trim(),pw.getText().toString(),false))
-          .setNeutralButton("Create account",(d,w)->auth(em.getText().toString().trim(),pw.getText().toString(),true))
-          .setNegativeButton("Cancel",null).show();
-    }
-    private String encryptValue(String value){
-        if(value==null||value.isEmpty())return "";
-        try{
-            KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-            SecretKey key=(SecretKey)ks.getKey("nova_auth_key",null);
-            if(key==null){
-                KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-                kg.init(new KeyGenParameterSpec.Builder("nova_auth_key",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build());
-                key=kg.generateKey();
-            }
-            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key);
-            byte[] encrypted=cipher.doFinal(value.getBytes("UTF-8"));
-            return Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted,Base64.NO_WRAP);
-        }catch(Exception e){return "";}
-    }
-    private String decryptValue(String stored){
-        if(stored==null||stored.isEmpty())return null;
-        try{
-            String[] parts=stored.split(":",2);if(parts.length!=2)return null;
-            KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-            SecretKey key=(SecretKey)ks.getKey("nova_auth_key",null);
-            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
-            return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
-        }catch(Exception e){return null;}
-    }
-    private void auth(String email,String password,boolean signup){
-        if(email.isEmpty()||password.length()<6){toast("Enter a valid email and a password of at least 6 characters.");return;}
-        io.execute(()->{try{
-            String endpoint=SUPABASE_URL+"/auth/v1/"+(signup?"signup":"token?grant_type=password");
-            JSONObject body=new JSONObject();body.put("email",email);body.put("password",password);
-            JSONObject res=postJson(endpoint,body);
-            String accessToken=res.optString("access_token","");
-            if(!accessToken.isEmpty()){
-                String encrypted=encryptValue(accessToken);
-                if(encrypted.isEmpty())throw new Exception("Could not securely store the sign-in session on this device.");
-                getSharedPreferences(PREF,0).edit()
-                    .putString("email",email)
-                    .putString("access_token_enc",encrypted)
-                    .remove("access_token")
-                    .apply();
-                runOnUiThread(()->toast(signup?"Account created and signed in.":"Signed in successfully."));
-            }else if(signup && (res.has("id") || res.has("identities"))){
-                runOnUiThread(()->toast("Account created. Confirm your email if requested, then sign in."));
-            }else{
-                runOnUiThread(()->toast("Authentication response did not contain a valid session."));
-            }
-        }catch(Exception e){String msg=e.getMessage()==null?"Network error":e.getMessage();runOnUiThread(()->new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK",null).show());}});
-    }
-    private JSONObject postJson(String url,JSONObject data)throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setDoOutput(true);
-        c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("apikey",SUPABASE_KEY);
-        c.getOutputStream().write(data.toString().getBytes("UTF-8"));int code=c.getResponseCode();InputStream in=code<400?c.getInputStream():c.getErrorStream();
-        String result=read(in);c.disconnect();JSONObject json=new JSONObject(result);if(code>=400)throw new Exception(json.optString("msg",json.optString("message",json.optString("error_description","Sign-in failed ("+code+")"))));return json;
-    }
-    private String read(InputStream in)throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);return b.toString("UTF-8");}
-    private void checkUpdates(boolean showNoUpdate){
-        toast("Checking for updates…");
-        io.execute(()->{try{
-            HttpURLConnection c=(HttpURLConnection)new URL(RELEASES_API).openConnection();
-            c.setConnectTimeout(12000);c.setReadTimeout(12000);
-            c.setRequestProperty("Accept","application/vnd.github+json");
-            JSONObject release=new JSONObject(read(c.getInputStream()));c.disconnect();
-            String tag=release.optString("tag_name","");
-            JSONArray assets=release.optJSONArray("assets");String apk=null;
-            if(assets!=null)for(int i=0;i<assets.length();i++){
-                JSONObject a=assets.getJSONObject(i);
-                if(a.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")){
-                    apk=a.optString("browser_download_url");break;
-                }
-            }
-            final String url=apk;final String version=tag;
-            final String notes=release.optString("body","No release notes provided.");
-            runOnUiThread(()->{
-                if(url==null){if(showNoUpdate)toast("No APK release is available yet.");return;}
-                String latest=version.replaceFirst("^[vV]","");
-                String installedVersion="1.0.0";
-                try{
-                    PackageInfo current=getPackageManager().getPackageInfo(getPackageName(),0);
-                    if(current.versionName!=null)installedVersion=current.versionName;
-                }catch(Exception ignored){}
-                if(compareVersions(latest,installedVersion)<=0){
-                    if(showNoUpdate)toast("NOVA HOME is up to date.");return;
-                }
-                new AlertDialog.Builder(this).setTitle("NOVA HOME update "+version)
-                    .setMessage(notes+"\n\nDownload and install this update?")
-                    .setPositiveButton("Download",(d,w)->downloadUpdate(url,version))
-                    .setNegativeButton("Later",null).show();
-            });
-        }catch(Exception e){
-            runOnUiThread(()->toast("Could not check updates. Check your internet connection."));
-        }});
-    }
-    private int compareVersions(String a,String b){
-        try{
-            String[] x=a.split("\\."),y=b.split("\\.");
-            for(int i=0;i<Math.max(x.length,y.length);i++){
-                int p=i<x.length?Integer.parseInt(x[i].replaceAll("[^0-9].*$","")):0;
-                int q=i<y.length?Integer.parseInt(y[i].replaceAll("[^0-9].*$","")):0;
-                if(p!=q)return Integer.compare(p,q);
-            }
-            return 0;
-        }catch(Exception e){return a.compareToIgnoreCase(b);}
-    }
-    private void downloadUpdate(String url,String version){
-        try{DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));req.setTitle("NOVA HOME "+version);req.setDescription("Downloading update");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,"nova-home-update.apk");downloadId=dm.enqueue(req);toast("Update download started.");}
-        catch(Exception e){toast("Could not start download.");}
-    }
-    private void registerDownloadReceiver(){
-        downloadReceiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){if(DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(i.getAction())&&i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1)==downloadId){
-            DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);Uri uri=dm.getUriForDownloadedFile(downloadId);if(uri==null){toast("Update download failed.");return;}
-            if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));toast("Allow installs from NOVA HOME, then open the downloaded APK from Downloads.");return;}
-            Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);try{startActivity(install);}catch(Exception e){toast("Open the downloaded APK from your Downloads folder.");}
-        }}};
-        IntentFilter f=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);if(Build.VERSION.SDK_INT>=33)registerReceiver(downloadReceiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(downloadReceiver,f);
-    }
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    private void maybeCheckUpdates(){
-        android.content.SharedPreferences p=getSharedPreferences(PREF,0);
-        long last=p.getLong("last_update_check",0L);
-        long now=System.currentTimeMillis();
-        if(now-last>12L*60L*60L*1000L){
-            p.edit().putLong("last_update_check",now).apply();
-            checkUpdates(false);
+    private final class StorageRing extends View{
+        private final Paint p=new Paint(3);
+        StorageRing(){super(LauncherActivity.this);}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.39f;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xFF443858);c.drawCircle(cx,cy,r,p);
+            float used=0f;try{StatFs st=new StatFs(Environment.getExternalStorageDirectory().getPath());long total=st.getTotalBytes(),free=st.getAvailableBytes();if(total>0)used=(float)(total-free)/total;}catch(Exception ignored){}
+            p.setColor(0xFFFF7BAE);c.drawArc(new RectF(cx-r,cy-r,cx+r,cy+r),-90,Math.max(2,360*used),false,p);
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(Color.WHITE);p.setTextSize(dp(13));c.drawText(Math.round(used*100)+"%",cx,cy+dp(4),p);
+            p.setColor(0xFFB8AFC8);p.setTextSize(dp(7));c.drawText("USED",cx,cy+dp(16),p);
         }
     }
-    @Override protected void onResume(){super.onResume();if(appGrid!=null){loadApps();maybeCheckUpdates();}}
-    @Override protected void onDestroy(){super.onDestroy();io.shutdown();if(downloadReceiver!=null)try{unregisterReceiver(downloadReceiver);}catch(Exception ignored){}}
+    private TextView action(String s){TextView t=text(s,18,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(panel(0x442C2347,0x667E67C8,18));return t;}
+    private void chooseStorage(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try{startActivityForResult(i,PICK_STORAGE);}catch(Exception e){toast("Storage picker is unavailable on this device.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==PICK_STORAGE&&result==RESULT_OK&&data!=null){
+            Uri selected=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try{getContentResolver().takePersistableUriPermission(selected,flags);}catch(Exception ignored){}
+            treeUri=selected;currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));
+            getSharedPreferences(PREFS,0).edit().putString(TREE,treeUri.toString()).apply();refresh();
+        }
+    }
+    private String rootDocumentId(Uri tree){return DocumentsContract.getTreeDocumentId(tree);}
+    private void refresh(){
+        if(treeUri==null){chooseStorage();return;}
+        if(currentUri==null)currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));
+        entries.clear();
+        try{
+            String id=DocumentsContract.getDocumentId(currentUri);
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,id);
+            Cursor c=getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE},null,null,null);
+            if(c!=null){while(c.moveToNext()){
+                String childId=c.getString(0),name=c.getString(1),mime=c.getString(2);
+                long size=c.isNull(3)?0:c.getLong(3);boolean dir=DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
+                Uri uri=DocumentsContract.buildDocumentUriUsingTree(treeUri,childId);
+                entries.add(new Entry(uri,name,mime,dir,size));
+            }c.close();}
+            Collections.sort(entries,(a,b)->{if(a.directory!=b.directory)return a.directory?-1:1;return a.name.compareToIgnoreCase(b.name);});
+            currentName=queryName(currentUri);pathText.setText(currentName);
+            storageText.setText(entries.size()+" items  •  "+(rootDocumentId(treeUri).equals(id)?"Storage root":"Folder"));
+            render(search.getText().toString());
+        }catch(Exception e){toast("Cannot read this folder. Choose another storage location.");}
+    }
+    private String queryName(Uri uri){
+        Cursor c=null;try{c=getContentResolver().query(uri,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null);if(c!=null&&c.moveToFirst())return c.getString(0);}catch(Exception ignored){}finally{if(c!=null)c.close();}return "Storage";
+    }
+    private void render(String query){
+        list.removeAllViews();String q=query==null?"":query.trim().toLowerCase(Locale.ROOT);int count=0;
+        for(Entry e:entries){if(!e.name.toLowerCase(Locale.ROOT).contains(q))continue;
+            if(!categoryFilter.isEmpty()&&(e.directory||e.mime==null||!e.mime.startsWith(categoryFilter)))continue;
+            if(activePage.equals("Categories")&&categoryFilter.isEmpty()&&e.directory)continue;count++;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(9),dp(8),dp(9));
+            row.setBackground(panel(0x331D192C,0x332F2942,18));
+            TextView glyph=text(e.directory?"▰":"▤",23,e.directory?0xFFB69AFF:0xFFD8D1E8,true);glyph.setGravity(Gravity.CENTER);
+            row.addView(glyph,new LinearLayout.LayoutParams(dp(44),dp(44)));
+            LinearLayout info=vertical();TextView name=text(e.name,13,Color.WHITE,true);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            info.addView(name);info.addView(text(e.directory?"Folder":formatSize(e.size),10,MUTED,false));
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1);ip.leftMargin=dp(10);row.addView(info,ip);
+            TextView more=text("⋮",22,0xFFD6C8FF,true);more.setGravity(Gravity.CENTER);row.addView(more,new LinearLayout.LayoutParams(dp(38),dp(44)));
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(7);list.addView(row,rp);
+            row.setOnClickListener(v->{if(e.directory){currentUri=e.uri;search.setText("");refresh();}else openFile(e);});
+            more.setOnClickListener(v->showEntryMenu(e));
+        }
+        if(count==0){TextView none=text(q.isEmpty()?"This folder is empty":"No matching files",13,MUTED,false);none.setGravity(Gravity.CENTER);none.setPadding(0,dp(40),0,dp(40));list.addView(none);}
+    }
+    private String formatSize(long bytes){if(bytes<=0)return "File";String[] u={"B","KB","MB","GB","TB"};double n=bytes;int i=0;while(n>=1024&&i<u.length-1){n/=1024;i++;}return new DecimalFormat("#,##0.#").format(n)+" "+u[i];}
+    private void goParent(){
+        if(treeUri==null)return;String id=DocumentsContract.getDocumentId(currentUri),rootId=rootDocumentId(treeUri);
+        if(id.equals(rootId)){toast("Already at storage root.");return;}
+        int slash=id.lastIndexOf('/');String parent=slash>0?id.substring(0,slash):rootId;
+        if(parent.length()<rootId.length()||!parent.startsWith(rootId))parent=rootId;
+        currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,parent);search.setText("");refresh();
+    }
+    private void createFolder(){
+        if(currentUri==null){toast("Choose storage first.");return;}
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Folder name");
+        new AlertDialog.Builder(this).setTitle("New folder").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
+            String name=input.getText().toString().trim();if(name.isEmpty())return;
+            try{DocumentsContract.createDocument(getContentResolver(),currentUri,DocumentsContract.Document.MIME_TYPE_DIR,name);refresh();}
+            catch(Exception e){toast("Could not create folder. Check write access.");}
+        }).show();
+    }
+    private void showEntryMenu(Entry e){
+        String[] actions=e.directory?new String[]{"Open","Rename","Delete"}:new String[]{"Open","Share","Rename","Delete","Details"};
+        new AlertDialog.Builder(this).setTitle(e.name).setItems(actions,(d,w)->{
+            String a=actions[w];if(a.equals("Open")){if(e.directory){currentUri=e.uri;search.setText("");refresh();}else openFile(e);}
+            else if(a.equals("Share"))shareFile(e);else if(a.equals("Rename"))rename(e);else if(a.equals("Delete"))confirmDelete(e);else showDetails(e);
+        }).show();
+    }
+    private void rename(Entry e){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setText(e.name);
+        new AlertDialog.Builder(this).setTitle("Rename").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+            try{DocumentsContract.renameDocument(getContentResolver(),e.uri,input.getText().toString().trim());refresh();}
+            catch(Exception ex){toast("Rename failed. This storage provider may not support it.");}
+        }).show();
+    }
+    private void confirmDelete(Entry e){
+        new AlertDialog.Builder(this).setTitle("Delete "+e.name+"?").setMessage("This permanently deletes the selected item from this storage location.")
+        .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{try{DocumentsContract.deleteDocument(getContentResolver(),e.uri);refresh();}catch(Exception ex){toast("Delete failed.");}}).show();
+    }
+    private void openFile(Entry e){
+        try{String mime=e.mime==null||e.mime.equals("application/octet-stream")?"*/*":e.mime;
+            Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(e.uri,mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
+        }catch(Exception ex){toast("No app can open this file type.");}
+    }
+    private void playAudio(Entry e){
+        try{
+            if(mediaPlayer!=null){mediaPlayer.stop();mediaPlayer.release();mediaPlayer=null;}
+            mediaPlayer=MediaPlayer.create(this,e.uri);
+            if(mediaPlayer==null){toast("This audio format could not be played.");return;}
+            playerTitle.setText(e.name);playerBar.setVisibility(View.VISIBLE);
+            mediaPlayer.setOnCompletionListener(mp->{playerToggle.setText("▶");});
+            mediaPlayer.setOnErrorListener((mp,what,extra)->{toast("Audio playback failed.");playerToggle.setText("▶");return true;});
+            mediaPlayer.start();playerToggle.setText("Ⅱ");
+            showMusicNotification(e.name);
+        }catch(Exception ex){toast("Unable to play this audio file.");}
+    }
+    private void togglePlayback(){
+        if(mediaPlayer==null)return;
+        try{if(mediaPlayer.isPlaying()){mediaPlayer.pause();playerToggle.setText("▶");}else{mediaPlayer.start();playerToggle.setText("Ⅱ");}}catch(Exception e){toast("Playback is unavailable.");}
+    }
+    private void showMusicNotification(String title){
+        try{
+            NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA FILES music",NotificationManager.IMPORTANCE_LOW));
+            Intent open=new Intent(this,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi=PendingIntent.getActivity(this,811,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+            Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nova_music"):new Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA FILES · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
+            nm.notify(811,b.build());
+        }catch(Exception ignored){}
+    }
+    private void shareFile(Entry e){
+        try{Intent i=new Intent(Intent.ACTION_SEND);i.setType(e.mime==null?"*/*":e.mime);i.putExtra(Intent.EXTRA_STREAM,e.uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share file"));}
+        catch(Exception ex){toast("Unable to share this file.");}
+    }
+    private void showDetails(Entry e){
+        new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
+    }
+    private void showMenu(){
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES","Beta tester approvals"};
+        new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
+            if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+        }).show();
+    }
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    @Override public void onBackPressed(){if(treeUri!=null&&!DocumentsContract.getDocumentId(currentUri).equals(rootDocumentId(treeUri)))goParent();else super.onBackPressed();}
+    @Override protected void onResume(){super.onResume();if(updateManager!=null)updateManager.resumeInstall();}
+    @Override protected void onDestroy(){if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}try{((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(811);}catch(Exception ignored){}super.onDestroy();}
 }

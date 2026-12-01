@@ -1,35 +1,63 @@
-# NOVA HOME
+# NOVA FILES
 
-Native Android launcher written in Java.
+NOVA FILES is a native Java Android file manager with an AMOLED black and violet liquid-glass visual identity.
 
-## Current build
-
-- Package: `com.novahome.launcher`
-- Version: 1.1.0 (versionCode 2)
+## App details
+- Application ID: `com.novahome.launcher` (retained to preserve upgrade compatibility with the previous NOVA HOME package)
+- Version: 2.0.0
+- Version code: 20000
 - Minimum Android: 6.0 (API 23)
-- Target SDK: 35
-- Launcher app list, alphabetical sorting, app search, app launch, long-press App info/uninstall
-- AMOLED dark interface with clock/date and Settings, Account, and Updates shortcuts
-- Supabase email/password sign-in and registration using the existing MEDIAHUB-PRO Supabase project
-- GitHub Releases-based APK update checker and DownloadManager installation handoff
+- Target / compile SDK: 35
+- Java + Android SDK; no Kotlin, Compose or Flutter.
 
-## Supabase
+## File management
+- Android Storage Access Framework folder access.
+- Browse user-selected internal shared storage or SD card locations.
+- Remember the selected folder permission across app restarts.
+- Sort folders before files, alphabetical order.
+- Search current folder.
+- Open and share files with installed Android apps.
+- Create folders, rename and delete entries where the selected document provider permits those operations.
+- View file metadata and size.
 
-NOVA HOME uses the public publishable key for project `grdiscsxmmhlyoaxjnko`. It does not contain or use a service-role key. Supabase Auth identities are shared at the project level with other apps using that same project.
+The app asks the user to select a storage folder using Android's system picker. It does not request unrestricted access to all files. Android may prevent selection or modification of protected system folders.
 
-## Signed GitHub releases
+## In-app updates
+- Checks the GitHub Releases latest-release endpoint automatically when the app opens.
+- Manual **Check for app updates** action in the app's top-right menu.
+- Compares semantic release tag versions against the installed version code.
+- Displays release notes before download.
+- Shows an Android update-available notification when a newer release is found (notification permission is requested on Android 13+).
+- Downloads the APK through Android DownloadManager with its native progress/completion notification.
+- Uses AndroidX FileProvider to hand the downloaded APK securely to the Android package installer.
+- Requests Android's per-app install-unknown-apps approval when needed; installation remains user-confirmed by Android.
+- Displays a What's New dialog after an app version changes.
 
-The workflow publishes a signed APK only when all four repository Actions secrets are configured:
+### Publishing updates
+Create a GitHub Release on the default `main` branch with a semantic version tag such as `v2.0.1` and attach the signed APK asset. The app reads the latest public GitHub Release and selects the first `.apk` asset.
 
+For each future version, update both:
+- `versionName` to the release tag without the leading `v`
+- `versionCode` using the updater's scheme: `major * 10000 + minor * 100 + patch` (for example, 2.0.1 = 20001)
+
+The GitHub Actions workflow builds branch test APKs but only publishes a GitHub Release from `main`.
+
+## Signing
+The workflow reuses the configured repository secrets:
 - `NOVA_KEYSTORE_BASE64`
 - `NOVA_KEYSTORE_PASSWORD`
 - `NOVA_KEY_ALIAS`
 - `NOVA_KEY_PASSWORD`
 
-The release keystore must be kept private and backed up securely. Never commit it or its Base64 representation. Do not replace the keystore after users install a signed release, or Android will reject future in-place updates.
+Keep the original keystore and all corresponding credentials. If the secrets are unavailable, CI creates an unsigned debug test APK; that APK cannot update an already installed signed production app.
 
-If the signing secrets are not configured, Actions creates an unsigned/debug test artifact instead of publishing a production release.
+## Build and test
+GitHub Actions builds the branch after relevant pushes. Before merging to `main`, install the branch APK on a test device and verify:
+1. App installs and appears in the app drawer as NOVA FILES.
+2. Internal storage and SD card selection works.
+3. Folder navigation, search, open/share, create, rename and delete work on supported providers.
+4. Manual and automatic update checks work when a newer GitHub Release with an APK is available.
+5. Download completes, Android installer opens, and update installs over the same signed package.
+6. What's New appears after version upgrade.
 
-## Important testing note
-
-Test on the target phone before selecting NOVA HOME as the default launcher. Verify app visibility, home/recents behavior, incoming calls, notifications, widgets, permissions, and update installation on the actual Android/HiOS build. This project is an actively evolving launcher, not yet a Play Store-certified product.
+A successful CI build does not replace real-device testing of storage providers and Android package installation behavior.

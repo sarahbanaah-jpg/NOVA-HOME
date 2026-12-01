@@ -6,8 +6,8 @@ android {
         applicationId 'com.novahome.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 5
-        versionName '1.4.0'
+        versionCode 20100
+        versionName '2.1.0'
     }
     signingConfigs {
         release {
@@ -25,4 +25,7 @@ android {
             if (System.getenv("NOVA_KEYSTORE_BASE64") != null) signingConfig signingConfigs.release
         }
     }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
 }

@@ -1,0 +1,157 @@
+package com.novahome.launcher;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+public class UpdateManager {
+    public interface Listener {
+        void onMessage(String message);
+        void onUpdateAvailable(String version, String notes, Runnable download);
+    }
+    private final Activity activity;
+    private final Listener listener;
+    private static final String API="https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/latest";
+    private static final String PREF="nova_update";
+    private DownloadManager downloadManager;
+    private long downloadId=-1;
+    private BroadcastReceiver receiver;
+    private String downloadedVersion="";
+    private String downloadedName="nova-files-update.apk";
+    private boolean awaitingInstallPermission=false;
+
+    public UpdateManager(Activity a, Listener l){activity=a;listener=l;}
+    public void check(boolean manual){
+        new Thread(()->{
+            HttpURLConnection c=null;
+            try{
+                c=(HttpURLConnection)new URL(API).openConnection();
+                c.setRequestProperty("Accept","application/vnd.github+json");
+                c.setRequestProperty("User-Agent","NOVA-FILES-Android");
+                c.setConnectTimeout(12000);c.setReadTimeout(12000);
+                int code=c.getResponseCode();
+                if(code!=200)throw new IOException("Release service returned HTTP "+code);
+                ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;
+                try(InputStream in=c.getInputStream()){while((n=in.read(b))!=-1)out.write(b,0,n);}
+                JSONObject release=new JSONObject(out.toString("UTF-8"));
+                String tag=release.optString("tag_name","").replaceFirst("^[vV]","");
+                String notes=release.optString("body","No release notes were provided.");
+                activity.getSharedPreferences(PREF,0).edit().putString("release_notes",notes).apply();
+                JSONArray assets=release.optJSONArray("assets");
+                JSONObject apk=null;
+                if(assets!=null)for(int i=0;i<assets.length();i++){
+                    JSONObject x=assets.getJSONObject(i);
+                    if(x.optString("name","").toLowerCase(Locale.ROOT).endsWith(".apk")){apk=x;break;}
+                }
+                if(apk==null)throw new IOException("The latest release does not contain an APK asset.");
+                String url=apk.optString("browser_download_url","");
+                String name=apk.optString("name","nova-files-update.apk");
+                int remote=versionCode(tag),local=localVersionCode();
+                if(remote<=local){
+                    if(manual)post(()->listener.onMessage("NOVA FILES is up to date (version "+localVersionName()+")."));
+                    return;
+                }
+                final String v=tag,body=notes,apkUrl=url,apkName=name;
+                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName));});
+            }catch(Exception e){
+                if(manual)post(()->listener.onMessage("Could not check for updates: "+e.getMessage()));
+            }finally{if(c!=null)c.disconnect();}
+        }).start();
+    }
+    private int localVersionCode(){
+        try{PackageInfo p=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);return (int)(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode);}
+        catch(Exception e){return 0;}
+    }
+    private String localVersionName(){
+        try{return activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}
+        catch(Exception e){return "unknown";}
+    }
+    private int versionCode(String v){
+        try{String[] p=v.split("[.-]");int major=Integer.parseInt(p[0]),minor=p.length>1?Integer.parseInt(p[1]):0,patch=p.length>2?Integer.parseInt(p[2]):0;return major*10000+minor*100+patch;}
+        catch(Exception e){return -1;}
+    }
+    private void showUpdateNotification(String version){
+        try{
+            NotificationManager nm=(NotificationManager)activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_updates","NOVA FILES updates",NotificationManager.IMPORTANCE_DEFAULT));
+            Intent open=new Intent(activity,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi=PendingIntent.getActivity(activity,77,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+            Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(activity,"nova_updates"):new Notification.Builder(activity);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("NOVA FILES update available").setContentText("Version "+version+" is ready to download").setAutoCancel(true).setContentIntent(pi);
+            nm.notify(7702,b.build());
+        }catch(Exception ignored){}
+    }
+    public void resumeInstall(){
+        if(!awaitingInstallPermission)return;
+        awaitingInstallPermission=false;
+        if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){listener.onMessage("Install permission is still disabled. Enable it in Android settings and check for updates again.");return;}
+        File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();
+    }
+    private void post(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing())r.run();});}
+    private void startDownload(String version,String url,String name){
+        try{
+            downloadedVersion=version;downloadedName=name;
+            DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
+            req.setTitle("NOVA FILES "+version);req.setDescription("Downloading update");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
+            req.setDestinationInExternalFilesDir(activity,Environment.DIRECTORY_DOWNLOADS,"nova-files-update.apk");
+            downloadManager=(DownloadManager)activity.getSystemService(Context.DOWNLOAD_SERVICE);
+            downloadId=downloadManager.enqueue(req);
+            receiver=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){
+                if(i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1)!=downloadId)return;
+                try{
+                    DownloadManager.Query q=new DownloadManager.Query().setFilterById(downloadId);
+                    android.database.Cursor cur=downloadManager.query(q);
+                    if(cur!=null&&cur.moveToFirst()){
+                        int status=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();unregister();install();}
+                        else if(status==DownloadManager.STATUS_FAILED){int reason=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));cur.close();unregister();post(()->listener.onMessage("Update download failed (code "+reason+")."));}
+                        else cur.close();
+                    }
+                }catch(Exception e){unregister();post(()->listener.onMessage("Unable to finish update download: "+e.getMessage()));}
+            }};
+            if(Build.VERSION.SDK_INT>=33)activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),Context.RECEIVER_NOT_EXPORTED);
+            else activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+            listener.onMessage("Update download started. Android will show its progress notification.");
+        }catch(Exception e){listener.onMessage("Could not start download: "+e.getMessage());}
+    }
+    private void unregister(){try{if(receiver!=null)activity.unregisterReceiver(receiver);}catch(Exception ignored){}receiver=null;}
+    private void install(){
+        File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
+        if(!file.exists()){listener.onMessage("Downloaded APK was not found.");return;}
+        if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){
+            awaitingInstallPermission=true;
+            Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));
+            activity.startActivity(settings);
+            listener.onMessage("Allow NOVA FILES to install updates. Return here and Android will continue automatically.");
+            return;
+        }
+        try{
+            Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".fileprovider",file);
+            Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(i);
+        }catch(Exception e){listener.onMessage("Could not open Android installer: "+e.getMessage());}
+    }
+    public void showWhatsNewIfNeeded(){
+        String current=localVersionName();
+        android.content.SharedPreferences p=activity.getSharedPreferences(PREF,0);
+        String seen=p.getString("seen_version","");
+        if(seen.isEmpty()){p.edit().putString("seen_version",current).apply();return;}
+        if(current!=null&&!current.equals(seen)){
+            p.edit().putString("seen_version",current).apply();
+            new AlertDialog.Builder(activity).setTitle("What's New · "+current)
+                .setMessage("Welcome to NOVA FILES.\n\nExplore the updated file manager, storage browsing and in-app update experience.\n\n"+p.getString("release_notes",""))
+                .setPositiveButton("Continue",null).show();
+        }
+    }
+}
