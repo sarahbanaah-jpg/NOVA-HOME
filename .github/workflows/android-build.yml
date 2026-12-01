@@ -27,7 +27,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Clean previous build outputs
-        run: gradle clean
+        run: rm -rf app/build build
       - name: Prepare signing key
         run: |
           if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
