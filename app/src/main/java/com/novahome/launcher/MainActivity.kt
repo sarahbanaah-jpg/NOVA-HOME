@@ -243,14 +243,14 @@ private fun NovaHomeScreen(
                 )
         )
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-        ) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+            ) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -467,10 +467,12 @@ private fun NovaHomeScreen(
                 Text("✦", color = Color.White, fontSize = 29.sp)
             }
 
+        }
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 13.dp, bottom = 14.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(30.dp))
                     .background(Color.White.copy(alpha = 0.22f))
                     .padding(horizontal = 5.dp, vertical = 10.dp),
