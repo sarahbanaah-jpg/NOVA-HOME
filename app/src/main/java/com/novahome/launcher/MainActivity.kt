@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 .distinctBy { it.packageName + "/" + it.activityName }
-                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+                .sortedBy { it.label.lowercase(Locale.getDefault()) }
         } catch (_: Exception) {
             emptyList()
         }
@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (appsState.value.isNotEmpty()) appsState.value = queryInstalledApps()
+        appsState.value = queryInstalledApps()
     }
 }
 
