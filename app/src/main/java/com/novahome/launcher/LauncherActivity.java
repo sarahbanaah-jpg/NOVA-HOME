@@ -229,6 +229,15 @@ public class LauncherActivity extends Activity {
         IntentFilter f=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);if(Build.VERSION.SDK_INT>=33)registerReceiver(downloadReceiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(downloadReceiver,f);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    private void maybeCheckUpdates(){\n        android.content.SharedPreferences p=getSharedPreferences(PREF,0);\n        long last=p.getLong("last_update_check",0L);long now=System.currentTimeMillis();\n        if(now-last>12L*60L*60L*1000L){p.edit().putLong("last_update_check",now).apply();checkUpdates(false);}\n    }\n    @Override protected void onResume(){super.onResume();if(appGrid!=null){loadApps();maybeCheckUpdates();}}
+    private void maybeCheckUpdates(){
+        android.content.SharedPreferences p=getSharedPreferences(PREF,0);
+        long last=p.getLong("last_update_check",0L);
+        long now=System.currentTimeMillis();
+        if(now-last>12L*60L*60L*1000L){
+            p.edit().putLong("last_update_check",now).apply();
+            checkUpdates(false);
+        }
+    }
+    @Override protected void onResume(){super.onResume();if(appGrid!=null){loadApps();maybeCheckUpdates();}}
     @Override protected void onDestroy(){super.onDestroy();io.shutdown();if(downloadReceiver!=null)try{unregisterReceiver(downloadReceiver);}catch(Exception ignored){}}
 }
