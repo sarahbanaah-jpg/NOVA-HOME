@@ -4,6 +4,11 @@ import android.app.*;
 import android.content.*;
 import android.database.Cursor;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.StatFs;
+import java.io.File;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -22,7 +27,8 @@ public class LauncherActivity extends Activity {
     private static final String PREFS="nova_files", TREE="tree_uri";
     private Uri treeUri, currentUri;
     private String currentName="Storage";
-    private LinearLayout root, list;
+    private LinearLayout root, list, content, browserTools, homePanel, dock;
+    private String activePage="Home", categoryFilter="";
     private EditText search;
     private TextView pathText, storageText, emptyText;
     private final ArrayList<Entry> entries=new ArrayList<>();
@@ -62,45 +68,98 @@ public class LauncherActivity extends Activity {
     }
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void buildShell(){
-        root=vertical();root.setPadding(dp(18),dp(14),dp(18),dp(12));
-        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF100D1D,BG,0xFF17102A});
+        root=vertical();root.setPadding(dp(18),dp(14),dp(18),dp(10));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF090811,0xFF170D22});
         root.setBackground(bg);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=vertical();
-        brand.addView(text("NOVA FILES",22,Color.WHITE,true));
-        brand.addView(text("Your space. Under control.",11,MUTED,false));
+        brand.addView(text("NOVA FILES",23,Color.WHITE,true));
+        brand.addView(text("Your storage. Everything organised.",11,0xFFB7AEC9,false));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(44)));
+        TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(44)));
         menu.setOnClickListener(v->showMenu());root.addView(top);
-        LinearLayout storage=vertical();storage.setPadding(dp(16),dp(14),dp(16),dp(14));
-        storage.setBackground(panel(0x553D2D68,0x668F72E8,22));
-        storage.addView(text("STORAGE OVERVIEW",10,0xFFCFC2FF,true));
-        storageText=text("Choose a storage location to get started",13,Color.WHITE,false);
-        LinearLayout.LayoutParams stp=new LinearLayout.LayoutParams(-1,-2);stp.topMargin=dp(7);storage.addView(storageText,stp);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(18);root.addView(storage,sp);
-        LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(0,dp(14),0,dp(8));
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(MUTED);
+        content=vertical();LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1);cp.topMargin=dp(14);root.addView(content,cp);
+        homePanel=vertical();homePanel.setPadding(dp(16),dp(16),dp(16),dp(14));
+        homePanel.setBackground(panel(0x55251A3A,0x777D5BC4,24));
+        LinearLayout summary=new LinearLayout(this);summary.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout labels=vertical();labels.addView(text("STORAGE OVERVIEW",10,0xFFD8C8FF,true));
+        storageText=text("Choose internal storage or an SD card",14,Color.WHITE,true);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(7);labels.addView(storageText,slp);
+        labels.addView(text("Internal storage and removable storage",10,0xFFB5ABC9,false));
+        summary.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        StorageRing ring=new StorageRing();summary.addView(ring,new LinearLayout.LayoutParams(dp(88),dp(88)));
+        homePanel.addView(summary);
+        LinearLayout quick= new LinearLayout(this);quick.setGravity(Gravity.CENTER_VERTICAL);quick.setPadding(0,dp(14),0,0);
+        addCategoryTile(quick,"▧","Photos","image/");
+        addCategoryTile(quick,"▷","Videos","video/");
+        addCategoryTile(quick,"♫","Music","audio/");
+        addCategoryTile(quick,"▤","Documents","application/");
+        homePanel.addView(quick);
+        content.addView(homePanel);
+        LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,dp(14),0,dp(6));
+        pathText=text("Recent files",17,Color.WHITE,true);titleRow.addView(pathText,new LinearLayout.LayoutParams(0,dp(36),1));
+        TextView change=text("STORAGE",10,0xFFD7C6FF,true);change.setGravity(Gravity.CENTER);titleRow.addView(change,new LinearLayout.LayoutParams(dp(76),dp(36)));change.setOnClickListener(v->chooseStorage());
+        content.addView(titleRow);
+        browserTools=new LinearLayout(this);browserTools.setGravity(Gravity.CENTER_VERTICAL);browserTools.setPadding(0,dp(4),0,dp(8));
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF9F96B2);
         search.setHint("Search files and folders");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);
-        search.setBackground(panel(0x331F1F2F,0x557E6AC0,25));
-        tools.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView add=action("+");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(48),dp(48));ap.leftMargin=dp(9);tools.addView(add,ap);
-        add.setOnClickListener(v->createFolder());root.addView(tools);
-        LinearLayout loc=new LinearLayout(this);loc.setGravity(Gravity.CENTER_VERTICAL);
-        pathText=text("Storage",13,0xFFD9D2EC,true);loc.addView(pathText,new LinearLayout.LayoutParams(0,dp(40),1));
-        TextView change= text("CHANGE",10,0xFFBFAAFF,true);change.setGravity(Gravity.CENTER);loc.addView(change,new LinearLayout.LayoutParams(dp(68),dp(40)));
-        change.setOnClickListener(v->chooseStorage());root.addView(loc);
+        search.setBackground(panel(0x44211B30,0x667D65B9,24));
+        browserTools.addView(search,new LinearLayout.LayoutParams(0,dp(46),1));
+        TextView add=action("+");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(46),dp(46));ap.leftMargin=dp(8);browserTools.addView(add,ap);add.setOnClickListener(v->createFolder());
+        content.addView(browserTools);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
-        list=vertical();scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout bottom=new LinearLayout(this);bottom.setGravity(Gravity.CENTER_VERTICAL);bottom.setPadding(dp(14),dp(11),dp(14),dp(11));
-        bottom.setBackground(panel(0x442B2342,0x557F6BC0,24));
-        TextView back=text("‹  Back",13,Color.WHITE,true);bottom.addView(back,new LinearLayout.LayoutParams(0,dp(38),1));back.setOnClickListener(v->goParent());
-        TextView refresh=text("↻  Refresh",13,0xFFD8C8FF,true);refresh.setGravity(Gravity.CENTER);bottom.addView(refresh);refresh.setOnClickListener(v->refresh());
-        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(10);root.addView(bottom,bp);
+        list=vertical();scroll.addView(list);content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(7),dp(7),dp(7),dp(7));
+        dock.setBackground(panel(0x55231B35,0x887F66B9,25));
+        addDockItem("⌂","Home");addDockItem("▤","Files");addDockItem("◈","Categories");addDockItem("⚙","Settings");
+        LinearLayout.LayoutParams dp0=new LinearLayout.LayoutParams(-1,-2);dp0.topMargin=dp(10);root.addView(dock,dp0);
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
             public void onTextChanged(CharSequence s,int st,int before,int count){render(s.toString());}
             public void afterTextChanged(Editable e){}
         });
+        selectPage("Home");
+    }
+    private void addCategoryTile(LinearLayout row,String glyph,String label,String filter){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
+        TextView icon=text(glyph,21,0xFFE2D4FF,true);icon.setGravity(Gravity.CENTER);
+        tile.addView(icon);TextView name=text(label,9,0xFFE5DDF2,true);name.setGravity(Gravity.CENTER);tile.addView(name);
+        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
+    }
+    private void addDockItem(String glyph,String label){
+        LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setPadding(dp(7),dp(5),dp(7),dp(5));
+        TextView icon=text(glyph,19,0xFFDACBFF,true);icon.setGravity(Gravity.CENTER);item.addView(icon);
+        TextView caption=text(label,9,0xFFB9AFCB,true);caption.setGravity(Gravity.CENTER);item.addView(caption);
+        dock.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+        item.setOnClickListener(v->{if(label.equals("Settings")){showSettings();return;}if(label.equals("Categories"))categoryFilter="";selectPage(label);render(search.getText().toString());});
+    }
+    private void selectPage(String page){
+        activePage=page;homePanel.setVisibility(page.equals("Home")?View.VISIBLE:View.GONE);
+        browserTools.setVisibility(page.equals("Settings")?View.GONE:View.VISIBLE);
+        if(page.equals("Home")){pathText.setText("Recent files");categoryFilter="";}
+        else if(page.equals("Files"))pathText.setText(currentName);
+        else if(page.equals("Categories"))pathText.setText(categoryFilter.isEmpty()?"Browse by category":"Category · "+categoryFilter.replace("/",""));
+        else pathText.setText("Settings");
+    }
+    private void showSettings(){
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES"};
+        new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
+            if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
+            else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
+            else new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+        }).show();
+    }
+    private final class StorageRing extends View{
+        private final Paint p=new Paint(3);
+        StorageRing(){super(LauncherActivity.this);}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.39f;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xFF443858);c.drawCircle(cx,cy,r,p);
+            float used=0f;try{StatFs st=new StatFs(Environment.getExternalStorageDirectory().getPath());long total=st.getTotalBytes(),free=st.getAvailableBytes();if(total>0)used=(float)(total-free)/total;}catch(Exception ignored){}
+            p.setColor(0xFFFF7BAE);c.drawArc(new RectF(cx-r,cy-r,cx+r,cy+r),-90,Math.max(2,360*used),false,p);
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setColor(Color.WHITE);p.setTextSize(dp(13));c.drawText(Math.round(used*100)+"%",cx,cy+dp(4),p);
+            p.setColor(0xFFB8AFC8);p.setTextSize(dp(7));c.drawText("USED",cx,cy+dp(16),p);
+        }
     }
     private TextView action(String s){TextView t=text(s,18,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(panel(0x442C2347,0x667E67C8,18));return t;}
     private void chooseStorage(){
@@ -143,7 +202,9 @@ public class LauncherActivity extends Activity {
     }
     private void render(String query){
         list.removeAllViews();String q=query==null?"":query.trim().toLowerCase(Locale.ROOT);int count=0;
-        for(Entry e:entries){if(!e.name.toLowerCase(Locale.ROOT).contains(q))continue;count++;
+        for(Entry e:entries){if(!e.name.toLowerCase(Locale.ROOT).contains(q))continue;
+            if(!categoryFilter.isEmpty()&&(e.directory||e.mime==null||!e.mime.startsWith(categoryFilter)))continue;
+            if(activePage.equals("Categories")&&categoryFilter.isEmpty()&&e.directory)continue;count++;
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(9),dp(8),dp(9));
             row.setBackground(panel(0x331D192C,0x332F2942,18));
             TextView glyph=text(e.directory?"▰":"▤",23,e.directory?0xFFB69AFF:0xFFD8D1E8,true);glyph.setGravity(Gravity.CENTER);
@@ -208,7 +269,7 @@ public class LauncherActivity extends Activity {
     private void showMenu(){
         String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
-            if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3){try{startActivity(new Intent("android.settings.INTERNAL_STORAGE_SETTINGS"));}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}
+            if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
             else new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();
         }).show();
     }
