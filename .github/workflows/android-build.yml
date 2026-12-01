@@ -66,8 +66,8 @@ jobs:
         if: github.ref == 'refs/heads/compose-coloros-foundation' && env.NOVA_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.1-compose-test
-          name: NOVA HOME 2.0.1 Compose test
+          tag_name: v2.0.2-compose-test
+          name: NOVA HOME 2.0.2 Compose test
           prerelease: true
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
