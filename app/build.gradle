@@ -6,8 +6,10 @@ android {
         applicationId 'com.novahome.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 6
+        versionCode 20000
         versionName '2.0.0'
+    // AndroidX FileProvider is used to safely hand downloaded APKs to Android's installer.
+    //
     }
     signingConfigs {
         release {
