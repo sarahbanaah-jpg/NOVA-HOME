@@ -74,11 +74,28 @@ public class LauncherActivity extends Activity {
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         buildShell();
         updateManager=new UpdateManager(this,new UpdateManager.Listener(){
-            public void onMessage(String message){toast(message);}
+            private AlertDialog progressDialog;
+            private ProgressBar progressBar;
+            private TextView progressText;
+            public void onMessage(String message){toast(message);if(progressDialog!=null&&message.toLowerCase(Locale.ROOT).contains("failed"))progressDialog.dismiss();}
             public void onUpdateAvailable(String version,String notes,Runnable download){
-                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES update "+version+" available")
-                    .setMessage(notes).setNegativeButton("Later",null).setPositiveButton("Download update",(d,w)->download.run()).show();
+                LinearLayout box=vertical();box.setPadding(dp(20),dp(12),dp(20),dp(8));
+                TextView description=text(notes,12,0xFFCEC5DE,false);box.addView(description);
+                progressBar=new ProgressBar(LauncherActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+                progressBar.setMax(100);progressBar.setProgress(0);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(8));bp.topMargin=dp(18);box.addView(progressBar,bp);
+                progressText=text("Ready to download · 0%",11,0xFFE5DDF2,true);
+                LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);box.addView(progressText,tp);
+                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES "+version)
+                    .setView(box).setNegativeButton("Close",null).setPositiveButton("Download",(d,w)->download.run()).create();
+                progressDialog.show();
             }
+            public void onDownloadProgress(int percent,long downloaded,long total){
+                if(progressDialog==null||!progressDialog.isShowing())return;
+                progressBar.setProgress(percent);
+                progressText.setText(percent+"%  ·  "+formatSize(downloaded)+" / "+(total>0?formatSize(total):"calculating"));
+            }
+            public void onDownloadComplete(){if(progressDialog!=null)progressDialog.dismiss();toast("Update downloaded. Opening Android installer…");}
         });
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
@@ -245,11 +262,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES"};
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES","Beta tester approvals"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private final class StorageRing extends View{
