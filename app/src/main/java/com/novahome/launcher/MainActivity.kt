@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -62,10 +64,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.decorView.systemUiVisibility = 0
         val apps = installedApps()
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF17153F)) {
                     NovaHomeScreen(
                         apps = apps,
                         onLaunch = { app ->
@@ -90,7 +93,9 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
     var now by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalTime.now(); delay(1000) } }
     val filtered = apps.filter { it.label.contains(search, ignoreCase = true) }
-    val wallpaper = Brush.linearGradient(listOf(Color(0xFF302C55), Color(0xFF171D35), Color(0xFF101725), Color(0xFF3A263F)))
+    val wallpaper = Brush.linearGradient(
+        0f to Color(0xFF11144E), .36f to Color(0xFF542A99), .68f to Color(0xFF9B3E76), 1f to Color(0xFFFF8848)
+    )
 
     Box(Modifier.fillMaxSize().background(wallpaper).pointerInput(drawerOpen) {
         detectVerticalDragGestures { _, delta ->
@@ -98,48 +103,83 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
             if (delta > 18f) drawerOpen = false
         }
     }) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("nova", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        // Abstract luminous ribbons give the wallpaper depth without relying on a static mockup.
+        Box(Modifier.align(Alignment.TopEnd).offset(x = 95.dp, y = 110.dp).size(290.dp)
+            .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFFFA04D).copy(alpha=.92f), Color(0xFFB33B82).copy(alpha=.35f), Color.Transparent))))
+        Box(Modifier.align(Alignment.CenterStart).offset(x = (-155).dp, y = 170.dp).size(340.dp)
+            .clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFB88CFF).copy(alpha=.72f), Color(0xFF5835C7).copy(alpha=.25f), Color.Transparent))))
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("NOVA HOME", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 Spacer(Modifier.weight(1f))
-                GlassPill("•••", Modifier.clickable { onLegacyRoute("settings") })
+                Text("☼  27°", color = Color.White.copy(alpha=.9f), fontSize = 14.sp,
+                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha=.16f)).clickable { onLegacyRoute("settings") }.padding(horizontal=14.dp, vertical=8.dp))
             }
-            Spacer(Modifier.height(32.dp))
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Color.White, fontSize = 68.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
-            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = Color.White.copy(alpha = .78f), fontSize = 14.sp)
-            Spacer(Modifier.height(25.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .13f)).padding(horizontal = 17.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("A little space for everything", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("Your apps, right where you need them", color = Color.White.copy(alpha = .68f), fontSize = 12.sp)
+                    Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Color.White, fontSize = 61.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                    Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMMM")), color = Color.White.copy(alpha=.88f), fontSize = 16.sp)
+                    Text("☀   Weather at a glance", color = Color.White.copy(alpha=.82f), fontSize = 13.sp, modifier = Modifier.padding(top=10.dp))
                 }
-                Text("✦", color = Color(0xFFC9D9FF), fontSize = 25.sp)
+                Column(Modifier.width(116.dp).clip(RoundedCornerShape(25.dp)).background(Color.White.copy(alpha=.19f)).padding(14.dp)) {
+                    Text("☀", color = Color(0xFFFFD66B), fontSize = 29.sp)
+                    Text("Weather", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Open forecast", color = Color.White.copy(alpha=.76f), fontSize = 11.sp)
+                }
             }
-            Spacer(Modifier.height(18.dp))
-            GlassSearch(search, { search = it }, { drawerOpen = true })
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = .17f)).padding(horizontal = 5.dp, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                DockItem("⚙", "Settings") { onLegacyRoute("settings") }
-                DockItem("◎", "Account") { onLegacyRoute("account") }
-                DockItem("↻", "Updates") { onLegacyRoute("updates") }
-                DockItem("▦", "Apps") { drawerOpen = true }
+            Row(Modifier.fillMaxWidth().padding(top=18.dp).height(49.dp).clip(RoundedCornerShape(26.dp))
+                .background(Color.White.copy(alpha=.23f)).padding(horizontal=15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Search, contentDescription="Search", tint=Color.White)
+                Spacer(Modifier.width(10.dp))
+                BasicTextField(search, { search=it; if(it.isNotEmpty()) drawerOpen=true }, singleLine=true,
+                    textStyle=TextStyle(color=Color.White,fontSize=14.sp), modifier=Modifier.weight(1f),
+                    decorationBox={ inner -> Box { if(search.isEmpty()) Text("Search apps & web…",color=Color.White.copy(alpha=.78f),fontSize=14.sp); inner() } })
+                Text("⌕", color=Color.White, fontSize=23.sp, modifier=Modifier.clickable { drawerOpen=true })
             }
-            Spacer(Modifier.height(14.dp))
+            Text("YOUR APPS", color=Color.White.copy(alpha=.85f), fontSize=10.sp, fontWeight=FontWeight.Bold, letterSpacing=1.6.sp,
+                modifier=Modifier.padding(top=19.dp,bottom=10.dp))
+            val homeApps = apps.filter { it.packageName != packageName }.take(15)
+            LazyVerticalGrid(columns=GridCells.Fixed(5), modifier=Modifier.weight(1f, fill=false).heightIn(max=300.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp), horizontalArrangement=Arrangement.spacedBy(5.dp),
+                userScrollEnabled=false) {
+                items(homeApps, key={it.packageName+"/"+it.activityName}) { app -> AppTile(app) { onLaunch(app) } }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(25.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xAA7045F4),Color(0xAAE16B9B),Color(0xAAFF9A55))))
+                .clickable { drawerOpen=true }.padding(horizontal=17.dp), verticalAlignment=Alignment.CenterVertically) {
+                Text("⌂", color=Color.White, fontSize=42.sp, modifier=Modifier.padding(end=14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("NOVA HOME", color=Color.White, fontSize=17.sp,fontWeight=FontWeight.Bold)
+                    Text("Smart  •  Beautiful  •  Powerful", color=Color.White.copy(alpha=.88f),fontSize=11.sp)
+                    Text("Swipe up to explore apps  ›", color=Color.White,fontSize=11.sp,modifier=Modifier.padding(top=5.dp))
+                }
+                Text("✦", color=Color.White.copy(alpha=.95f),fontSize=31.sp)
+            }
+            Spacer(Modifier.height(13.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha=.22f))
+                .padding(horizontal=7.dp, vertical=10.dp), horizontalArrangement=Arrangement.SpaceEvenly, verticalAlignment=Alignment.CenterVertically) {
+                DockItem("☎","Phone") { launchByLabel(apps,"phone",onLaunch) }
+                DockItem("●","Messages") { launchByLabel(apps,"message",onLaunch) }
+                DockItem("⠿","All apps") { drawerOpen=true }
+                DockItem("◉","Browser") { launchByLabel(apps,"chrome",onLaunch) }
+                DockItem("◎","Camera") { launchByLabel(apps,"camera",onLaunch) }
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
-        AnimatedVisibility(visible = drawerOpen) {
+        AnimatedVisibility(visible=drawerOpen) {
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .58f)).clickable { drawerOpen = false })
-                Column(Modifier.fillMaxSize().padding(top = 58.dp).clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xF21C2438), Color(0xF5101421))))
-                    .navigationBarsPadding()) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 12.dp).size(42.dp, 4.dp).clip(CircleShape).background(Color.White.copy(alpha = .42f)))
-                    Text("All apps", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                    GlassSearch(search, { search = it }, {})
-                    LazyVerticalGrid(columns = GridCells.Fixed(4), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(filtered, key = { it.packageName + it.activityName }) { app ->
-                            AppTile(app) { onLaunch(app); drawerOpen = false }
-                        }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.60f)).clickable { drawerOpen=false })
+                Column(Modifier.fillMaxSize().padding(top=48.dp).clip(RoundedCornerShape(topStart=30.dp,topEnd=30.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xF21D2043),Color(0xF5101425)))).navigationBarsPadding()) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).padding(top=12.dp,bottom=12.dp).size(42.dp,4.dp).clip(CircleShape).background(Color.White.copy(alpha=.45f)))
+                    Text("All apps",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(horizontal=20.dp,vertical=8.dp))
+                    GlassSearch(search,{search=it},{})
+                    LazyVerticalGrid(columns=GridCells.Fixed(4),contentPadding=PaddingValues(16.dp),
+                        verticalArrangement=Arrangement.spacedBy(18.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items(filtered,key={it.packageName+"/"+it.activityName}) { app -> AppTile(app) { onLaunch(app); drawerOpen=false } }
                     }
                 }
             }
@@ -147,39 +187,38 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
     }
 }
 
-@Composable
-private fun GlassPill(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.clip(CircleShape).background(Color.White.copy(alpha = .17f)).padding(horizontal = 16.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Color.White, fontSize = 17.sp)
-    }
+private fun launchByLabel(apps: List<HomeApp>, term: String, launch: (HomeApp)->Unit) {
+    apps.firstOrNull { it.label.contains(term,true) || it.packageName.contains(term,true) }?.let(launch)
 }
 
 @Composable
-private fun GlassSearch(value: String, onValue: (String) -> Unit, onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = .18f)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Search, contentDescription = "Search apps", tint = Color.White.copy(alpha = .9f), modifier = Modifier.clickable { onOpen() })
+private fun GlassSearch(value:String,onValue:(String)->Unit,onOpen:()->Unit) {
+    Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha=.17f)).padding(horizontal=16.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Icon(Icons.Default.Search,contentDescription="Search apps",tint=Color.White,modifier=Modifier.clickable { onOpen() })
         Spacer(Modifier.width(10.dp))
-        BasicTextField(value, onValue, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), modifier = Modifier.weight(1f), decorationBox = { inner ->
-            Box { if (value.isEmpty()) Text("Search apps", color = Color.White.copy(alpha = .72f), fontSize = 15.sp); inner() }
-        })
+        BasicTextField(value,onValue,singleLine=true,textStyle=TextStyle(color=Color.White,fontSize=14.sp),modifier=Modifier.weight(1f),
+            decorationBox={inner->Box { if(value.isEmpty()) Text("Search apps",color=Color.White.copy(alpha=.72f),fontSize=14.sp);inner() }})
     }
 }
 
 @Composable
-private fun DockItem(symbol: String, title: String, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(17.dp)).clickable { onClick() }.padding(horizontal = 11.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(symbol, color = Color.White, fontSize = 21.sp)
-        Text(title, color = Color.White.copy(alpha = .86f), fontSize = 10.sp)
+private fun DockItem(symbol:String,title:String,onClick:()->Unit) {
+    Column(Modifier.clip(RoundedCornerShape(17.dp)).clickable { onClick() }.padding(horizontal=8.dp,vertical=2.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(symbol,color=Color.White,fontSize=23.sp)
+        Text(title,color=Color.White.copy(alpha=.9f),fontSize=9.sp)
     }
 }
 
 @Composable
-private fun AppTile(app: HomeApp, onClick: () -> Unit) {
-    val bitmap = remember(app.packageName, app.activityName) { try { app.icon.toBitmap(144, 144).asImageBitmap() } catch (_: Exception) { null } }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (bitmap != null) Image(bitmap, contentDescription = app.label, modifier = Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)))
-        else Box(Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(Color.Gray))
-        Spacer(Modifier.height(6.dp))
-        Text(app.label, color = Color.White, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center)
+private fun AppTile(app:HomeApp,onClick:()->Unit) {
+    val bitmap=remember(app.packageName,app.activityName) { try { app.icon.toBitmap(144,144).asImageBitmap() } catch (_:Exception) { null } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).clickable { onClick() }.padding(2.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        if(bitmap!=null) Image(bitmap,contentDescription=app.label,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)))
+        else Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha=.25f)))
+        Spacer(Modifier.height(4.dp))
+        Text(app.label,color=Color.White,fontSize=9.sp,maxLines=1,textAlign=TextAlign.Center)
     }
 }
