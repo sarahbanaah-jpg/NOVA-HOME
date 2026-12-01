@@ -20,6 +20,14 @@ import java.net.*;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.concurrent.*;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 
 public class LauncherActivity extends Activity {
     private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
@@ -109,7 +117,8 @@ public class LauncherActivity extends Activity {
     }
     private void showAccount(){
         String email=getSharedPreferences(PREF,0).getString("email",null);
-        if(email!=null){new AlertDialog.Builder(this).setTitle("NOVA account").setMessage("Signed in as\n"+email).setPositiveButton("Sign out",(d,w)->{getSharedPreferences(PREF,0).edit().clear().apply();toast("Signed out");}).setNegativeButton("Close",null).show();return;}
+        String savedToken=decryptValue(getSharedPreferences(PREF,0).getString("access_token_enc",null));
+        if(email!=null && savedToken!=null && !savedToken.isEmpty()){new AlertDialog.Builder(this).setTitle("NOVA account").setMessage("Signed in as\n"+email).setPositiveButton("Sign out",(d,w)->{getSharedPreferences(PREF,0).edit().clear().apply();toast("Signed out");}).setNegativeButton("Close",null).show();return;}
         LinearLayout form=column();form.setPadding(dp(8),dp(8),dp(8),0);
         EditText em=new EditText(this);em.setSingleLine(true);em.setHint("Email address");em.setInputType( android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);form.addView(em);
         EditText pw=new EditText(this);pw.setSingleLine(true);pw.setHint("Password");pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(pw);
@@ -117,6 +126,33 @@ public class LauncherActivity extends Activity {
           .setPositiveButton("Sign in",(d,w)->auth(em.getText().toString().trim(),pw.getText().toString(),false))
           .setNeutralButton("Create account",(d,w)->auth(em.getText().toString().trim(),pw.getText().toString(),true))
           .setNegativeButton("Cancel",null).show();
+    }
+    private String encryptValue(String value){
+        if(value==null||value.isEmpty())return "";
+        try{
+            KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+            SecretKey key=(SecretKey)ks.getKey("nova_auth_key",null);
+            if(key==null){
+                KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+                kg.init(new KeyGenParameterSpec.Builder("nova_auth_key",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build());
+                key=kg.generateKey();
+            }
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key);
+            byte[] encrypted=cipher.doFinal(value.getBytes("UTF-8"));
+            return Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted,Base64.NO_WRAP);
+        }catch(Exception e){return "";}
+    }
+    private String decryptValue(String stored){
+        if(stored==null||stored.isEmpty())return null;
+        try{
+            String[] parts=stored.split(":",2);if(parts.length!=2)return null;
+            KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+            SecretKey key=(SecretKey)ks.getKey("nova_auth_key",null);
+            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE,key,new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+            return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
+        }catch(Exception e){return null;}
     }
     private void auth(String email,String password,boolean signup){
         if(email.isEmpty()||password.length()<6){toast("Enter a valid email and a password of at least 6 characters.");return;}
