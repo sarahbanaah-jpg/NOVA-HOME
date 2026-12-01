@@ -246,7 +246,7 @@ public class LauncherActivity extends Activity {
         LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
         TextView icon=text(glyph,21,0xFFE2D4FF,true);icon.setGravity(Gravity.CENTER);
         tile.addView(icon);TextView name=text(label,9,0xFFE5DDF2,true);name.setGravity(Gravity.CENTER);tile.addView(name);
-        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
+        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{if("Music".equals(label)){scanMusicLibrary();return;}categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
     }
     private void addDockItem(String glyph,String label){
         LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setPadding(dp(7),dp(5),dp(7),dp(5));
