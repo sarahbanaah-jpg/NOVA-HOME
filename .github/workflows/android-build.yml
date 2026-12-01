@@ -2,7 +2,7 @@ name: NOVA FILES Android build
 on:
   workflow_dispatch:
   push:
-    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade ]
+    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-files-deep-rebuild ]
     paths:
       - 'app/**'
       - '*.gradle'
