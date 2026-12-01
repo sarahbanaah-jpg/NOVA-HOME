@@ -159,10 +159,21 @@ public class LauncherActivity extends Activity {
     private void showBetaAdminPanel(){
         betaAccess.call("admin_list",new JSONObject(),result->{
             JSONArray rows=result.optJSONArray("licenses");
-            if(rows==null){toast(result.optString("error","Could not load beta requests."));return;}
-            if(rows.length()==0){new AlertDialog.Builder(this).setTitle("Beta approvals").setMessage("No beta access requests yet.").setPositiveButton("OK",null).show();return;}
-            String[] labels=new String[rows.length()];for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);labels[i]=item.optString("email")+" · "+item.optString("status");}
-            new AlertDialog.Builder(this).setTitle("Beta tester requests").setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index))).setNegativeButton("Close",null).show();
+            if(rows==null){toast(result.optString("error","Could not load beta licences."));return;}
+            int pending=0,approved=0,rejected=0,revoked=0,expired=0;
+            for(int i=0;i<rows.length();i++){
+                String status=rows.optJSONObject(i).optString("status","").toLowerCase(Locale.ROOT);
+                if(status.equals("pending"))pending++;else if(status.equals("approved"))approved++;else if(status.equals("rejected"))rejected++;else if(status.equals("revoked"))revoked++;else if(status.equals("expired"))expired++;
+            }
+            String summary="TOTAL LICENCES  "+rows.length()+"\n\nPENDING  "+pending+"     APPROVED  "+approved+"\nREJECTED  "+rejected+"     REVOKED  "+revoked+"\nEXPIRED  "+expired+"\n\nSelect a tester to manage their access.";
+            String[] labels=new String[rows.length()];
+            for(int i=0;i<rows.length();i++){
+                JSONObject item=rows.optJSONObject(i);
+                labels[i]=item.optString("email","Unknown email")+"\n"+item.optString("status","unknown").toUpperCase(Locale.ROOT)+" · "+item.optString("expires_at","No expiry");
+            }
+            AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("NOVA · DEVELOPER LICENCES").setMessage(summary);
+            if(rows.length()>0)builder.setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index)));
+            builder.setNeutralButton("Refresh", (dialog,which)->showBetaAdminPanel()).setNegativeButton("Close",null).show();
         });
     }
     private void showBetaDecision(JSONObject item){
