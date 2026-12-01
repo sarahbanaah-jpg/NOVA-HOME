@@ -16,6 +16,8 @@ public class UpdateManager {
     public interface Listener {
         void onMessage(String message);
         void onUpdateAvailable(String version, String notes, Runnable download);
+        void onDownloadProgress(int percent, long downloaded, long total);
+        void onDownloadComplete();
     }
     private final Activity activity;
     private final Listener listener;
@@ -27,6 +29,8 @@ public class UpdateManager {
     private String downloadedVersion="";
     private String downloadedName="nova-files-update.apk";
     private boolean awaitingInstallPermission=false;
+    private final Handler progressHandler=new Handler(Looper.getMainLooper());
+    private Runnable progressPoll;
 
     public UpdateManager(Activity a, Listener l){activity=a;listener=l;}
     public void check(boolean manual){
@@ -113,17 +117,37 @@ public class UpdateManager {
                     android.database.Cursor cur=downloadManager.query(q);
                     if(cur!=null&&cur.moveToFirst()){
                         int status=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();unregister();install();}
-                        else if(status==DownloadManager.STATUS_FAILED){int reason=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));cur.close();unregister();post(()->listener.onMessage("Update download failed (code "+reason+")."));}
+                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();stopProgressPolling();post(()->listener.onDownloadProgress(100,1,1));post(()->listener.onDownloadComplete());unregister();install();}
+                        else if(status==DownloadManager.STATUS_FAILED){int reason=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));cur.close();stopProgressPolling();unregister();post(()->listener.onMessage("Update download failed (code "+reason+")."));}
                         else cur.close();
                     }
                 }catch(Exception e){unregister();post(()->listener.onMessage("Unable to finish update download: "+e.getMessage()));}
             }};
             if(Build.VERSION.SDK_INT>=33)activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),Context.RECEIVER_NOT_EXPORTED);
             else activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
-            listener.onMessage("Update download started. Android will show its progress notification.");
+            listener.onMessage("Update download started. Progress is shown here in NOVA FILES.");
+            startProgressPolling();
         }catch(Exception e){listener.onMessage("Could not start download: "+e.getMessage());}
     }
+    private void startProgressPolling(){
+        stopProgressPolling();
+        progressPoll=new Runnable(){@Override public void run(){
+            if(downloadManager==null||downloadId<0)return;
+            try{
+                DownloadManager.Query q=new DownloadManager.Query().setFilterById(downloadId);
+                android.database.Cursor cur=downloadManager.query(q);
+                if(cur!=null&&cur.moveToFirst()){
+                    long done=cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    long total=cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    int percent=total>0?(int)Math.min(100,(done*100L)/total):0;
+                    cur.close();post(()->listener.onDownloadProgress(percent,done,total));
+                }else if(cur!=null)cur.close();
+            }catch(Exception ignored){}
+            progressHandler.postDelayed(this,500);
+        }};
+        progressHandler.post(progressPoll);
+    }
+    private void stopProgressPolling(){if(progressPoll!=null)progressHandler.removeCallbacks(progressPoll);progressPoll=null;}
     private void unregister(){try{if(receiver!=null)activity.unregisterReceiver(receiver);}catch(Exception ignored){}receiver=null;}
     private void install(){
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");

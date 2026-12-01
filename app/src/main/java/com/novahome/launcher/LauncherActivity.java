@@ -15,6 +15,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.content.ContentUris;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.*;
@@ -25,6 +27,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class LauncherActivity extends Activity {
+    private boolean shuffleMusic = false;
+    private boolean repeatMusic = false;
     private static final int PICK_STORAGE=41;
     private static final int BG=0xFF07070D, SURFACE=0xFF151321, VIOLET=0xFF9B78FF, MUTED=0xFFAAA5BD;
     private static final String PREFS="nova_files", TREE="tree_uri";
@@ -74,11 +78,28 @@ public class LauncherActivity extends Activity {
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         buildShell();
         updateManager=new UpdateManager(this,new UpdateManager.Listener(){
-            public void onMessage(String message){toast(message);}
+            private AlertDialog progressDialog;
+            private ProgressBar progressBar;
+            private TextView progressText;
+            public void onMessage(String message){toast(message);if(progressDialog!=null&&message.toLowerCase(Locale.ROOT).contains("failed"))progressDialog.dismiss();}
             public void onUpdateAvailable(String version,String notes,Runnable download){
-                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES update "+version+" available")
-                    .setMessage(notes).setNegativeButton("Later",null).setPositiveButton("Download update",(d,w)->download.run()).show();
+                LinearLayout box=vertical();box.setPadding(dp(20),dp(12),dp(20),dp(8));
+                TextView description=text(notes,12,0xFFCEC5DE,false);box.addView(description);
+                progressBar=new ProgressBar(LauncherActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+                progressBar.setMax(100);progressBar.setProgress(0);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(8));bp.topMargin=dp(18);box.addView(progressBar,bp);
+                progressText=text("Ready to download · 0%",11,0xFFE5DDF2,true);
+                LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);box.addView(progressText,tp);
+                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES "+version)
+                    .setView(box).setNegativeButton("Close",null).setPositiveButton("Download",(d,w)->download.run()).create();
+                progressDialog.show();
             }
+            public void onDownloadProgress(int percent,long downloaded,long total){
+                if(progressDialog==null||!progressDialog.isShowing())return;
+                progressBar.setProgress(percent);
+                progressText.setText(percent+"%  ·  "+formatSize(downloaded)+" / "+(total>0?formatSize(total):"calculating"));
+            }
+            public void onDownloadComplete(){if(progressDialog!=null)progressDialog.dismiss();toast("Update downloaded. Opening Android installer…");}
         });
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
@@ -140,10 +161,21 @@ public class LauncherActivity extends Activity {
     private void showBetaAdminPanel(){
         betaAccess.call("admin_list",new JSONObject(),result->{
             JSONArray rows=result.optJSONArray("licenses");
-            if(rows==null){toast(result.optString("error","Could not load beta requests."));return;}
-            if(rows.length()==0){new AlertDialog.Builder(this).setTitle("Beta approvals").setMessage("No beta access requests yet.").setPositiveButton("OK",null).show();return;}
-            String[] labels=new String[rows.length()];for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);labels[i]=item.optString("email")+" · "+item.optString("status");}
-            new AlertDialog.Builder(this).setTitle("Beta tester requests").setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index))).setNegativeButton("Close",null).show();
+            if(rows==null){toast(result.optString("error","Could not load beta licences."));return;}
+            int pending=0,approved=0,rejected=0,revoked=0,expired=0;
+            for(int i=0;i<rows.length();i++){
+                String status=rows.optJSONObject(i).optString("status","").toLowerCase(Locale.ROOT);
+                if(status.equals("pending"))pending++;else if(status.equals("approved"))approved++;else if(status.equals("rejected"))rejected++;else if(status.equals("revoked"))revoked++;else if(status.equals("expired"))expired++;
+            }
+            String summary="TOTAL LICENCES  "+rows.length()+"\n\nPENDING  "+pending+"     APPROVED  "+approved+"\nREJECTED  "+rejected+"     REVOKED  "+revoked+"\nEXPIRED  "+expired+"\n\nSelect a tester to manage their access.";
+            String[] labels=new String[rows.length()];
+            for(int i=0;i<rows.length();i++){
+                JSONObject item=rows.optJSONObject(i);
+                labels[i]=item.optString("email","Unknown email")+"\n"+item.optString("status","unknown").toUpperCase(Locale.ROOT)+" · "+item.optString("expires_at","No expiry");
+            }
+            AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle("NOVA · DEVELOPER LICENCES").setMessage(summary);
+            if(rows.length()>0)builder.setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index)));
+            builder.setNeutralButton("Refresh", (dialog,which)->showBetaAdminPanel()).setNegativeButton("Close",null).show();
         });
     }
     private void showBetaDecision(JSONObject item){
@@ -211,6 +243,10 @@ public class LauncherActivity extends Activity {
         playerTitle=text("Now playing",11,Color.WHITE,true);playerBar.addView(playerTitle,new LinearLayout.LayoutParams(0,dp(38),1));
         playerToggle=action("Ⅱ");playerBar.addView(playerToggle,new LinearLayout.LayoutParams(dp(42),dp(38)));
         playerToggle.setOnClickListener(v->togglePlayback());
+        TextView shuffle=action("SH");playerBar.addView(shuffle,new LinearLayout.LayoutParams(dp(34),dp(38)));
+        shuffle.setOnClickListener(v->{shuffleMusic=!shuffleMusic;shuffle.setText(shuffleMusic?"SH ✓":"SH");toast(shuffleMusic?"Shuffle on":"Shuffle off");});
+        TextView repeat=action("R");playerBar.addView(repeat,new LinearLayout.LayoutParams(dp(30),dp(38)));
+        repeat.setOnClickListener(v->{repeatMusic=!repeatMusic;repeat.setText(repeatMusic?"R ✓":"R");toast(repeatMusic?"Repeat on":"Repeat off");});
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(8);root.addView(playerBar,pp);
         dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(7),dp(7),dp(7),dp(7));
         dock.setBackground(panel(0x55231B35,0x887F66B9,25));
@@ -227,7 +263,7 @@ public class LauncherActivity extends Activity {
         LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
         TextView icon=text(glyph,21,0xFFE2D4FF,true);icon.setGravity(Gravity.CENTER);
         tile.addView(icon);TextView name=text(label,9,0xFFE5DDF2,true);name.setGravity(Gravity.CENTER);tile.addView(name);
-        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
+        row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));tile.setOnClickListener(v->{if("Music".equals(label)){scanMusicLibrary();return;}categoryFilter=filter;selectPage("Categories");render(search.getText().toString());});
     }
     private void addDockItem(String glyph,String label){
         LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setPadding(dp(7),dp(5),dp(7),dp(5));
@@ -245,11 +281,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES"};
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES","Beta tester approvals"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private final class StorageRing extends View{
@@ -362,6 +398,32 @@ public class LauncherActivity extends Activity {
             Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(e.uri,mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
         }catch(Exception ex){toast("No app can open this file type.");}
     }
+    private void scanMusicLibrary(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.READ_MEDIA_AUDIO")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.READ_MEDIA_AUDIO"},93);return;}
+        if(Build.VERSION.SDK_INT<33&&checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"},93);return;}
+        new Thread(()->{
+            ArrayList<Entry> found=new ArrayList<>();
+            try{
+                ArrayList<Uri> sources=new ArrayList<>();
+                if(Build.VERSION.SDK_INT>=29){for(String volume:MediaStore.getExternalVolumeNames(this))sources.add(MediaStore.Audio.Media.getContentUri(volume));}
+                else sources.add(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
+                String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.MIME_TYPE,MediaStore.Audio.Media.SIZE};
+                for(Uri source:sources){
+                    Cursor c=getContentResolver().query(source,cols,null,null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");
+                    if(c!=null){while(c.moveToNext()){
+                        long id=c.getLong(0);String title=c.getString(1),mime=c.getString(2);long size=c.isNull(3)?0:c.getLong(3);
+                        found.add(new Entry(ContentUris.withAppendedId(source,id),title==null?"Unknown track":title,mime==null?"audio/*":mime,false,size));
+                    }c.close();}
+                }
+                Collections.sort(found,(a,b)->a.name.compareToIgnoreCase(b.name));
+            }catch(Exception ex){runOnUiThread(()->toast("Music scan failed. Check media permission."));return;}
+            runOnUiThread(()->{entries.clear();entries.addAll(found);categoryFilter="";selectPage("Files");pathText.setText("Music library · "+found.size()+" tracks");render("");if(found.isEmpty())toast("No music found. Check storage permissions.");else toast("Music scan complete · "+found.size()+" tracks.");});
+        }).start();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
+    }
     private void playAudio(Entry e){
         try{
             if(mediaPlayer!=null){mediaPlayer.stop();mediaPlayer.release();mediaPlayer=null;}
@@ -397,10 +459,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES","Beta tester approvals"};
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA FILES","Beta tester approvals"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA FILES. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
