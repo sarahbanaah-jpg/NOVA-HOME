@@ -43,6 +43,7 @@ public class UpdateManager {
                 JSONObject release=new JSONObject(out.toString("UTF-8"));
                 String tag=release.optString("tag_name","").replaceFirst("^[vV]","");
                 String notes=release.optString("body","No release notes were provided.");
+                activity.getSharedPreferences(PREF,0).edit().putString("release_notes",notes).apply();
                 JSONArray assets=release.optJSONArray("assets");
                 JSONObject apk=null;
                 if(assets!=null)for(int i=0;i<assets.length();i++){
@@ -58,7 +59,7 @@ public class UpdateManager {
                     return;
                 }
                 final String v=tag,body=notes,apkUrl=url,apkName=name;
-                post(()->listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName)));
+                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName));});
             }catch(Exception e){
                 if(manual)post(()->listener.onMessage("Could not check for updates: "+e.getMessage()));
             }finally{if(c!=null)c.disconnect();}
@@ -76,6 +77,18 @@ public class UpdateManager {
         try{String[] p=v.split("[.-]");int major=Integer.parseInt(p[0]),minor=p.length>1?Integer.parseInt(p[1]):0,patch=p.length>2?Integer.parseInt(p[2]):0;return major*10000+minor*100+patch;}
         catch(Exception e){return -1;}
     }
+    private void showUpdateNotification(String version){
+        try{
+            NotificationManager nm=(NotificationManager)activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_updates","NOVA FILES updates",NotificationManager.IMPORTANCE_DEFAULT));
+            Intent open=new Intent(activity,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi=PendingIntent.getActivity(activity,77,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+            Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(activity,"nova_updates"):new Notification.Builder(activity);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("NOVA FILES update available").setContentText("Version "+version+" is ready to download").setAutoCancel(true).setContentIntent(pi);
+            nm.notify(7702,b.build());
+        }catch(Exception ignored){}
+    }
+    public void resumeInstall(){File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();}
     private void post(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing())r.run();});}
     private void startDownload(String version,String url,String name){
         try{
