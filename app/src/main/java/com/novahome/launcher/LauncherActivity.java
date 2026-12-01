@@ -339,10 +339,21 @@ public class LauncherActivity extends Activity {
             String endpoint=SUPABASE_URL+"/auth/v1/"+(signup?"signup":"token?grant_type=password");
             JSONObject body=new JSONObject();body.put("email",email);body.put("password",password);
             JSONObject res=postJson(endpoint,body);
-            if(res.has("access_token")||signup&&res.has("id")){
-                getSharedPreferences(PREF,0).edit().putString("email",email).putString("access_token",res.optString("access_token","")).apply();
-                runOnUiThread(()->toast(signup?"Account created. Check your email if confirmation is enabled.":"Signed in successfully."));
-            }else runOnUiThread(()->toast("Authentication response was incomplete."));
+            String accessToken=res.optString("access_token","");
+            if(!accessToken.isEmpty()){
+                String encrypted=encryptValue(accessToken);
+                if(encrypted.isEmpty())throw new Exception("Could not securely store the sign-in session on this device.");
+                getSharedPreferences(PREF,0).edit()
+                    .putString("email",email)
+                    .putString("access_token_enc",encrypted)
+                    .remove("access_token")
+                    .apply();
+                runOnUiThread(()->toast(signup?"Account created and signed in.":"Signed in successfully."));
+            }else if(signup && (res.has("id") || res.has("identities"))){
+                runOnUiThread(()->toast("Account created. Confirm your email if requested, then sign in."));
+            }else{
+                runOnUiThread(()->toast("Authentication response did not contain a valid session."));
+            }
         }catch(Exception e){String msg=e.getMessage()==null?"Network error":e.getMessage();runOnUiThread(()->new AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK",null).show());}});
     }
     private JSONObject postJson(String url,JSONObject data)throws Exception{
@@ -372,7 +383,12 @@ public class LauncherActivity extends Activity {
             runOnUiThread(()->{
                 if(url==null){if(showNoUpdate)toast("No APK release is available yet.");return;}
                 String latest=version.replaceFirst("^[vV]","");
-                if(compareVersions(latest,"1.3.0")<=0){
+                String installedVersion="1.0.0";
+                try{
+                    PackageInfo current=getPackageManager().getPackageInfo(getPackageName(),0);
+                    if(current.versionName!=null)installedVersion=current.versionName;
+                }catch(Exception ignored){}
+                if(compareVersions(latest,installedVersion)<=0){
                     if(showNoUpdate)toast("NOVA HOME is up to date.");return;
                 }
                 new AlertDialog.Builder(this).setTitle("NOVA HOME update "+version)
