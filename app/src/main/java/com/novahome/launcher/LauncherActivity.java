@@ -15,6 +15,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.content.ContentUris;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.*;
@@ -379,6 +381,32 @@ public class LauncherActivity extends Activity {
             Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(e.uri,mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
         }catch(Exception ex){toast("No app can open this file type.");}
     }
+    private void scanMusicLibrary(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.READ_MEDIA_AUDIO")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.READ_MEDIA_AUDIO"},93);return;}
+        if(Build.VERSION.SDK_INT<33&&checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"},93);return;}
+        new Thread(()->{
+            ArrayList<Entry> found=new ArrayList<>();
+            try{
+                ArrayList<Uri> sources=new ArrayList<>();
+                if(Build.VERSION.SDK_INT>=29){for(String volume:MediaStore.getExternalVolumeNames(this))sources.add(MediaStore.Audio.Media.getContentUri(volume));}
+                else sources.add(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
+                String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.MIME_TYPE,MediaStore.Audio.Media.SIZE};
+                for(Uri source:sources){
+                    Cursor c=getContentResolver().query(source,cols,null,null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC");
+                    if(c!=null){while(c.moveToNext()){
+                        long id=c.getLong(0);String title=c.getString(1),mime=c.getString(2);long size=c.isNull(3)?0:c.getLong(3);
+                        found.add(new Entry(ContentUris.withAppendedId(source,id),title==null?"Unknown track":title,mime==null?"audio/*":mime,false,size));
+                    }c.close();}
+                }
+                Collections.sort(found,(a,b)->a.name.compareToIgnoreCase(b.name));
+            }catch(Exception ex){runOnUiThread(()->toast("Music scan failed. Check media permission."));return;}
+            runOnUiThread(()->{entries.clear();entries.addAll(found);categoryFilter="";selectPage("Files");pathText.setText("Music library · "+found.size()+" tracks");render("");if(found.isEmpty())toast("No music found. Check storage permissions.");else toast("Music scan complete · "+found.size()+" tracks.");});
+        }).start();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
+    }
     private void playAudio(Entry e){
         try{
             if(mediaPlayer!=null){mediaPlayer.stop();mediaPlayer.release();mediaPlayer=null;}
@@ -414,10 +442,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Dave X Movies · Coming soon","About NOVA FILES","Beta tester approvals"};
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA FILES","Beta tester approvals"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA FILES. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==5)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA FILES. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
