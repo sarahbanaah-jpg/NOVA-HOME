@@ -8,8 +8,6 @@ android {
         targetSdk 35
         versionCode 20000
         versionName '2.0.0'
-    // AndroidX FileProvider is used to safely hand downloaded APKs to Android's installer.
-    //
     }
     signingConfigs {
         release {
@@ -27,4 +25,7 @@ android {
             if (System.getenv("NOVA_KEYSTORE_BASE64") != null) signingConfig signingConfigs.release
         }
     }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
 }
