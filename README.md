@@ -1,35 +1,29 @@
 # NOVA HOME
 
-Native Android launcher written in Java.
+ColorOS-inspired Android home launcher built with Kotlin and Jetpack Compose.
 
-## Current build
+## Compose foundation (2.0.0)
 
 - Package: `com.novahome.launcher`
-- Version: 1.1.0 (versionCode 2)
-- Minimum Android: 6.0 (API 23)
+- Kotlin + Jetpack Compose, native Android
+- Minimum Android: 8.0 (API 26)
 - Target SDK: 35
-- Launcher app list, alphabetical sorting, app search, app launch, long-press App info/uninstall
-- AMOLED dark interface with clock/date and Settings, Account, and Updates shortcuts
-- Supabase email/password sign-in and registration using the existing MEDIAHUB-PRO Supabase project
-- GitHub Releases-based APK update checker and DownloadManager installation handoff
+- Live clock/date, translucent search and floating dock
+- Installed-app discovery, alphabetical ordering, app launch and searchable app drawer
+- Existing Supabase account and GitHub Releases updater retained in the native tools activity
+- Existing signed GitHub Actions release workflow and keystore secret names retained
 
-## Supabase
+## Signed releases
 
-NOVA HOME uses the public publishable key for project `grdiscsxmmhlyoaxjnko`. It does not contain or use a service-role key. Supabase Auth identities are shared at the project level with other apps using that same project.
-
-## Signed GitHub releases
-
-The workflow publishes a signed APK only when all four repository Actions secrets are configured:
+The workflow uses these repository Actions secrets when configured:
 
 - `NOVA_KEYSTORE_BASE64`
 - `NOVA_KEYSTORE_PASSWORD`
 - `NOVA_KEY_ALIAS`
 - `NOVA_KEY_PASSWORD`
 
-The release keystore must be kept private and backed up securely. Never commit it or its Base64 representation. Do not replace the keystore after users install a signed release, or Android will reject future in-place updates.
+Never commit the keystore or its Base64 representation. Keep the same keystore for every production update.
 
-If the signing secrets are not configured, Actions creates an unsigned/debug test artifact instead of publishing a production release.
+## Testing
 
-## Important testing note
-
-Test on the target phone before selecting NOVA HOME as the default launcher. Verify app visibility, home/recents behavior, incoming calls, notifications, widgets, permissions, and update installation on the actual Android/HiOS build. This project is an actively evolving launcher, not yet a Play Store-certified product.
+This is the first Compose migration foundation, not a claim of production completeness. Test the home-app chooser, app visibility, drawer/search, app launching, account flow, update flow, and device-specific behavior before making it the default launcher.
