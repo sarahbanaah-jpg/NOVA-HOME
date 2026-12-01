@@ -212,7 +212,7 @@ public class LauncherActivity extends Activity {
     private void showSettings(){
         LinearLayout box=column();box.setPadding(dp(4),dp(4),dp(4),dp(4));
         String[] opts={"Account and sign-in","Check for app updates","Refresh application list","Wallpaper and home screen","Choose NOVA as default launcher","About NOVA HOME"};
-        new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{switch(w){case 0:showAccount();break;case 1:checkUpdates(true);break;case 2:loadApps();toast("App list refreshed");break;case 3:startActivity(new Intent(Intent.ACTION_SET_WALLPAPER));break;case 4:try{startActivity(new Intent("android.settings.HOME_SETTINGS"));}catch(Exception e){startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}break;case 5:new AlertDialog.Builder(this).setTitle("NOVA HOME").setMessage("Version 1.1.0\nA native Android home-screen launcher.\n\nPackage: com.novahome.launcher\nUpdates are delivered through GitHub Releases.").setPositiveButton("OK",null).show();break;}}).show();
+        new AlertDialog.Builder(this).setTitle("Settings").setItems(opts,(d,w)->{switch(w){case 0:showAccount();break;case 1:checkUpdates(true);break;case 2:loadApps();toast("App list refreshed");break;case 3:startActivity(new Intent(Intent.ACTION_SET_WALLPAPER));break;case 4:try{startActivity(new Intent("android.settings.HOME_SETTINGS"));}catch(Exception e){startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}break;case 5:new AlertDialog.Builder(this).setTitle("NOVA HOME").setMessage("Version 1.2.0\nA native Android home-screen launcher.\n\nPackage: com.novahome.launcher\nUpdates are delivered through GitHub Releases.").setPositiveButton("OK",null).show();break;}}).show();
     }
     private void showAccount(){
         String email=getSharedPreferences(PREF,0).getString("email",null);
@@ -292,7 +292,7 @@ public class LauncherActivity extends Activity {
             runOnUiThread(()->{
                 if(url==null){if(showNoUpdate)toast("No APK release is available yet.");return;}
                 String latest=version.replaceFirst("^[vV]","");
-                if(compareVersions(latest,"1.1.0")<=0){
+                if(compareVersions(latest,"1.2.0")<=0){
                     if(showNoUpdate)toast("NOVA HOME is up to date.");return;
                 }
                 new AlertDialog.Builder(this).setTitle("NOVA HOME update "+version)
