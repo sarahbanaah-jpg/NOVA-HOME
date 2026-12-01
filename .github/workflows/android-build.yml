@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Clean previous build outputs
+        run: gradle clean
       - name: Prepare signing key
         run: |
           if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
@@ -37,9 +39,9 @@ jobs:
       - name: Run tests, lint and build APK
         run: |
           if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
-            gradle clean testReleaseUnitTest lintRelease assembleRelease
+            gradle testReleaseUnitTest lintRelease assembleRelease
           else
-            gradle clean testDebugUnitTest lintDebug assembleDebug
+            gradle testDebugUnitTest lintDebug assembleDebug
           fi
       - name: Verify APK package, signature and checksum
         run: |
