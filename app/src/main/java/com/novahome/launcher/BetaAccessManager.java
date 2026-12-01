@@ -25,9 +25,15 @@ public final class BetaAccessManager {
     public BetaAccessManager(Activity activity) { this.activity = activity; }
 
     public void restore(Callback callback) {
-        String token = activity.getSharedPreferences(PREF, 0).getString("access_token", "");
-        if (token.isEmpty()) { deliver(callback, new JSONObject()); return; }
-        call("status", new JSONObject(), callback);
+        new Thread(() -> {
+            JSONObject result;
+            try {
+                if (activity.getSharedPreferences(PREF, 0).getString("access_token", "").isEmpty()) result = new JSONObject();
+                else if (!ensureFreshSession()) { signOut(); result = error("Your session expired. Please sign in again."); }
+                else result = invoke("status", new JSONObject());
+            } catch (Exception e) { result = error(message(e)); }
+            deliver(callback, result);
+        }).start();
     }
 
     public void authenticate(String email, String password, boolean create, Callback callback) {
@@ -44,6 +50,7 @@ public final class BetaAccessManager {
                     activity.getSharedPreferences(PREF, 0).edit()
                         .putString("access_token", token)
                         .putString("refresh_token", result.optString("refresh_token", ""))
+                        .putLong("expires_at", System.currentTimeMillis()/1000L + result.optLong("expires_in", 3600))
                         .putString("email", email.trim().toLowerCase(Locale.ROOT)).apply();
                     JSONObject status = invoke("status", new JSONObject());
                     if (status != null) result = status;
@@ -62,10 +69,28 @@ public final class BetaAccessManager {
 
     public void call(String action, JSONObject extras, Callback callback) {
         new Thread(() -> {
-            JSONObject result = invoke(action, extras);
+            JSONObject result;
+            try {
+                if (!ensureFreshSession()) { signOut(); result = error("Your session expired. Please sign in again."); }
+                else result = invoke(action, extras);
+            } catch (Exception e) { result = error(message(e)); }
             if (result == null) result = error("Unable to contact the beta access service.");
             deliver(callback, result);
         }).start();
+    }
+
+    private boolean ensureFreshSession() throws Exception {
+        android.content.SharedPreferences prefs = activity.getSharedPreferences(PREF, 0);
+        if (prefs.getString("access_token", "").isEmpty()) return false;
+        if (prefs.getLong("expires_at", 0) > System.currentTimeMillis()/1000L + 90) return true;
+        String refresh = prefs.getString("refresh_token", "");
+        if (refresh.isEmpty()) return false;
+        JSONObject renewed = request("/auth/v1/token?grant_type=refresh_token", new JSONObject().put("refresh_token", refresh), null);
+        String next = renewed.optString("access_token", "");
+        if (next.isEmpty()) return false;
+        prefs.edit().putString("access_token", next).putString("refresh_token", renewed.optString("refresh_token", refresh))
+            .putLong("expires_at", System.currentTimeMillis()/1000L + renewed.optLong("expires_in", 3600)).apply();
+        return true;
     }
 
     public void signOut() {
