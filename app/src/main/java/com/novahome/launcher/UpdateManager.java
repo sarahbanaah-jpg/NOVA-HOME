@@ -146,6 +146,7 @@ public class UpdateManager {
         String current=localVersionName();
         android.content.SharedPreferences p=activity.getSharedPreferences(PREF,0);
         String seen=p.getString("seen_version","");
+        if(seen.isEmpty()){p.edit().putString("seen_version",current).apply();return;}
         if(current!=null&&!current.equals(seen)){
             p.edit().putString("seen_version",current).apply();
             new AlertDialog.Builder(activity).setTitle("What's New · "+current)
