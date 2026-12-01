@@ -150,6 +150,9 @@ public class LauncherActivity extends Activity {
 Download and install this update?").setPositiveButton("Download",(d,w)->downloadUpdate(url,version)).setNegativeButton("Later",null).show();});
         }catch(Exception e){runOnUiThread(()->toast("Could not check updates. Check your internet connection."));}});
     }
+    private int compareVersions(String a,String b){
+        try{String[] x=a.split("\\."),y=b.split("\\.");for(int i=0;i<Math.max(x.length,y.length);i++){int p=i<x.length?Integer.parseInt(x[i].replaceAll("[^0-9].*$","")):0;int q=i<y.length?Integer.parseInt(y[i].replaceAll("[^0-9].*$","")):0;if(p!=q)return Integer.compare(p,q);}return 0;}catch(Exception e){return a.compareToIgnoreCase(b);}
+    }
     private void downloadUpdate(String url,String version){
         try{DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));req.setTitle("NOVA HOME "+version);req.setDescription("Downloading update");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,"nova-home-update.apk");downloadId=dm.enqueue(req);toast("Update download started.");}
         catch(Exception e){toast("Could not start download.");}
