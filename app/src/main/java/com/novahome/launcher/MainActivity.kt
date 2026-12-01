@@ -140,9 +140,9 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
             Text("FAVOURITES", color=Color.White.copy(alpha=.92f), fontSize=10.sp, fontWeight=FontWeight.Bold, letterSpacing=1.8.sp,
                 modifier=Modifier.padding(top=19.dp,bottom=10.dp))
             val preferred = listOf("phone", "camera", "message", "chrome", "gallery", "settings", "youtube", "whatsapp", "music", "play store", "clock", "contacts")
-            val homeApps = preferred.mapNotNull { term -> apps.firstOrNull { it.packageName != packageName && (it.label.contains(term, true) || it.packageName.contains(term.replace(" ", ""), true)) } }
+            val homeApps = preferred.mapNotNull { term -> apps.firstOrNull { it.packageName != "com.novahome.launcher" && (it.label.contains(term, true) || it.packageName.contains(term.replace(" ", ""), true)) } }
                 .distinctBy { it.packageName + "/" + it.activityName }.take(12)
-                .ifEmpty { apps.filter { it.packageName != packageName }.take(12) }
+                .ifEmpty { apps.filter { it.packageName != "com.novahome.launcher" }.take(12) }
             LazyVerticalGrid(columns=GridCells.Fixed(4), modifier=Modifier.weight(1f, fill=false).heightIn(max=300.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp), horizontalArrangement=Arrangement.spacedBy(5.dp),
                 userScrollEnabled=false) {
