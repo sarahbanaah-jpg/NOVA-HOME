@@ -2,7 +2,7 @@
 
 ColorOS-inspired Android home launcher built with Kotlin and Jetpack Compose.
 
-## Compose foundation (2.0.0)
+## ColorOS-inspired launcher (2.0.2 test build)
 
 - Package: `com.novahome.launcher`
 - Kotlin + Jetpack Compose, native Android
@@ -26,4 +26,4 @@ Never commit the keystore or its Base64 representation. Keep the same keystore f
 
 ## Testing
 
-This is the first Compose migration foundation, not a claim of production completeness. Test the home-app chooser, app visibility, drawer/search, app launching, account flow, update flow, and device-specific behavior before making it the default launcher.
+The current Compose launcher build is a test release. Verify the home-app chooser, app visibility, app drawer/search, app launching, account flow, update flow, and device-specific behavior before making it the default launcher. Advanced widgets, multiple home pages, folder editing, and full icon theming remain future work. Test the home-app chooser, app visibility, drawer/search, app launching, account flow, update flow, and device-specific behavior before making it the default launcher.
