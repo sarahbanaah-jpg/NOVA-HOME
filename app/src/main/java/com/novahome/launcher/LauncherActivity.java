@@ -27,6 +27,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class LauncherActivity extends Activity {
+    private boolean shuffleMusic = false;
+    private boolean repeatMusic = false;
     private static final int PICK_STORAGE=41;
     private static final int BG=0xFF07070D, SURFACE=0xFF151321, VIOLET=0xFF9B78FF, MUTED=0xFFAAA5BD;
     private static final String PREFS="nova_files", TREE="tree_uri";
