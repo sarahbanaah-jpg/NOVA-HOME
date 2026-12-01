@@ -26,6 +26,7 @@ public class UpdateManager {
     private BroadcastReceiver receiver;
     private String downloadedVersion="";
     private String downloadedName="nova-files-update.apk";
+    private boolean awaitingInstallPermission=false;
 
     public UpdateManager(Activity a, Listener l){activity=a;listener=l;}
     public void check(boolean manual){
@@ -88,7 +89,12 @@ public class UpdateManager {
             nm.notify(7702,b.build());
         }catch(Exception ignored){}
     }
-    public void resumeInstall(){File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();}
+    public void resumeInstall(){
+        if(!awaitingInstallPermission)return;
+        awaitingInstallPermission=false;
+        if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){listener.onMessage("Install permission is still disabled. Enable it in Android settings and check for updates again.");return;}
+        File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();
+    }
     private void post(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing())r.run();});}
     private void startDownload(String version,String url,String name){
         try{
@@ -123,9 +129,10 @@ public class UpdateManager {
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
         if(!file.exists()){listener.onMessage("Downloaded APK was not found.");return;}
         if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){
+            awaitingInstallPermission=true;
             Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));
             activity.startActivity(settings);
-            listener.onMessage("Allow NOVA FILES to install updates, then tap the downloaded APK notification again.");
+            listener.onMessage("Allow NOVA FILES to install updates. Return here and Android will continue automatically.");
             return;
         }
         try{
