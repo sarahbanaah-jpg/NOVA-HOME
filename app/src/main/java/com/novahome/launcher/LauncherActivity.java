@@ -149,7 +149,7 @@ public class LauncherActivity extends Activity {
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(false);
         appGrid=new LinearLayout(this);
-        appGrid.setOrientation(1);
+        appGrid.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(appGrid);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
