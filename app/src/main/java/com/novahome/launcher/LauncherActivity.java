@@ -131,8 +131,11 @@ public class LauncherActivity extends Activity {
         section.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=label("All apps",16,Color.WHITE,true);
         section.addView(heading,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView hint=label("A–Z",11,0xFFBBC5D5,true);
+        TextView hint=label("A–Z  ›",11,0xFFBBC5D5,true);
         section.addView(hint);
+        section.setOnClickListener(v->showAppDrawer());
+        applyFlowFeedback(section);
+        hint.setOnClickListener(v->showAppDrawer());
         LinearLayout.LayoutParams sectionParams=new LinearLayout.LayoutParams(-1,-2);
         sectionParams.topMargin=dp(9);
         root.addView(section,sectionParams);
@@ -197,6 +200,54 @@ public class LauncherActivity extends Activity {
             return false;
         });
     }
+    // Dedicated full-screen A–Z drawer with its own live search.
+    private void showAppDrawer(){
+        Dialog dialog=new Dialog(this);
+        LinearLayout page=column();
+        page.setPadding(dp(20),dp(22),dp(20),dp(16));
+        page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xFF18263A,0xFF0B111D,0xFF201D35}));
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label("Your apps",25,Color.WHITE,true);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView close=label("×",30,Color.WHITE,false);
+        close.setGravity(Gravity.CENTER);
+        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        page.addView(header);
+        TextView subtitle=label("Everything in one place",12,0xFFBBC7D8,false);
+        subtitle.setPadding(dp(2),0,0,dp(14));
+        page.addView(subtitle);
+        EditText filter=new EditText(this);
+        filter.setSingleLine(true);filter.setTextColor(Color.WHITE);
+        filter.setHintTextColor(0xFFD0D7E4);filter.setHint("Search all apps");
+        filter.setTextSize(14);filter.setPadding(dp(16),0,dp(16),0);
+        filter.setBackground(glassShape(0x33FFFFFF,0x66FFFFFF,25));
+        page.addView(filter,new LinearLayout.LayoutParams(-1,dp(50)));
+        ScrollView list=new ScrollView(this);
+        list.setFillViewport(false);list.setVerticalScrollBarEnabled(false);
+        LinearLayout drawerGrid=column();list.addView(drawerGrid);
+        LinearLayout.LayoutParams listParams=new LinearLayout.LayoutParams(-1,0,1);
+        listParams.topMargin=dp(12);page.addView(list,listParams);
+        LinearLayout previousGrid=appGrid;
+        appGrid=drawerGrid;
+        renderApps("");
+        filter.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){renderApps(s.toString());}
+            public void afterTextChanged(Editable e){}
+        });
+        close.setOnClickListener(v->dialog.dismiss());
+        applyFlowFeedback(close);
+        dialog.setContentView(page);
+        dialog.setOnDismissListener(d->appGrid=previousGrid);
+        dialog.show();
+        if(dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(-1,-1);
+            dialog.getWindow().setWindowAnimations(android.R.style.Animation_Activity);
+        }
+    }
     private void loadApps(){
         Intent i=new Intent(Intent.ACTION_MAIN,null);i.addCategory(Intent.CATEGORY_LAUNCHER);
         PackageManager pm=getPackageManager();apps=new ArrayList<>(pm.queryIntentActivities(i,0));
@@ -210,8 +261,12 @@ public class LauncherActivity extends Activity {
             String name=info.loadLabel(pm).toString();if(!name.toLowerCase(Locale.ROOT).contains(needle))continue;
             if(col%4==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);appGrid.addView(row,new LinearLayout.LayoutParams(-1,-2));}
             LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(10),dp(3),dp(10));
-            ImageView icon=new ImageView(this);try{icon.setImageDrawable(info.loadIcon(pm));}catch(Exception ignored){}
-            tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            ImageView icon=new ImageView(this);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            icon.setPadding(dp(7),dp(7),dp(7),dp(7));
+            icon.setBackground(glassShape(0x22FFFFFF,0x33FFFFFF,17));
+            try{icon.setImageDrawable(info.loadIcon(pm));}catch(Exception ignored){}
+            tile.addView(icon,new LinearLayout.LayoutParams(dp(54),dp(54)));
             TextView title=label(name,11,Color.WHITE,false);title.setGravity(Gravity.CENTER);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,dp(25));tp.topMargin=dp(5);tile.addView(title,tp);
             applyFlowFeedback(tile);
