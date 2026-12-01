@@ -69,7 +69,7 @@ public class LauncherActivity extends Activity {
         LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(0,dp(14),0,dp(8));
         search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(MUTED);
         search.setHint("Search files and folders");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);
-        search.setBackground(panel(0x331FFFFFF,0x557E6AC0,25));
+        search.setBackground(panel(0x331F1F2F,0x557E6AC0,25));
         tools.addView(search,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView add=action("+");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(48),dp(48));ap.leftMargin=dp(9);tools.addView(add,ap);
         add.setOnClickListener(v->createFolder());root.addView(tools);
