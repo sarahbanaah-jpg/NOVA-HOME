@@ -28,6 +28,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import androidx.core.content.ContextCompat;
 
 public class LauncherActivity extends Activity {
     private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
@@ -425,7 +426,7 @@ public class LauncherActivity extends Activity {
             if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));toast("Allow installs from NOVA HOME, then open the downloaded APK from Downloads.");return;}
             Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);try{startActivity(install);}catch(Exception e){toast("Open the downloaded APK from your Downloads folder.");}
         }}};
-        IntentFilter f=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);if(Build.VERSION.SDK_INT>=33)registerReceiver(downloadReceiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(downloadReceiver,f);
+        IntentFilter f=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);ContextCompat.registerReceiver(this,downloadReceiver,f,ContextCompat.RECEIVER_EXPORTED);
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private void maybeCheckUpdates(){
