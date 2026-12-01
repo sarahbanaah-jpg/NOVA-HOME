@@ -21,6 +21,8 @@ import android.view.*;
 import android.widget.*;
 import java.text.DecimalFormat;
 import java.util.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class LauncherActivity extends Activity {
     private static final int PICK_STORAGE=41;
@@ -36,6 +38,8 @@ public class LauncherActivity extends Activity {
     private TextView pathText, storageText, emptyText;
     private final ArrayList<Entry> entries=new ArrayList<>();
     private UpdateManager updateManager;
+    private BetaAccessManager betaAccess;
+    private boolean shellInitialized=false;
     private static class Entry {
         Uri uri; String name,mime; boolean directory; long size;
         Entry(Uri u,String n,String m,boolean d,long s){uri=u;name=n;mime=m;directory=d;size=s;}
@@ -45,6 +49,27 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
+        betaAccess=new BetaAccessManager(this);
+        showAccessGate("Checking your beta licence…");
+        betaAccess.restore(this::handleAccessResult);
+    }
+    private void handleAccessResult(JSONObject result){
+        if(isFinishing())return;
+        if(result.optBoolean("allowed",false)){initializeMainApp();return;}
+        String message=result.optString("error","");
+        if(!message.isEmpty()&&message.toLowerCase(Locale.ROOT).contains("session"))betaAccess.signOut();
+        showAccessGate(message.isEmpty()?accessMessage(result.optString("status","not_requested")):message);
+    }
+    private String accessMessage(String status){
+        if("pending".equals(status))return "Your beta request is waiting for developer approval.";
+        if("rejected".equals(status))return "Your beta request was not approved. You may submit another request.";
+        if("revoked".equals(status))return "Your beta licence has been revoked. Contact the developer.";
+        if("expired".equals(status))return "Your beta licence has expired. Request access again.";
+        if("device_limit".equals(status))return "Your approved device limit has been reached. Contact the developer.";
+        return "Sign in or create an account to request NOVA FILES beta access.";
+    }
+    private void initializeMainApp(){
+        if(shellInitialized)return;shellInitialized=true;
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         buildShell();
@@ -60,6 +85,75 @@ public class LauncherActivity extends Activity {
         if(treeUri==null) chooseStorage(); else refresh();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
+    }
+    private void showAccessGate(String message){
+        root=vertical();root.setPadding(dp(24),dp(28),dp(24),dp(20));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF0C0916,0xFF1A0D28}));
+        setContentView(root);
+        TextView brand=text("NOVA FILES",27,Color.WHITE,true);root.addView(brand);
+        TextView sub=text("PRIVATE BETA · DEVELOPER APPROVAL",10,0xFFC9B6FF,true);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
+        TextView status=text(message,13,0xFFE0D8EC,false);status.setPadding(0,dp(20),0,dp(14));root.addView(status);
+        if(betaAccess.isSignedIn()){
+            TextView account=text("Signed in as "+getSharedPreferences("nova_beta_session",0).getString("email",""),11,0xFFB7AEC9,false);
+            root.addView(account);
+            TextView request=action("Request / refresh beta access");
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(48));rp.topMargin=dp(16);root.addView(request,rp);
+            request.setOnClickListener(v->{request.setEnabled(false);betaAccess.call("request",new JSONObject(),r->{request.setEnabled(true);handleAccessResult(r);});});
+            TextView refresh=action("Check approval status");
+            LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(46));fp.topMargin=dp(9);root.addView(refresh,fp);
+            refresh.setOnClickListener(v->betaAccess.call("status",new JSONObject(),this::handleAccessResult));
+            if("leonelsquare7@gmail.com".equalsIgnoreCase(getSharedPreferences("nova_beta_session",0).getString("email",""))){
+                TextView admin=action("Developer approval console");
+                LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(46));ap.topMargin=dp(9);root.addView(admin,ap);
+                admin.setOnClickListener(v->showBetaAdminPanel());
+            }
+            TextView signout=action("Sign out");
+            LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(44));op.topMargin=dp(9);root.addView(signout,op);
+            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA FILES beta access.");});
+        }else{
+            EditText email=new EditText(this);email.setSingleLine(true);email.setTextColor(Color.WHITE);email.setHintTextColor(0xFF9F96B2);email.setHint("Email address");email.setInputType(33);email.setPadding(dp(14),0,dp(14),0);email.setBackground(panel(0x44211B30,0x667D65B9,16));
+            root.addView(email,new LinearLayout.LayoutParams(-1,dp(50)));
+            EditText password=new EditText(this);password.setSingleLine(true);password.setTextColor(Color.WHITE);password.setHintTextColor(0xFF9F96B2);password.setHint("Password (minimum 8 characters)");password.setInputType(129);password.setPadding(dp(14),0,dp(14),0);password.setBackground(panel(0x44211B30,0x667D65B9,16));
+            LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(50));pp.topMargin=dp(10);root.addView(password,pp);
+            TextView login=action("Sign in");
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(16);root.addView(login,lp);
+            login.setOnClickListener(v->authenticateGate(email,password,false));
+            TextView signup=action("Create beta account");
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(48));cp.topMargin=dp(9);root.addView(signup,cp);
+            signup.setOnClickListener(v->authenticateGate(email,password,true));
+            root.addView(text("New accounts may need email confirmation before signing in.",10,0xFFAAA0B9,false));
+        }
+    }
+    private void authenticateGate(EditText email,EditText password,boolean create){
+        String e=email.getText().toString().trim(),p=password.getText().toString();
+        if(e.isEmpty()||p.length()<8){toast("Enter a valid email and a password of at least 8 characters.");return;}
+        showAccessGate(create?"Creating your beta account…":"Signing in…");
+        betaAccess.authenticate(e,p,create,result->{
+            if(result.optBoolean("allowed",false)){initializeMainApp();return;}
+            String error=result.optString("error","");
+            if(result.optBoolean("signup_pending",false)){showAccessGate(error);return;}
+            if(result.optBoolean("authenticated",false)){handleAccessResult(result);return;}
+            showAccessGate(error.isEmpty()? "Sign-in failed. Check your details and try again.":error);
+        });
+    }
+    private void showBetaAdminPanel(){
+        betaAccess.call("admin_list",new JSONObject(),result->{
+            JSONArray rows=result.optJSONArray("licenses");
+            if(rows==null){toast(result.optString("error","Could not load beta requests."));return;}
+            if(rows.length()==0){new AlertDialog.Builder(this).setTitle("Beta approvals").setMessage("No beta access requests yet.").setPositiveButton("OK",null).show();return;}
+            String[] labels=new String[rows.length()];for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);labels[i]=item.optString("email")+" · "+item.optString("status");}
+            new AlertDialog.Builder(this).setTitle("Beta tester requests").setItems(labels,(dialog,index)->showBetaDecision(rows.optJSONObject(index))).setNegativeButton("Close",null).show();
+        });
+    }
+    private void showBetaDecision(JSONObject item){
+        String id=item.optString("user_id","");String email=item.optString("email","Tester");
+        String[] choices={"Approve for 90 days (2 devices)","Reject request","Revoke licence"};
+        new AlertDialog.Builder(this).setTitle(email).setItems(choices,(d,w)->{
+            String action=w==0?"approve":w==1?"reject":"revoke";
+            JSONObject payload=new JSONObject();try{payload.put("user_id",id);payload.put("expiry_days",90);payload.put("max_devices",2);}catch(Exception ignored){}
+            betaAccess.call(action,payload,result->{toast(result.optBoolean("ok",false)?"Beta licence "+action+"d.":result.optString("error","Action failed."));showBetaAdminPanel();});
+        }).setNegativeButton("Cancel",null).show();
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable panel(int color,int stroke,int radius){
@@ -303,10 +397,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES"};
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES","Beta tester approvals"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
