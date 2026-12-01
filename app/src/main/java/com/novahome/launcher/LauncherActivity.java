@@ -214,5 +214,6 @@ public class LauncherActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){if(treeUri!=null&&!DocumentsContract.getDocumentId(currentUri).equals(rootDocumentId(treeUri)))goParent();else super.onBackPressed();}
+    @Override protected void onResume(){super.onResume();if(updateManager!=null)updateManager.resumeInstall();}
     @Override protected void onDestroy(){super.onDestroy();}
 }
