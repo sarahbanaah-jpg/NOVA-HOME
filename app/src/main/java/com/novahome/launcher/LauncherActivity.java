@@ -138,20 +138,47 @@ public class LauncherActivity extends Activity {
     }
     private String read(InputStream in)throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);return b.toString("UTF-8");}
     private void checkUpdates(boolean showNoUpdate){
-        toast("Checking for updates…");io.execute(()->{try{
-            HttpURLConnection c=(HttpURLConnection)new URL(RELEASES_API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("Accept","application/vnd.github+json");
+        toast("Checking for updates…");
+        io.execute(()->{try{
+            HttpURLConnection c=(HttpURLConnection)new URL(RELEASES_API).openConnection();
+            c.setConnectTimeout(12000);c.setReadTimeout(12000);
+            c.setRequestProperty("Accept","application/vnd.github+json");
             JSONObject release=new JSONObject(read(c.getInputStream()));c.disconnect();
-            String tag=release.optString("tag_name","");JSONArray assets=release.optJSONArray("assets");String apk=null;
-            if(assets!=null)for(int i=0;i<assets.length();i++){JSONObject a=assets.getJSONObject(i);if(a.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")){apk=a.optString("browser_download_url");break;}}
-            final String url=apk;final String version=tag;final String notes=release.optString("body","No release notes provided.");
-            runOnUiThread(()->{if(url==null){if(showNoUpdate)toast("No APK release is available yet.");return;}
-                new AlertDialog.Builder(this).setTitle("NOVA HOME update "+version).setMessage(notes+"
-
-Download and install this update?").setPositiveButton("Download",(d,w)->downloadUpdate(url,version)).setNegativeButton("Later",null).show();});
-        }catch(Exception e){runOnUiThread(()->toast("Could not check updates. Check your internet connection."));}});
+            String tag=release.optString("tag_name","");
+            JSONArray assets=release.optJSONArray("assets");String apk=null;
+            if(assets!=null)for(int i=0;i<assets.length();i++){
+                JSONObject a=assets.getJSONObject(i);
+                if(a.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")){
+                    apk=a.optString("browser_download_url");break;
+                }
+            }
+            final String url=apk;final String version=tag;
+            final String notes=release.optString("body","No release notes provided.");
+            runOnUiThread(()->{
+                if(url==null){if(showNoUpdate)toast("No APK release is available yet.");return;}
+                String latest=version.replaceFirst("^[vV]","");
+                if(compareVersions(latest,"1.1.0")<=0){
+                    if(showNoUpdate)toast("NOVA HOME is up to date.");return;
+                }
+                new AlertDialog.Builder(this).setTitle("NOVA HOME update "+version)
+                    .setMessage(notes+"\n\nDownload and install this update?")
+                    .setPositiveButton("Download",(d,w)->downloadUpdate(url,version))
+                    .setNegativeButton("Later",null).show();
+            });
+        }catch(Exception e){
+            runOnUiThread(()->toast("Could not check updates. Check your internet connection."));
+        }});
     }
     private int compareVersions(String a,String b){
-        try{String[] x=a.split("\\."),y=b.split("\\.");for(int i=0;i<Math.max(x.length,y.length);i++){int p=i<x.length?Integer.parseInt(x[i].replaceAll("[^0-9].*$","")):0;int q=i<y.length?Integer.parseInt(y[i].replaceAll("[^0-9].*$","")):0;if(p!=q)return Integer.compare(p,q);}return 0;}catch(Exception e){return a.compareToIgnoreCase(b);}
+        try{
+            String[] x=a.split("\\."),y=b.split("\\.");
+            for(int i=0;i<Math.max(x.length,y.length);i++){
+                int p=i<x.length?Integer.parseInt(x[i].replaceAll("[^0-9].*$","")):0;
+                int q=i<y.length?Integer.parseInt(y[i].replaceAll("[^0-9].*$","")):0;
+                if(p!=q)return Integer.compare(p,q);
+            }
+            return 0;
+        }catch(Exception e){return a.compareToIgnoreCase(b);}
     }
     private void downloadUpdate(String url,String version){
         try{DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));req.setTitle("NOVA HOME "+version);req.setDescription("Downloading update");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,"nova-home-update.apk");downloadId=dm.enqueue(req);toast("Update download started.");}
