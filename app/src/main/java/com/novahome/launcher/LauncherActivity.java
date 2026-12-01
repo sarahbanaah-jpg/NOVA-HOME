@@ -184,6 +184,19 @@ public class LauncherActivity extends Activity {
         item.setOnClickListener(v->action.run());
         dock.addView(item,new LinearLayout.LayoutParams(0,-1,1));
     }
+    // Elastic touch feedback inspired by ColorOS 17 Living Flow.
+    private void applyFlowFeedback(View view){
+        view.setOnTouchListener((v,event)->{
+            if(event.getAction()==MotionEvent.ACTION_DOWN){
+                v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(95)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }else if(event.getAction()==MotionEvent.ACTION_UP || event.getAction()==MotionEvent.ACTION_CANCEL){
+                v.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
+            }
+            return false;
+        });
+    }
     private void loadApps(){
         Intent i=new Intent(Intent.ACTION_MAIN,null);i.addCategory(Intent.CATEGORY_LAUNCHER);
         PackageManager pm=getPackageManager();apps=new ArrayList<>(pm.queryIntentActivities(i,0));
@@ -201,7 +214,19 @@ public class LauncherActivity extends Activity {
             tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
             TextView title=label(name,11,Color.WHITE,false);title.setGravity(Gravity.CENTER);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,dp(25));tp.topMargin=dp(5);tile.addView(title,tp);
-            tile.setOnClickListener(v->{try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setComponent(new ComponentName(info.activityInfo.packageName,info.activityInfo.name));startActivity(launch);}catch(Exception e){toast("Unable to open this app.");}});
+            applyFlowFeedback(tile);
+            tile.setAlpha(0f);
+            tile.setTranslationY(dp(12));
+            tile.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(col*12,180)).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            tile.setOnClickListener(v->{try{
+                Intent launch=new Intent(Intent.ACTION_MAIN);
+                launch.addCategory(Intent.CATEGORY_LAUNCHER);
+                launch.setComponent(new ComponentName(info.activityInfo.packageName,info.activityInfo.name));
+                if(Build.VERSION.SDK_INT>=23 && v.getWidth()>0 && v.getHeight()>0){
+                    android.app.ActivityOptions options=android.app.ActivityOptions.makeScaleUpAnimation(v,0,0,v.getWidth(),v.getHeight());
+                    startActivity(launch,options.toBundle());
+                }else startActivity(launch);
+            }catch(Exception e){toast("Unable to open this app.");}});
             tile.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"App info","Uninstall"},(d,w)->{Intent x=w==0?new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+info.activityInfo.packageName)):new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+info.activityInfo.packageName));startActivity(x);}).show();return true;});
             row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));col++;
         }
