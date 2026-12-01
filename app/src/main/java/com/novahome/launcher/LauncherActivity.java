@@ -49,6 +49,10 @@ public class LauncherActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildHome(); loadApps();
         registerDownloadReceiver();
+        String route = getIntent().getStringExtra("nova_route");
+        if ("account".equals(route)) showAccount();
+        else if ("updates".equals(route)) checkUpdates(true);
+        else if ("settings".equals(route)) showSettings();
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
