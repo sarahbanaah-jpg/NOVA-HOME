@@ -26,6 +26,7 @@ public class LauncherActivity extends Activity {
     private EditText search;
     private TextView pathText, storageText, emptyText;
     private final ArrayList<Entry> entries=new ArrayList<>();
+    private UpdateManager updateManager;
     private static class Entry {
         Uri uri; String name,mime; boolean directory; long size;
         Entry(Uri u,String n,String m,boolean d,long s){uri=u;name=n;mime=m;directory=d;size=s;}
@@ -38,7 +39,18 @@ public class LauncherActivity extends Activity {
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         buildShell();
+        updateManager=new UpdateManager(this,new UpdateManager.Listener(){
+            public void onMessage(String message){toast(message);}
+            public void onUpdateAvailable(String version,String notes,Runnable download){
+                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES update "+version+" available")
+                    .setMessage(notes).setNegativeButton("Later",null).setPositiveButton("Download update",(d,w)->download.run()).show();
+            }
+        });
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
         if(treeUri==null) chooseStorage(); else refresh();
+        updateManager.showWhatsNewIfNeeded();
+        new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
     }
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable panel(int color,int stroke,int radius){
@@ -194,9 +206,9 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES"};
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES"};
         new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
-            if(w==0)chooseStorage();else if(w==1)createFolder();else if(w==2){try{startActivity(new Intent("android.settings.INTERNAL_STORAGE_SETTINGS"));}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}
+            if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3){try{startActivity(new Intent("android.settings.INTERNAL_STORAGE_SETTINGS"));}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}
             else new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();
         }).show();
     }
