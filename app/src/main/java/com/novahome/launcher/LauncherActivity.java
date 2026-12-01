@@ -59,31 +59,130 @@ public class LauncherActivity extends Activity {
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private TextView action(String s){TextView t=label(s,14,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(13),dp(14),dp(13));t.setBackground(shape(PANEL,18));return t;}
     private void buildHome(){
-        root=column();root.setPadding(dp(20),dp(18),dp(20),dp(12));
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF171B2C,BG,0xFF211321}));
+        root=column();
+        root.setPadding(dp(18),dp(18),dp(18),dp(12));
+        GradientDrawable wallpaper=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xFF17243B,0xFF101827,0xFF242039,0xFF111722});
+        root.setBackground(wallpaper);
         setContentView(root);
-        LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand=label("NOVA HOME",16,ACCENT,true);bar.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView menu=label("☰",24,Color.WHITE,true);menu.setGravity(Gravity.CENTER);menu.setOnClickListener(v->showMenu());bar.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44)));root.addView(bar);
-        TextView time=label(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()),48,Color.WHITE,false);
-        time.setTypeface(Typeface.create("sans-serif-light",0));time.setPadding(0,dp(24),0,0);root.addView(time);
-        TextView date=label(DateFormat.getDateInstance(DateFormat.FULL).format(new Date()),13,MUTED,false);date.setPadding(0,0,0,dp(22));root.addView(date);
-        LinearLayout quick=new LinearLayout(this);quick.setGravity(Gravity.CENTER_VERTICAL);quick.setPadding(dp(15),dp(5),dp(15),dp(5));quick.setBackground(shape(0xCC252A3B,22));
-        TextView hint=label("⌕   Search your apps",14,0xFFD1D4DF,false);quick.addView(hint,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView count=label("APPS",10,ACCENT,true);quick.addView(count);root.addView(quick);
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(MUTED);search.setHint("Search installed apps");search.setTextSize(14);search.setPadding(dp(14),0,dp(14),0);search.setBackground(shape(PANEL,15));
-        LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(46));ep.topMargin=dp(12);root.addView(search,ep);
-        TextView heading=label("YOUR APPLICATIONS",11,MUTED,true);heading.setPadding(dp(2),dp(19),0,dp(9));root.addView(heading);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);appGrid=new LinearLayout(this);appGrid.setOrientation(1);scroll.addView(appGrid);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(5),dp(8),dp(5),dp(8));dock.setBackground(shape(0xDD202536,24));
-        TextView settings=label("⚙   Settings",13,Color.WHITE,true);settings.setGravity(Gravity.CENTER);settings.setOnClickListener(v->showSettings());
-        dock.addView(settings,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView account=label("◎   Account",13,Color.WHITE,true);account.setGravity(Gravity.CENTER);account.setOnClickListener(v->showAccount());
-        dock.addView(account,new LinearLayout.LayoutParams(0,dp(42),1));
-        TextView updates=label("↻   Updates",13,Color.WHITE,true);updates.setGravity(Gravity.CENTER);updates.setOnClickListener(v->checkUpdates(true));
-        dock.addView(updates,new LinearLayout.LayoutParams(0,dp(42),1));root.addView(dock);
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){renderApps(s.toString());}public void afterTextChanged(Editable e){}});
-        quick.setOnClickListener(v->{search.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT);});
+
+        LinearLayout top=new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=label("nova",23,Color.WHITE,true);
+        brand.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
+        TextView menu=label("•••",21,Color.WHITE,true);
+        menu.setGravity(Gravity.CENTER);
+        menu.setBackground(glassShape(0x332FFFFFF,0x44FFFFFF,30));
+        menu.setOnClickListener(v->showMenu());
+        top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(42)));
+        root.addView(top);
+
+        TextView greeting=label(greetingText(),13,0xFFCBD3E1,true);
+        greeting.setPadding(dp(2),dp(23),0,0);
+        root.addView(greeting);
+
+        TextClock clock=new TextClock(this);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("HH:mm");
+        clock.setTextSize(58);
+        clock.setTextColor(Color.WHITE);
+        clock.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
+        clock.setIncludeFontPadding(false);
+        clock.setPadding(0,dp(1),0,0);
+        root.addView(clock);
+
+        TextClock date=new TextClock(this);
+        date.setFormat12Hour("EEEE, d MMMM");
+        date.setFormat24Hour("EEEE, d MMMM");
+        date.setTextSize(14);
+        date.setTextColor(0xFFD0D7E4);
+        date.setPadding(dp(2),dp(2),0,dp(19));
+        root.addView(date);
+
+        LinearLayout info=new LinearLayout(this);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        info.setPadding(dp(15),dp(13),dp(15),dp(13));
+        info.setBackground(glassShape(0x332B3549,0x44FFFFFF,22));
+        LinearLayout infoText=column();
+        TextView infoTitle=label("A little space for everything",14,Color.WHITE,true);
+        TextView infoSub=label("Your apps, right where you need them",11,0xFFBBC5D5,false);
+        infoText.addView(infoTitle);infoText.addView(infoSub);
+        info.addView(infoText,new LinearLayout.LayoutParams(0,-2,1));
+        TextView sparkle=label("✦",24,0xFFBBD7FF,true);
+        sparkle.setGravity(Gravity.CENTER);
+        info.addView(sparkle,new LinearLayout.LayoutParams(dp(34),dp(34)));
+        root.addView(info);
+
+        search=new EditText(this);
+        search.setSingleLine(true);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(0xFFD0D7E4);
+        search.setHint("Search apps");
+        search.setTextSize(14);
+        search.setCompoundDrawablePadding(dp(10));
+        search.setPadding(dp(16),0,dp(16),0);
+        search.setBackground(glassShape(0x44FFFFFF,0x55FFFFFF,26));
+        LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(50));
+        searchParams.topMargin=dp(13);
+        root.addView(search,searchParams);
+
+        LinearLayout section=new LinearLayout(this);
+        section.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading=label("All apps",16,Color.WHITE,true);
+        section.addView(heading,new LinearLayout.LayoutParams(0,dp(42),1));
+        TextView hint=label("A–Z",11,0xFFBBC5D5,true);
+        section.addView(hint);
+        LinearLayout.LayoutParams sectionParams=new LinearLayout.LayoutParams(-1,-2);
+        sectionParams.topMargin=dp(9);
+        root.addView(section,sectionParams);
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        appGrid=new LinearLayout(this);
+        appGrid.setOrientation(1);
+        scroll.addView(appGrid);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        LinearLayout dock=new LinearLayout(this);
+        dock.setGravity(Gravity.CENTER);
+        dock.setPadding(dp(7),dp(7),dp(7),dp(7));
+        dock.setBackground(glassShape(0x552C3548,0x66FFFFFF,30));
+        addDockItem(dock,"⚙","Settings",()->showSettings());
+        addDockItem(dock,"◎","Account",()->showAccount());
+        addDockItem(dock,"↻","Updates",()->checkUpdates(true));
+        root.addView(dock,new LinearLayout.LayoutParams(-1,dp(62)));
+
+        search.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            public void onTextChanged(CharSequence s,int st,int b,int c){renderApps(s.toString());}
+            public void afterTextChanged(Editable e){}
+        });
+    }
+    private GradientDrawable glassShape(int fill,int stroke,int radius){
+        GradientDrawable d=shape(fill,radius);
+        d.setStroke(dp(1),stroke);
+        return d;
+    }
+    private String greetingText(){
+        int hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if(hour<12)return "Good morning";
+        if(hour<18)return "Good afternoon";
+        return "Good evening";
+    }
+    private void addDockItem(LinearLayout dock,String symbol,String title,Runnable action){
+        LinearLayout item=column();
+        item.setGravity(Gravity.CENTER);
+        TextView icon=label(symbol,20,Color.WHITE,true);
+        icon.setGravity(Gravity.CENTER);
+        item.addView(icon,new LinearLayout.LayoutParams(-1,dp(27)));
+        TextView caption=label(title,10,0xFFE1E6EF,true);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption,new LinearLayout.LayoutParams(-1,dp(17)));
+        item.setOnClickListener(v->action.run());
+        dock.addView(item,new LinearLayout.LayoutParams(0,-1,1));
     }
     private void loadApps(){
         Intent i=new Intent(Intent.ACTION_MAIN,null);i.addCategory(Intent.CATEGORY_LAUNCHER);
