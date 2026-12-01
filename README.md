@@ -1,35 +1,34 @@
-# NOVA HOME
+# NOVA FILES
 
-Native Android launcher written in Java.
+Native Android file manager written in Java.
 
 ## Current build
 
-- Package: `com.novahome.launcher`
-- Version: 1.1.0 (versionCode 2)
+- App name: NOVA FILES
+- Application ID: `com.novahome.launcher` (kept to preserve signed in-place upgrade compatibility)
+- Version: 2.0.0 (versionCode 6)
 - Minimum Android: 6.0 (API 23)
 - Target SDK: 35
-- Launcher app list, alphabetical sorting, app search, app launch, long-press App info/uninstall
-- AMOLED dark interface with clock/date and Settings, Account, and Updates shortcuts
-- Supabase email/password sign-in and registration using the existing MEDIAHUB-PRO Supabase project
-- GitHub Releases-based APK update checker and DownloadManager installation handoff
+- AMOLED black interface with violet accents and translucent liquid-glass panels
+- Android Storage Access Framework folder access for internal shared storage and SD cards
+- Browse folders, live search, open files, share files, create folders, rename items, delete items, and inspect file details
+- No broad all-files permission: the user explicitly grants access to a chosen storage tree through Android's system picker
 
-## Supabase
+## Storage access
 
-NOVA HOME uses the public publishable key for project `grdiscsxmmhlyoaxjnko`. It does not contain or use a service-role key. Supabase Auth identities are shared at the project level with other apps using that same project.
+On first launch, choose a folder in internal shared storage or on an SD card. To browse another storage location later, use **CHANGE** or the top-right menu. Android may restrict selection of certain protected system folders; this is an Android platform restriction, not an app limitation.
 
-## Signed GitHub releases
+## Signed releases
 
-The workflow publishes a signed APK only when all four repository Actions secrets are configured:
+The workflow uses the existing signing secrets, if configured:
 
 - `NOVA_KEYSTORE_BASE64`
 - `NOVA_KEYSTORE_PASSWORD`
 - `NOVA_KEY_ALIAS`
 - `NOVA_KEY_PASSWORD`
 
-The release keystore must be kept private and backed up securely. Never commit it or its Base64 representation. Do not replace the keystore after users install a signed release, or Android will reject future in-place updates.
+Do not replace the signing keystore after users install a signed build. Without all required secrets, the workflow creates an unsigned debug test APK rather than a production-signed release.
 
-If the signing secrets are not configured, Actions creates an unsigned/debug test artifact instead of publishing a production release.
+## Testing
 
-## Important testing note
-
-Test on the target phone before selecting NOVA HOME as the default launcher. Verify app visibility, home/recents behavior, incoming calls, notifications, widgets, permissions, and update installation on the actual Android/HiOS build. This project is an actively evolving launcher, not yet a Play Store-certified product.
+Test the APK on the target Android device. Confirm internal storage and SD card selection, folder navigation, file opening/sharing, and create/rename/delete operations with files that can safely be discarded. Android document providers can vary in which operations they support.
