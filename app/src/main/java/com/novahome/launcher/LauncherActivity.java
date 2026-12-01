@@ -73,7 +73,7 @@ public class LauncherActivity extends Activity {
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
         TextView menu=label("•••",21,Color.WHITE,true);
         menu.setGravity(Gravity.CENTER);
-        menu.setBackground(glassShape(0x332FFFFFF,0x44FFFFFF,30));
+        menu.setBackground(glassShape(0x33FFFFFF,0x44FFFFFF,30));
         menu.setOnClickListener(v->showMenu());
         top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(42)));
         root.addView(top);
