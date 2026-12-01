@@ -118,9 +118,9 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
             }
             Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Color.White, fontSize = 61.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
-                    Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMMM")), color = Color.White.copy(alpha=.88f), fontSize = 16.sp)
-                    Text("☀   Weather at a glance", color = Color.White.copy(alpha=.82f), fontSize = 13.sp, modifier = Modifier.padding(top=10.dp))
+                    Text(now.format(DateTimeFormatter.ofPattern("h:mm")), color = Color.White, fontSize = 76.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp)
+                    Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), color = Color.White.copy(alpha=.92f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("A fresh start. Make it yours.", color = Color.White.copy(alpha=.78f), fontSize = 12.sp, modifier = Modifier.padding(top=8.dp))
                 }
                 Column(Modifier.width(116.dp).clip(RoundedCornerShape(25.dp)).background(Color.White.copy(alpha=.19f)).padding(14.dp)) {
                     Text("☀", color = Color(0xFFFFD66B), fontSize = 29.sp)
@@ -134,13 +134,16 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
                 Spacer(Modifier.width(10.dp))
                 BasicTextField(search, { search=it; if(it.isNotEmpty()) drawerOpen=true }, singleLine=true,
                     textStyle=TextStyle(color=Color.White,fontSize=14.sp), modifier=Modifier.weight(1f),
-                    decorationBox={ inner -> Box { if(search.isEmpty()) Text("Search apps & web…",color=Color.White.copy(alpha=.78f),fontSize=14.sp); inner() } })
+                    decorationBox={ inner -> Box { if(search.isEmpty()) Text("Search your apps…",color=Color.White.copy(alpha=.78f),fontSize=14.sp); inner() } })
                 Text("⌕", color=Color.White, fontSize=23.sp, modifier=Modifier.clickable { drawerOpen=true })
             }
-            Text("YOUR APPS", color=Color.White.copy(alpha=.85f), fontSize=10.sp, fontWeight=FontWeight.Bold, letterSpacing=1.6.sp,
+            Text("FAVOURITES", color=Color.White.copy(alpha=.92f), fontSize=10.sp, fontWeight=FontWeight.Bold, letterSpacing=1.8.sp,
                 modifier=Modifier.padding(top=19.dp,bottom=10.dp))
-            val homeApps = apps.filter { it.packageName != packageName }.take(15)
-            LazyVerticalGrid(columns=GridCells.Fixed(5), modifier=Modifier.weight(1f, fill=false).heightIn(max=300.dp),
+            val preferred = listOf("phone", "camera", "message", "chrome", "gallery", "settings", "youtube", "whatsapp", "music", "play store", "clock", "contacts")
+            val homeApps = preferred.mapNotNull { term -> apps.firstOrNull { it.packageName != packageName && (it.label.contains(term, true) || it.packageName.contains(term.replace(" ", ""), true)) } }
+                .distinctBy { it.packageName + "/" + it.activityName }.take(12)
+                .ifEmpty { apps.filter { it.packageName != packageName }.take(12) }
+            LazyVerticalGrid(columns=GridCells.Fixed(4), modifier=Modifier.weight(1f, fill=false).heightIn(max=300.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp), horizontalArrangement=Arrangement.spacedBy(5.dp),
                 userScrollEnabled=false) {
                 items(homeApps, key={it.packageName+"/"+it.activityName}) { app -> AppTile(app) { onLaunch(app) } }
@@ -152,8 +155,8 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
                 Text("⌂", color=Color.White, fontSize=42.sp, modifier=Modifier.padding(end=14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NOVA HOME", color=Color.White, fontSize=17.sp,fontWeight=FontWeight.Bold)
-                    Text("Smart  •  Beautiful  •  Powerful", color=Color.White.copy(alpha=.88f),fontSize=11.sp)
-                    Text("Swipe up to explore apps  ›", color=Color.White,fontSize=11.sp,modifier=Modifier.padding(top=5.dp))
+                    Text("A beautiful home for everything", color=Color.White.copy(alpha=.88f),fontSize=11.sp)
+                    Text("Swipe up to open your app library  ›", color=Color.White,fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
                 }
                 Text("✦", color=Color.White.copy(alpha=.95f),fontSize=31.sp)
             }
@@ -219,6 +222,6 @@ private fun AppTile(app:HomeApp,onClick:()->Unit) {
         if(bitmap!=null) Image(bitmap,contentDescription=app.label,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)))
         else Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha=.25f)))
         Spacer(Modifier.height(4.dp))
-        Text(app.label,color=Color.White,fontSize=9.sp,maxLines=1,textAlign=TextAlign.Center)
+        Text(app.label,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Medium,maxLines=1,textAlign=TextAlign.Center)
     }
 }
