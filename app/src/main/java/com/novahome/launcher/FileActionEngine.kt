@@ -21,7 +21,7 @@ class FileActionEngine(context: Context) {
         val file = requireDocument(uri)
         return file.renameTo(name).let {
             if (!it) throw IOException("The storage provider could not rename this item.")
-            requireDocument(uri)
+            file
         }
     }
 
@@ -69,7 +69,7 @@ class FileActionEngine(context: Context) {
                     resolver, source.uri, sourceParent.uri, destination.uri
                 )
                 if (moved != null) {
-                    val result = DocumentFile.fromSingleUri(nullSafeContext(), moved)
+                    val result = DocumentFile.fromSingleUri(contextForDocuments, moved)
                     if (result != null && name == source.name) return result
                     if (result != null && result.renameTo(name)) return result
                 }
@@ -120,8 +120,8 @@ class FileActionEngine(context: Context) {
     }
 
     private fun requireDocument(uri: Uri): DocumentFile =
-        (DocumentFile.fromSingleUri(contextForDocuments, uri)
-            ?: DocumentFile.fromTreeUri(contextForDocuments, uri))
+        (if (DocumentsContract.isTreeUri(uri)) DocumentFile.fromTreeUri(contextForDocuments, uri)
+            else DocumentFile.fromSingleUri(contextForDocuments, uri))
             ?.takeIf { it.exists() } ?: throw IOException("This item is no longer available.")
 
     private fun requireDirectory(uri: Uri): DocumentFile =
@@ -143,5 +143,4 @@ class FileActionEngine(context: Context) {
 
     // A DocumentFile needs only a ContentResolver for these URI operations.
     private val contextForDocuments: Context = context.applicationContext
-    private fun nullSafeContext(): Context = contextForDocuments
 }
