@@ -31,14 +31,29 @@ jobs:
           if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
             mkdir -p app/build
             echo "$NOVA_KEYSTORE_BASE64" | base64 --decode > app/build/novahome-release.jks
+            test -s app/build/novahome-release.jks
+            keytool -list -keystore app/build/novahome-release.jks -storepass "$NOVA_KEYSTORE_PASSWORD" -alias "$NOVA_KEY_ALIAS" >/dev/null
           fi
-      - name: Build APK
+      - name: Run tests, lint and build APK
         run: |
           if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
-            gradle assembleRelease
+            gradle clean testReleaseUnitTest lintRelease assembleRelease
           else
-            gradle assembleDebug
+            gradle clean testDebugUnitTest lintDebug assembleDebug
           fi
+      - name: Verify APK package, signature and checksum
+        run: |
+          if [ -n "$NOVA_KEYSTORE_BASE64" ]; then
+            APK="app/build/outputs/apk/release/app-release.apk"
+          else
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.novahome.launcher'"
+          echo "APK_BYTES=$(stat -c%s "$APK")"
+          sha256sum "$APK"
       - name: Publish signed production release
         if: github.ref == 'refs/heads/main' && env.NOVA_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
