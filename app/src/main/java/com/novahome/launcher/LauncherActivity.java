@@ -241,6 +241,10 @@ public class LauncherActivity extends Activity {
         playerTitle=text("Now playing",11,Color.WHITE,true);playerBar.addView(playerTitle,new LinearLayout.LayoutParams(0,dp(38),1));
         playerToggle=action("Ⅱ");playerBar.addView(playerToggle,new LinearLayout.LayoutParams(dp(42),dp(38)));
         playerToggle.setOnClickListener(v->togglePlayback());
+        TextView shuffle=action("SH");playerBar.addView(shuffle,new LinearLayout.LayoutParams(dp(34),dp(38)));
+        shuffle.setOnClickListener(v->{shuffleMusic=!shuffleMusic;shuffle.setText(shuffleMusic?"SH ✓":"SH");toast(shuffleMusic?"Shuffle on":"Shuffle off");});
+        TextView repeat=action("R");playerBar.addView(repeat,new LinearLayout.LayoutParams(dp(30),dp(38)));
+        repeat.setOnClickListener(v->{repeatMusic=!repeatMusic;repeat.setText(repeatMusic?"R ✓":"R");toast(repeatMusic?"Repeat on":"Repeat off");});
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(8);root.addView(playerBar,pp);
         dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(7),dp(7),dp(7),dp(7));
         dock.setBackground(panel(0x55231B35,0x887F66B9,25));
