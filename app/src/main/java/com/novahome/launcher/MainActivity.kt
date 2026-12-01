@@ -128,7 +128,8 @@ private fun NovaHomeScreen(apps: List<HomeApp>, onLaunch: (HomeApp) -> Unit, onL
         }
 
         AnimatedVisibility(visible = drawerOpen) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .58f)).clickable { drawerOpen = false }) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .58f)).clickable { drawerOpen = false })
                 Column(Modifier.fillMaxSize().padding(top = 58.dp).clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xF21C2438), Color(0xF5101421))))
                     .navigationBarsPadding()) {
