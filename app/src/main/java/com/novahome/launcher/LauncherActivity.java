@@ -1,6 +1,7 @@
 package com.novahome.launcher;
 
 import android.app.*;
+import android.media.MediaPlayer;
 import android.content.*;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -27,7 +28,9 @@ public class LauncherActivity extends Activity {
     private static final String PREFS="nova_files", TREE="tree_uri";
     private Uri treeUri, currentUri;
     private String currentName="Storage";
-    private LinearLayout root, list, content, browserTools, homePanel, dock;
+    private LinearLayout root, list, content, browserTools, homePanel, dock, playerBar;
+    private MediaPlayer mediaPlayer;
+    private TextView playerTitle, playerToggle;
     private String activePage="Home", categoryFilter="";
     private EditText search;
     private TextView pathText, storageText, emptyText;
@@ -109,6 +112,12 @@ public class LauncherActivity extends Activity {
         content.addView(browserTools);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         list=vertical();scroll.addView(list);content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        playerBar=new LinearLayout(this);playerBar.setGravity(Gravity.CENTER_VERTICAL);playerBar.setPadding(dp(12),dp(6),dp(8),dp(6));
+        playerBar.setBackground(panel(0x662B1D3A,0x997E5AB5,18));playerBar.setVisibility(View.GONE);
+        playerTitle=text("Now playing",11,Color.WHITE,true);playerBar.addView(playerTitle,new LinearLayout.LayoutParams(0,dp(38),1));
+        playerToggle=action("Ⅱ");playerBar.addView(playerToggle,new LinearLayout.LayoutParams(dp(42),dp(38)));
+        playerToggle.setOnClickListener(v->togglePlayback());
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(8);root.addView(playerBar,pp);
         dock=new LinearLayout(this);dock.setGravity(Gravity.CENTER);dock.setPadding(dp(7),dp(7),dp(7),dp(7));
         dock.setBackground(panel(0x55231B35,0x887F66B9,25));
         addDockItem("⌂","Home");addDockItem("▤","Files");addDockItem("◈","Categories");addDockItem("⚙","Settings");
@@ -131,7 +140,7 @@ public class LauncherActivity extends Activity {
         TextView icon=text(glyph,19,0xFFDACBFF,true);icon.setGravity(Gravity.CENTER);item.addView(icon);
         TextView caption=text(label,9,0xFFB9AFCB,true);caption.setGravity(Gravity.CENTER);item.addView(caption);
         dock.addView(item,new LinearLayout.LayoutParams(0,-2,1));
-        item.setOnClickListener(v->{if(label.equals("Settings")){showSettings();return;}if(label.equals("Categories"))categoryFilter="";selectPage(label);render(search.getText().toString());});
+        item.setOnClickListener(v->{if(label.equals("Settings")){showSettings();return;}if(label.equals("Categories"))categoryFilter="";if(label.equals("Files"))categoryFilter="";selectPage(label);render(search.getText().toString());});
     }
     private void selectPage(String page){
         activePage=page;homePanel.setVisibility(page.equals("Home")?View.VISIBLE:View.GONE);
@@ -259,6 +268,33 @@ public class LauncherActivity extends Activity {
             Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(e.uri,mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);
         }catch(Exception ex){toast("No app can open this file type.");}
     }
+    private void playAudio(Entry e){
+        try{
+            if(mediaPlayer!=null){mediaPlayer.stop();mediaPlayer.release();mediaPlayer=null;}
+            mediaPlayer=MediaPlayer.create(this,e.uri);
+            if(mediaPlayer==null){toast("This audio format could not be played.");return;}
+            playerTitle.setText(e.name);playerBar.setVisibility(View.VISIBLE);
+            mediaPlayer.setOnCompletionListener(mp->{playerToggle.setText("▶");});
+            mediaPlayer.setOnErrorListener((mp,what,extra)->{toast("Audio playback failed.");playerToggle.setText("▶");return true;});
+            mediaPlayer.start();playerToggle.setText("Ⅱ");
+            showMusicNotification(e.name);
+        }catch(Exception ex){toast("Unable to play this audio file.");}
+    }
+    private void togglePlayback(){
+        if(mediaPlayer==null)return;
+        try{if(mediaPlayer.isPlaying()){mediaPlayer.pause();playerToggle.setText("▶");}else{mediaPlayer.start();playerToggle.setText("Ⅱ");}}catch(Exception e){toast("Playback is unavailable.");}
+    }
+    private void showMusicNotification(String title){
+        try{
+            NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA FILES music",NotificationManager.IMPORTANCE_LOW));
+            Intent open=new Intent(this,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi=PendingIntent.getActivity(this,811,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+            Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nova_music"):new Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA FILES · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
+            nm.notify(811,b.build());
+        }catch(Exception ignored){}
+    }
     private void shareFile(Entry e){
         try{Intent i=new Intent(Intent.ACTION_SEND);i.setType(e.mime==null?"*/*":e.mime);i.putExtra(Intent.EXTRA_STREAM,e.uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share file"));}
         catch(Exception ex){toast("Unable to share this file.");}
@@ -276,5 +312,5 @@ public class LauncherActivity extends Activity {
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){if(treeUri!=null&&!DocumentsContract.getDocumentId(currentUri).equals(rootDocumentId(treeUri)))goParent();else super.onBackPressed();}
     @Override protected void onResume(){super.onResume();if(updateManager!=null)updateManager.resumeInstall();}
-    @Override protected void onDestroy(){super.onDestroy();}
+    @Override protected void onDestroy(){if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}try{((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(811);}catch(Exception ignored){}super.onDestroy();}
 }
