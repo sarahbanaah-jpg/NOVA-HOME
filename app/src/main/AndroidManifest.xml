@@ -18,6 +18,9 @@
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"
+            android:label="NOVA HOME"
+            android:icon="@drawable/nova_launcher"
+            android:enabled="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
