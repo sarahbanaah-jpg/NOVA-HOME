@@ -53,9 +53,24 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
+
+        // Local file management must remain usable without an account or network.
+        // Beta access is checked in the background and is reserved for beta-only
+        // online services; it must never block storage browsing or local playback.
         betaAccess=new BetaAccessManager(this);
-        showAccessGate("Checking your beta licence…");
-        betaAccess.restore(this::handleAccessResult);
+        initializeMainApp();
+        betaAccess.restore(result -> {
+            if (isFinishing()) return;
+            boolean approved = result.optBoolean("allowed", false);
+            getSharedPreferences("nova_beta_session", 0).edit()
+                .putBoolean("beta_access_allowed", approved).apply();
+            if (!approved) {
+                String error = result.optString("error", "");
+                if (!error.isEmpty() && error.toLowerCase(Locale.ROOT).contains("session")) {
+                    betaAccess.signOut();
+                }
+            }
+        });
     }
     private void handleAccessResult(JSONObject result){
         if(isFinishing())return;
