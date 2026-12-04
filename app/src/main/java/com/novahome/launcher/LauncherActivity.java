@@ -21,6 +21,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.*;
 import android.widget.*;
+import android.webkit.*;
 import java.text.DecimalFormat;
 import java.util.*;
 import org.json.JSONArray;
@@ -42,6 +43,10 @@ public class LauncherActivity extends Activity {
     private TextView pathText, storageText, emptyText;
     private final ArrayList<Entry> entries=new ArrayList<>();
     private UpdateManager updateManager;
+    private WebView movieWebView;
+    private ProgressBar movieProgress;
+    private View movieCustomView;
+    private WebChromeClient.CustomViewCallback movieCustomViewCallback;
     private BetaAccessManager betaAccess;
     private boolean shellInitialized=false;
     private static class Entry {
@@ -69,13 +74,13 @@ public class LauncherActivity extends Activity {
         if("revoked".equals(status))return "Your beta licence has been revoked. Contact the developer.";
         if("expired".equals(status))return "Your beta licence has expired. Request access again.";
         if("device_limit".equals(status))return "Your approved device limit has been reached. Contact the developer.";
-        return "Sign in or create an account to request NOVA GUARD beta access.";
+        return "Sign in or create an account to request GRIMY MOVIES beta access.";
     }
     private void initializeMainApp(){
         if(shellInitialized)return;shellInitialized=true;
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
-        buildShell();
+        buildMovieShell();
         updateManager=new UpdateManager(this,new UpdateManager.Listener(){
             private AlertDialog progressDialog;
             private ProgressBar progressBar;
@@ -89,7 +94,7 @@ public class LauncherActivity extends Activity {
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(8));bp.topMargin=dp(18);box.addView(progressBar,bp);
                 progressText=text("Ready to download · 0%",11,0xFFE5DDF2,true);
                 LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);box.addView(progressText,tp);
-                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA GUARD "+version)
+                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("GRIMY MOVIES "+version)
                     .setView(box).setNegativeButton("Close",null).setPositiveButton("Download",(d,w)->download.run()).create();
                 progressDialog.show();
             }
@@ -102,15 +107,128 @@ public class LauncherActivity extends Activity {
         });
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
-        if(treeUri==null) chooseStorage(); else refresh();
+        loadMoviePage();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
     }
+
+    private static final String MOVIE_URL="https://freemovieboxhd.com/movie/7899596263451514496?type=movie";
+    private void buildMovieShell(){
+        root=vertical();
+        root.setPadding(dp(10),dp(10),dp(10),dp(6));
+        root.setBackground(new ChristmasSnowDrawable());
+        setContentView(root);
+
+        LinearLayout toolbar=new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(8),dp(4),dp(4),dp(8));
+        TextView brand=text("GRIMY MOVIES",20,Color.WHITE,true);
+        toolbar.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));
+        TextView menu=action("⋮");
+        toolbar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(46)));
+        menu.setOnClickListener(v->showMovieMenu());
+        root.addView(toolbar);
+
+        movieProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        movieProgress.setMax(100);
+        movieProgress.setProgress(0);
+        root.addView(movieProgress,new LinearLayout.LayoutParams(-1,dp(3)));
+
+        movieWebView=new WebView(this);
+        movieWebView.setBackgroundColor(Color.BLACK);
+        movieWebView.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        WebSettings settings=movieWebView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager cookies=CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(movieWebView,true);
+
+        movieWebView.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
+                return keepNavigationInsideApp(request.getUrl());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String url){
+                return keepNavigationInsideApp(Uri.parse(url));
+            }
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){
+                movieProgress.setVisibility(View.VISIBLE);
+                movieProgress.setProgress(8);
+            }
+            @Override public void onPageFinished(WebView view,String url){
+                movieProgress.setProgress(100);
+                movieProgress.setVisibility(View.GONE);
+                CookieManager.getInstance().flush();
+            }
+            @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
+                if(request.isForMainFrame())toast("Could not load the movie page. Check your internet connection and retry.");
+            }
+            @Override public void onReceivedSslError(WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){
+                handler.cancel();
+                toast("Secure connection failed. The page was blocked for your safety.");
+            }
+        });
+        movieWebView.setWebChromeClient(new WebChromeClient(){
+            @Override public void onProgressChanged(WebView view,int progress){
+                if(movieProgress!=null){movieProgress.setProgress(progress);movieProgress.setVisibility(progress>=100?View.GONE:View.VISIBLE);}
+            }
+            @Override public void onShowCustomView(View view,CustomViewCallback callback){
+                if(movieCustomView!=null){callback.onCustomViewHidden();return;}
+                movieCustomView=view;
+                movieCustomViewCallback=callback;
+                setContentView(view);
+                getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            }
+            @Override public void onHideCustomView(){
+                if(movieCustomView==null)return;
+                setContentView(root);
+                getWindow().getDecorView().setSystemUiVisibility(0);
+                movieCustomView=null;
+                if(movieCustomViewCallback!=null)movieCustomViewCallback.onCustomViewHidden();
+                movieCustomViewCallback=null;
+            }
+        });
+        movieWebView.setDownloadListener((url,userAgent,contentDisposition,mimeType,contentLength)->
+            toast("This site requested a file download. Use the site's supported in-page playback instead."));
+        LinearLayout.LayoutParams webParams=new LinearLayout.LayoutParams(-1,0,1);
+        webParams.topMargin=dp(4);
+        root.addView(movieWebView,webParams);
+    }
+    private boolean keepNavigationInsideApp(Uri uri){
+        String scheme=uri==null?"":uri.getScheme();
+        if("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))return false;
+        toast("This link type is not supported inside GRIMY MOVIES.");
+        return true;
+    }
+    private void loadMoviePage(){
+        if(movieWebView!=null)movieWebView.loadUrl(MOVIE_URL);
+    }
+    private void showMovieMenu(){
+        String[] items={"Reload movie page","Go back","Check for app updates","About GRIMY MOVIES"};
+        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(dialog,which)->{
+            if(which==0){if(movieWebView!=null)movieWebView.reload();}
+            else if(which==1){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();}
+            else if(which==2&&updateManager!=null)updateManager.check(true);
+            else if(which==3)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
+                .setMessage("Movie website player inside the app. Web playback depends on the website and the Android System WebView installed on your device.")
+                .setPositiveButton("OK",null).show();
+        }).show();
+    }
+
     private void showAccessGate(String message){
         root=vertical();root.setPadding(dp(24),dp(28),dp(24),dp(20));
         root.setBackground(new ChristmasSnowDrawable());
         setContentView(root);
-        TextView brand=text("NOVA GUARD",27,Color.WHITE,true);root.addView(brand);
+        TextView brand=text("GRIMY MOVIES",27,Color.WHITE,true);root.addView(brand);
         TextView sub=text("PRIVATE BETA · DEVELOPER APPROVAL",10,0xFFC9B6FF,true);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         TextView status=text(message,13,0xFFE0D8EC,false);status.setPadding(0,dp(20),0,dp(14));root.addView(status);
@@ -130,7 +248,7 @@ public class LauncherActivity extends Activity {
             }
             TextView signout=action("Sign out");
             LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(44));op.topMargin=dp(9);root.addView(signout,op);
-            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA GUARD beta access.");});
+            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request GRIMY MOVIES beta access.");});
         }else{
             EditText email=new EditText(this);email.setSingleLine(true);email.setTextColor(Color.WHITE);email.setHintTextColor(0xFF9F96B2);email.setHint("Email address");email.setInputType(33);email.setPadding(dp(14),0,dp(14),0);email.setBackground(panel(0x44211B30,0x667D65B9,16));
             root.addView(email,new LinearLayout.LayoutParams(-1,dp(50)));
@@ -200,7 +318,7 @@ public class LauncherActivity extends Activity {
         root.setBackground(new ChristmasSnowDrawable());setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=vertical();
-        brand.addView(text("NOVA GUARD",23,Color.WHITE,true));
+        brand.addView(text("GRIMY MOVIES",23,Color.WHITE,true));
         brand.addView(text("Your device. Protected and optimised.",11,0xFFB7AEC9,false));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(44)));
@@ -285,7 +403,7 @@ public class LauncherActivity extends Activity {
         String batteryText="Unavailable";
         if(battery!=null){int level=battery.getIntExtra("level",-1),scale=battery.getIntExtra("scale",100);if(level>=0&&scale>0)batteryText=Math.round(level*100f/scale)+"%";}
         String patch=Build.VERSION.SECURITY_PATCH==null||Build.VERSION.SECURITY_PATCH.isEmpty()?"Not reported":Build.VERSION.SECURITY_PATCH;
-        String report="Battery level: "+batteryText+"\nInternal storage free: "+formatSize(free)+" of "+formatSize(total)+"\nAndroid version: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nAndroid security patch: "+patch+"\n\nThis is a device-health summary, not a malware scan. NOVA GUARD does not claim that your device is virus-free.";
+        String report="Battery level: "+batteryText+"\nInternal storage free: "+formatSize(free)+" of "+formatSize(total)+"\nAndroid version: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nAndroid security patch: "+patch+"\n\nThis is a device-health summary, not a malware scan. GRIMY MOVIES does not claim that your device is virus-free.";
         new AlertDialog.Builder(this).setTitle("Device health check").setMessage(report).setPositiveButton("OK",null).show();
     }
     private void openAppSettings(){
@@ -323,11 +441,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA GUARD"};
-        new AlertDialog.Builder(this).setTitle("NOVA GUARD settings").setItems(items,(d,w)->{
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About GRIMY MOVIES"};
+        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA GUARD").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("About GRIMY MOVIES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
         }).show();
     }
     private final class StorageRing extends View{
@@ -485,11 +603,11 @@ public class LauncherActivity extends Activity {
     private void showMusicNotification(String title){
         try{
             NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA GUARD music",NotificationManager.IMPORTANCE_LOW));
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","GRIMY MOVIES music",NotificationManager.IMPORTANCE_LOW));
             Intent open=new Intent(this,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi=PendingIntent.getActivity(this,811,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nova_music"):new Notification.Builder(this);
-            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA GUARD · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("GRIMY MOVIES · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
             nm.notify(811,b.build());
         }catch(Exception ignored){}
     }
@@ -501,14 +619,23 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA GUARD"};
-        new AlertDialog.Builder(this).setTitle("NOVA GUARD").setItems(items,(d,w)->{
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About GRIMY MOVIES"};
+        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA GUARD. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA GUARD").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();
+            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to GRIMY MOVIES. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
-    @Override public void onBackPressed(){if(treeUri!=null&&!DocumentsContract.getDocumentId(currentUri).equals(rootDocumentId(treeUri)))goParent();else super.onBackPressed();}
+    @Override public void onBackPressed(){
+        if(movieCustomView!=null){if(movieCustomViewCallback!=null)movieCustomViewCallback.onCustomViewHidden();return;}
+        if(movieWebView!=null&&movieWebView.canGoBack()){movieWebView.goBack();return;}
+        super.onBackPressed();
+    }
     @Override protected void onResume(){super.onResume();if(updateManager!=null)updateManager.resumeInstall();}
-    @Override protected void onDestroy(){if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}try{((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(811);}catch(Exception ignored){}super.onDestroy();}
+    @Override protected void onDestroy(){
+        if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}
+        if(movieWebView!=null){movieWebView.stopLoading();movieWebView.setWebChromeClient(null);movieWebView.setWebViewClient(null);movieWebView.destroy();movieWebView=null;}
+        try{((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(811);}catch(Exception ignored){}
+        super.onDestroy();
+    }
 }
