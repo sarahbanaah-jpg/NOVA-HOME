@@ -1007,7 +1007,8 @@ public class LauncherActivity extends Activity {
     @Override protected void onDestroy(){
         if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}
         if(movieWebView!=null){movieWebView.stopLoading();movieWebView.setWebChromeClient(null);movieWebView.setWebViewClient(null);movieWebView.destroy();movieWebView=null;}
-        if(pendingWebPermissionRequest!=null){pendingWebPermissionRequest.deny();pendingWebPermissionRequest=null;}
+        for(PendingWebMediaRequest pending:pendingWebMediaRequests){try{pending.request.deny();}catch(Exception ignored){}}
+        pendingWebMediaRequests.clear();
         if(pendingGeoCallback!=null){pendingGeoCallback.invoke(pendingGeoOrigin,false,false);pendingGeoCallback=null;}
         if(pendingFileChooser!=null){pendingFileChooser.onReceiveValue(null);pendingFileChooser=null;}
         try{CookieManager.getInstance().flush();}catch(Exception ignored){}
