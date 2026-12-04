@@ -192,6 +192,18 @@ public class LauncherActivity extends Activity {
         addCategoryTile(quick,"♫","Music","audio/");
         addCategoryTile(quick,"▤","Documents","application/");
         homePanel.addView(quick);
+        TextView securityHeading=text("SECURITY & DEVICE CARE",10,0xFFD8C8FF,true);
+        LinearLayout.LayoutParams sh=new LinearLayout.LayoutParams(-1,-2);sh.topMargin=dp(16);homePanel.addView(securityHeading,sh);
+        LinearLayout toolsOne=new LinearLayout(this);toolsOne.setGravity(Gravity.CENTER_VERTICAL);
+        addSecurityTile(toolsOne,"✓","Device check","Battery and Android",()->showDeviceCheck());
+        addSecurityTile(toolsOne,"⌑","Privacy","App settings",()->openAppSettings());
+        addSecurityTile(toolsOne,"⌁","Network","Wi-Fi settings",()->openSystemSettings(android.provider.Settings.ACTION_WIFI_SETTINGS,"Wi-Fi settings"));
+        LinearLayout.LayoutParams tr=new LinearLayout.LayoutParams(-1,-2);tr.topMargin=dp(8);homePanel.addView(toolsOne,tr);
+        LinearLayout toolsTwo=new LinearLayout(this);toolsTwo.setGravity(Gravity.CENTER_VERTICAL);
+        addSecurityTile(toolsTwo,"▦","App manager","Installed apps",()->openSystemSettings(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,"App settings"));
+        addSecurityTile(toolsTwo,"▤","Storage care","Storage controls",()->openSystemSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS,"Storage settings"));
+        addSecurityTile(toolsTwo,"⬡","Install safety","Install-source access",()->openInstallSafety());
+        LinearLayout.LayoutParams tr2=new LinearLayout.LayoutParams(-1,-2);tr2.topMargin=dp(8);homePanel.addView(toolsTwo,tr2);
         content.addView(homePanel);
         LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,dp(14),0,dp(6));
         pathText=text("Recent files",17,Color.WHITE,true);titleRow.addView(pathText,new LinearLayout.LayoutParams(0,dp(36),1));
@@ -222,6 +234,38 @@ public class LauncherActivity extends Activity {
             public void afterTextChanged(Editable e){}
         });
         selectPage("Home");
+    }
+    private void addSecurityTile(LinearLayout row,String glyph,String label,String detail,Runnable action){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),dp(10),dp(5),dp(9));
+        tile.setBackground(panel(0x44211B30,0x667D65B9,16));
+        TextView icon=text(glyph,20,0xFFFF86B2,true);icon.setGravity(Gravity.CENTER);tile.addView(icon);
+        TextView title=text(label,10,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title);
+        TextView sub=text(detail,8,0xFFB9AFCB,false);sub.setGravity(Gravity.CENTER);tile.addView(sub);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(3);lp.rightMargin=dp(3);row.addView(tile,lp);
+        tile.setOnClickListener(v->action.run());
+    }
+    private void showDeviceCheck(){
+        long total=0,free=0;
+        try{StatFs fs=new StatFs(Environment.getDataDirectory().getPath());total=fs.getTotalBytes();free=fs.getAvailableBytes();}catch(Exception ignored){}
+        Intent battery=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        String batteryText="Unavailable";
+        if(battery!=null){int level=battery.getIntExtra("level",-1),scale=battery.getIntExtra("scale",100);if(level>=0&&scale>0)batteryText=Math.round(level*100f/scale)+"%";}
+        String patch=Build.VERSION.SECURITY_PATCH==null||Build.VERSION.SECURITY_PATCH.isEmpty()?"Not reported":Build.VERSION.SECURITY_PATCH;
+        String report="Battery level: "+batteryText+"\nInternal storage free: "+formatSize(free)+" of "+formatSize(total)+"\nAndroid version: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nAndroid security patch: "+patch+"\n\nThis is a device-health summary, not a malware scan. NOVA GUARD does not claim that your device is virus-free.";
+        new AlertDialog.Builder(this).setTitle("Device health check").setMessage(report).setPositiveButton("OK",null).show();
+    }
+    private void openAppSettings(){
+        try{Intent i=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));startActivity(i);}
+        catch(Exception e){toast("Android app settings are unavailable.");}
+    }
+    private void openSystemSettings(String action,String label){
+        try{startActivity(new Intent(action));}catch(Exception e){toast(label+" are unavailable on this Android version.");}
+    }
+    private void openInstallSafety(){
+        if(Build.VERSION.SDK_INT>=26){
+            try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}
+            catch(Exception e){toast("Install-source settings are unavailable.");}
+        }else toast("Android manages app installation permissions on this version.");
     }
     private void addCategoryTile(LinearLayout row,String glyph,String label,String filter){
         LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
