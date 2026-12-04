@@ -191,6 +191,9 @@ public class LauncherActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        // WebView geolocation is disabled by default unless explicitly enabled.
+        settings.setGeolocationEnabled(true);
+        if(Build.VERSION.SDK_INT>=26)settings.setSafeBrowsingEnabled(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -263,57 +266,79 @@ public class LauncherActivity extends Activity {
         movieWebView.setVisibility(View.GONE);
         root.addView(movieWebView,new LinearLayout.LayoutParams(-1,0,1));
     }
+    private boolean hasPermission(String permission){
+        return Build.VERSION.SDK_INT<23||checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private java.util.Set<String> readApprovedWebOrigins(String key){
+        return new java.util.HashSet<>(getSharedPreferences("grimy_web_permissions",0).getStringSet(key,new java.util.HashSet<>()));
+    }
+    private void approveWebOrigin(String key,String origin){
+        if(origin==null||!origin.startsWith("https://"))return;
+        java.util.Set<String> approved=readApprovedWebOrigins(key);approved.add(origin);
+        getSharedPreferences("grimy_web_permissions",0).edit().putStringSet(key,approved).apply();
+    }
+    private boolean isWebOriginApproved(String key,String origin){
+        return origin!=null&&readApprovedWebOrigins(key).contains(origin);
+    }
     private void handleWebPermissionRequest(PermissionRequest request){
         if(request==null||isFinishing()){if(request!=null)request.deny();return;}
-        if(pendingWebPermissionRequest!=null)pendingWebPermissionRequest.deny();
+        String origin=request.getOrigin()==null?"":request.getOrigin().toString();
+        if(!origin.startsWith("https://")){request.deny();return;}
+        if(pendingWebPermissionRequest!=null&&pendingWebPermissionRequest!=request)pendingWebPermissionRequest.deny();
         ArrayList<String> resources=new ArrayList<>();
         ArrayList<String> androidPermissions=new ArrayList<>();
         for(String resource:request.getResources()){
             if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)){
-                resources.add(resource);androidPermissions.add(android.Manifest.permission.CAMERA);
+                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.CAMERA))androidPermissions.add(android.Manifest.permission.CAMERA);
             }else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)){
-                resources.add(resource);androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
+                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.RECORD_AUDIO))androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
             }
         }
         if(resources.isEmpty()){request.deny();return;}
-        pendingWebPermissionRequest=request;
-        pendingWebResources=resources.toArray(new String[0]);
+        pendingWebPermissionRequest=request;pendingWebResources=resources.toArray(new String[0]);
         ArrayList<String> missing=new ArrayList<>();
-        for(String permission:androidPermissions){
-            if(checkSelfPermission(permission)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&!missing.contains(permission))missing.add(permission);
-        }
-        if(missing.isEmpty())confirmWebsiteMediaAccess(request,pendingWebResources);
-        else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+        for(String permission:androidPermissions)if(!hasPermission(permission))missing.add(permission);
+        if(missing.isEmpty()){
+            if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(request,pendingWebResources);
+            else confirmWebsiteMediaAccess(request,pendingWebResources);
+        }else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+    }
+    private void grantWebsiteMedia(PermissionRequest request,String[] resources){
+        if(request==null)return;
+        try{request.grant(resources);}catch(Exception ignored){try{request.deny();}catch(Exception ignoredAgain){}}
+        if(pendingWebPermissionRequest==request){pendingWebPermissionRequest=null;pendingWebResources=null;}
     }
     private void confirmWebsiteMediaAccess(PermissionRequest request,String[] resources){
         if(request==null)return;
+        String origin=request.getOrigin()==null?"":request.getOrigin().toString();
         StringBuilder labels=new StringBuilder();
-        for(String resource:resources){
-            if(labels.length()>0)labels.append(" and ");
-            labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");
-        }
+        for(String resource:resources){if(labels.length()>0)labels.append(" and ");labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");}
         new AlertDialog.Builder(this).setTitle("Website permission")
-            .setMessage("Allow "+request.getOrigin()+" to use your "+labels+"?")
-            .setNegativeButton("Deny",(d,w)->request.deny())
-            .setPositiveButton("Allow",(d,w)->request.grant(resources))
-            .setOnCancelListener(d->request.deny()).show();
-        pendingWebPermissionRequest=null;pendingWebResources=null;
+            .setMessage("Allow "+origin+" to use your "+labels+"? Your choice is remembered for this website on this device. Android permission is still checked each time.")
+            .setNegativeButton("Deny",(d,w)->{try{request.deny();}catch(Exception ignored){} })
+            .setPositiveButton("Allow",(d,w)->{approveWebOrigin("media_origins",origin);grantWebsiteMedia(request,resources);})
+            .setOnCancelListener(d->{try{request.deny();}catch(Exception ignored){} })
+            .show();
     }
     private void requestWebLocation(String origin,GeolocationPermissions.Callback callback){
         if(callback==null)return;
-        if(Build.VERSION.SDK_INT<23){callback.invoke(origin,true,false);return;}
-        boolean fine=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        boolean coarse=checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if(fine||coarse){confirmWebsiteLocation(origin,callback);return;}
-        if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
-        pendingGeoOrigin=origin;pendingGeoCallback=callback;
-        requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},REQ_WEB_LOCATION);
+        if(origin==null||!origin.startsWith("https://")){callback.invoke(origin,false,false);return;}
+        boolean hasLocation=hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)||hasPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        if(!hasLocation){
+            if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
+            pendingGeoOrigin=origin;pendingGeoCallback=callback;
+            if(Build.VERSION.SDK_INT>=23)requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},REQ_WEB_LOCATION);
+            else confirmWebsiteLocation(origin,callback);
+            return;
+        }
+        if(isWebOriginApproved("location_origins",origin)){callback.invoke(origin,true,true);return;}
+        confirmWebsiteLocation(origin,callback);
     }
     private void confirmWebsiteLocation(String origin,GeolocationPermissions.Callback callback){
         new AlertDialog.Builder(this).setTitle("Website location access")
-            .setMessage("Allow "+origin+" to access this device's location?")
+            .setMessage("Allow "+origin+" to access this device's location? Your choice is remembered for this website. Android location permission is checked again whenever it is used.")
             .setNegativeButton("Deny",(d,w)->callback.invoke(origin,false,false))
-            .setPositiveButton("Allow",(d,w)->callback.invoke(origin,true,false))
+            .setPositiveButton("Allow",(d,w)->{approveWebOrigin("location_origins",origin);callback.invoke(origin,true,true);})
             .setOnCancelListener(d->callback.invoke(origin,false,false)).show();
     }
     private void showModeChooser(){
@@ -849,26 +874,28 @@ public class LauncherActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
         else if(request==REQ_WEB_MEDIA){
-            boolean granted=results.length>0;
-            for(int result:results)if(result!=android.content.pm.PackageManager.PERMISSION_GRANTED)granted=false;
-            if(pendingWebPermissionRequest!=null){
-                if(granted)confirmWebsiteMediaAccess(pendingWebPermissionRequest,pendingWebResources);
-                else pendingWebPermissionRequest.deny();
+            PermissionRequest webRequest=pendingWebPermissionRequest;String[] resources=pendingWebResources;
+            if(webRequest!=null&&resources!=null){
+                boolean granted=true;
+                for(String resource:resources){
+                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.CAMERA))granted=false;
+                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.RECORD_AUDIO))granted=false;
+                }
+                if(granted){
+                    String origin=webRequest.getOrigin()==null?"":webRequest.getOrigin().toString();
+                    if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(webRequest,resources);
+                    else confirmWebsiteMediaAccess(webRequest,resources);
+                }else{try{webRequest.deny();}catch(Exception ignored){}pendingWebPermissionRequest=null;pendingWebResources=null;toast("Android camera or microphone permission was not granted.");}
             }
-            pendingWebPermissionRequest=null;pendingWebResources=null;
-            if(!granted)toast("Website camera or microphone access was not allowed.");
         }else if(request==REQ_WEB_LOCATION){
-            boolean granted=false;
-            for(int i=0;i<permissions.length;i++){
-                if((android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permissions[i])||android.Manifest.permission.ACCESS_COARSE_LOCATION.equals(permissions[i]))
-                    &&results[i]==android.content.pm.PackageManager.PERMISSION_GRANTED)granted=true;
-            }
-            if(pendingGeoCallback!=null){
-                if(granted)confirmWebsiteLocation(pendingGeoOrigin,pendingGeoCallback);
-                else pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
-            }
+            String origin=pendingGeoOrigin;GeolocationPermissions.Callback callback=pendingGeoCallback;
             pendingGeoCallback=null;pendingGeoOrigin=null;
-            if(!granted)toast("Website location access was not allowed.");
+            boolean granted=hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)||hasPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+            if(callback!=null){
+                if(granted&&isWebOriginApproved("location_origins",origin))callback.invoke(origin,true,true);
+                else if(granted)confirmWebsiteLocation(origin,callback);
+                else{callback.invoke(origin,false,false);toast("Android location permission was not granted.");}
+            }
         }
     }
     private void playAudio(Entry e){
