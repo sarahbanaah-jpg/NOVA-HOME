@@ -66,7 +66,7 @@ public class LauncherActivity extends Activity {
         if("revoked".equals(status))return "Your beta licence has been revoked. Contact the developer.";
         if("expired".equals(status))return "Your beta licence has expired. Request access again.";
         if("device_limit".equals(status))return "Your approved device limit has been reached. Contact the developer.";
-        return "Sign in or create an account to request NOVA FILES beta access.";
+        return "Sign in or create an account to request NOVA GUARD beta access.";
     }
     private void initializeMainApp(){
         if(shellInitialized)return;shellInitialized=true;
@@ -76,7 +76,7 @@ public class LauncherActivity extends Activity {
         updateManager=new UpdateManager(this,new UpdateManager.Listener(){
             public void onMessage(String message){toast(message);}
             public void onUpdateAvailable(String version,String notes,Runnable download){
-                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES update "+version+" available")
+                new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA GUARD update "+version+" available")
                     .setMessage(notes).setNegativeButton("Later",null).setPositiveButton("Download update",(d,w)->download.run()).show();
             }
         });
@@ -90,7 +90,7 @@ public class LauncherActivity extends Activity {
         root=vertical();root.setPadding(dp(24),dp(28),dp(24),dp(20));
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF0C0916,0xFF1A0D28}));
         setContentView(root);
-        TextView brand=text("NOVA FILES",27,Color.WHITE,true);root.addView(brand);
+        TextView brand=text("NOVA GUARD",27,Color.WHITE,true);root.addView(brand);
         TextView sub=text("PRIVATE BETA · DEVELOPER APPROVAL",10,0xFFC9B6FF,true);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         TextView status=text(message,13,0xFFE0D8EC,false);status.setPadding(0,dp(20),0,dp(14));root.addView(status);
@@ -110,7 +110,7 @@ public class LauncherActivity extends Activity {
             }
             TextView signout=action("Sign out");
             LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(44));op.topMargin=dp(9);root.addView(signout,op);
-            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA FILES beta access.");});
+            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA GUARD beta access.");});
         }else{
             EditText email=new EditText(this);email.setSingleLine(true);email.setTextColor(Color.WHITE);email.setHintTextColor(0xFF9F96B2);email.setHint("Email address");email.setInputType(33);email.setPadding(dp(14),0,dp(14),0);email.setBackground(panel(0x44211B30,0x667D65B9,16));
             root.addView(email,new LinearLayout.LayoutParams(-1,dp(50)));
@@ -170,8 +170,8 @@ public class LauncherActivity extends Activity {
         root.setBackground(bg);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=vertical();
-        brand.addView(text("NOVA FILES",23,Color.WHITE,true));
-        brand.addView(text("Your storage. Everything organised.",11,0xFFB7AEC9,false));
+        brand.addView(text("NOVA GUARD",23,Color.WHITE,true));
+        brand.addView(text("Your device. Protected and optimised.",11,0xFFB7AEC9,false));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(44)));
         menu.setOnClickListener(v->showMenu());root.addView(top);
@@ -245,11 +245,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES"};
-        new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA GUARD"};
+        new AlertDialog.Builder(this).setTitle("NOVA GUARD settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
+            else new AlertDialog.Builder(this).setTitle("About NOVA GUARD").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
         }).show();
     }
     private final class StorageRing extends View{
@@ -381,11 +381,11 @@ public class LauncherActivity extends Activity {
     private void showMusicNotification(String title){
         try{
             NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA FILES music",NotificationManager.IMPORTANCE_LOW));
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA GUARD music",NotificationManager.IMPORTANCE_LOW));
             Intent open=new Intent(this,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi=PendingIntent.getActivity(this,811,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nova_music"):new Notification.Builder(this);
-            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA FILES · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA GUARD · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
             nm.notify(811,b.build());
         }catch(Exception ignored){}
     }
@@ -397,10 +397,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA FILES","Beta tester approvals"};
-        new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","About NOVA GUARD","Beta tester approvals"};
+        new AlertDialog.Builder(this).setTitle("NOVA GUARD").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("NOVA GUARD").setMessage("A native Android file manager. Storage access is granted by you through Android's system folder picker.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
