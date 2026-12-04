@@ -1,12 +1,12 @@
-# NOVA GUARD
+# GRIMY MOVIES
 
-NOVA GUARD is a native Java Android device-care app evolving from the existing NOVA FILES installation. The current migration foundation keeps the file browser and adds a device-health dashboard with shortcuts into Android's built-in privacy, connectivity, app-management, storage and install-source controls.
+GRIMY MOVIES is a native Java Android app that provides two separate in-app website experiences: Movies and an access-key protected AI Chat section.
 
 ## App identity and upgrade compatibility
-- Public app name: NOVA GUARD
+- Public app name: GRIMY MOVIES
 - Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.4.0
-- Version code: 20400
+- Version: 2.6.0
+- Version code: 20600
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -43,3 +43,13 @@ An in-place update requires the same package ID **and the exact signing certific
 4. Verify internal storage, SD-card selection, file browsing and media playback.
 5. Verify manual and automatic update checks, release notes, notifications, download progress, installer handoff and What's New.
 6. Test on a real Android device before merging and publishing the release.
+
+
+## GRIMY MOVIES 2.6.0
+- Home screen lets users choose Watch Movies or AI Chat.
+- Movies opens the configured movie page inside Android WebView.
+- AI Chat opens the supplied Nuance Labs website after the local access-key prompt.
+- The AI access prompt displays the WhatsApp request contact supplied by the app owner.
+- Christmas snowfall and the existing in-app updater remain enabled.
+
+**Access-key limitation:** the current key check is performed locally in the app. A key embedded in an APK can be extracted or shared; this is a convenience gate, not secure server-side authorization. The Nuance Labs URL currently resolves to its public company/technology website, not a dedicated chatbot page.
