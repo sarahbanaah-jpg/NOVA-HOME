@@ -31,6 +31,11 @@ NOVA GUARD is a native Java Android device-care app evolving from the existing N
 ## Signing and installation compatibility
 An in-place update requires the same package ID **and the exact signing certificate used for the installed NOVA FILES APK**. GitHub Actions reads the configured NOVA keystore secrets. Do not publish an update if the original keystore is unavailable or the generated APK is signed with a different key. An unsigned debug APK is only for testing and cannot update a production-signed installation.
 
+## NOVA GUARD 2.3.0 signing audit
+- CI compared the SHA-256 signing certificate extracted from the original public NOVA FILES v2.2.0 APK with the signed NOVA GUARD 2.3.0 candidate; the fingerprints matched.
+- The signed candidate was built successfully on the feature branch. A physical-device upgrade and updater end-to-end test are still recommended before broad rollout.
+- This release is the initial NOVA GUARD device-care foundation, not a claim of a complete antivirus engine.
+
 ## Release validation checklist
 1. Confirm the original signing secrets are configured and the release APK is signed with the matching certificate.
 2. Build the branch and install its APK over a test NOVA FILES 2.2.0 installation.
