@@ -39,7 +39,7 @@ public class UpdateManager {
             try{
                 c=(HttpURLConnection)new URL(API).openConnection();
                 c.setRequestProperty("Accept","application/vnd.github+json");
-                c.setRequestProperty("User-Agent","NOVA-FILES-Android");
+                c.setRequestProperty("User-Agent","NOVA-GUARD-Android");
                 c.setConnectTimeout(12000);c.setReadTimeout(12000);
                 int code=c.getResponseCode();
                 if(code!=200)throw new IOException("Release service returned HTTP "+code);
@@ -60,7 +60,7 @@ public class UpdateManager {
                 String name=apk.optString("name","nova-files-update.apk");
                 int remote=versionCode(tag),local=localVersionCode();
                 if(remote<=local){
-                    if(manual)post(()->listener.onMessage("NOVA FILES is up to date (version "+localVersionName()+")."));
+                    if(manual)post(()->listener.onMessage("NOVA GUARD is up to date (version "+localVersionName()+")."));
                     return;
                 }
                 final String v=tag,body=notes,apkUrl=url,apkName=name;
@@ -85,11 +85,11 @@ public class UpdateManager {
     private void showUpdateNotification(String version){
         try{
             NotificationManager nm=(NotificationManager)activity.getSystemService(Context.NOTIFICATION_SERVICE);
-            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_updates","NOVA FILES updates",NotificationManager.IMPORTANCE_DEFAULT));
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_updates","NOVA GUARD updates",NotificationManager.IMPORTANCE_DEFAULT));
             Intent open=new Intent(activity,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent pi=PendingIntent.getActivity(activity,77,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(activity,"nova_updates"):new Notification.Builder(activity);
-            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("NOVA FILES update available").setContentText("Version "+version+" is ready to download").setAutoCancel(true).setContentIntent(pi);
+            b.setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("NOVA GUARD update available").setContentText("Version "+version+" is ready to download").setAutoCancel(true).setContentIntent(pi);
             nm.notify(7702,b.build());
         }catch(Exception ignored){}
     }
@@ -104,7 +104,7 @@ public class UpdateManager {
         try{
             downloadedVersion=version;downloadedName=name;
             DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
-            req.setTitle("NOVA FILES "+version);req.setDescription("Downloading update");
+            req.setTitle("NOVA GUARD "+version);req.setDescription("Downloading update");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setAllowedOverMetered(true);req.setAllowedOverRoaming(false);
             req.setDestinationInExternalFilesDir(activity,Environment.DIRECTORY_DOWNLOADS,"nova-files-update.apk");
@@ -125,7 +125,7 @@ public class UpdateManager {
             }};
             if(Build.VERSION.SDK_INT>=33)activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),Context.RECEIVER_NOT_EXPORTED);
             else activity.registerReceiver(receiver,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
-            listener.onMessage("Update download started. Progress is shown here in NOVA FILES.");
+            listener.onMessage("Update download started. Progress is shown here in NOVA GUARD.");
             startProgressPolling();
         }catch(Exception e){listener.onMessage("Could not start download: "+e.getMessage());}
     }
@@ -156,7 +156,7 @@ public class UpdateManager {
             awaitingInstallPermission=true;
             Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));
             activity.startActivity(settings);
-            listener.onMessage("Allow NOVA FILES to install updates. Return here and Android will continue automatically.");
+            listener.onMessage("Allow NOVA GUARD to install updates. Return here and Android will continue automatically.");
             return;
         }
         try{
@@ -174,7 +174,7 @@ public class UpdateManager {
         if(current!=null&&!current.equals(seen)){
             p.edit().putString("seen_version",current).apply();
             new AlertDialog.Builder(activity).setTitle("What's New · "+current)
-                .setMessage("Welcome to NOVA FILES.\n\nExplore the updated file manager, storage browsing and in-app update experience.\n\n"+p.getString("release_notes",""))
+                .setMessage("Welcome to NOVA GUARD.\n\nExplore the updated file manager, storage browsing and in-app update experience.\n\n"+p.getString("release_notes",""))
                 .setPositiveButton("Continue",null).show();
         }
     }
