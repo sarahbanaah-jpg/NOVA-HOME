@@ -47,6 +47,12 @@ public class LauncherActivity extends Activity {
     private ProgressBar movieProgress;
     private View movieCustomView;
     private WebChromeClient.CustomViewCallback movieCustomViewCallback;
+    private LinearLayout modeChooser;
+    private TextView pageTitle;
+    private boolean aiAccessGranted=false;
+    private static final String AI_ACCESS_KEY="2120212";
+    private static final String AI_SITE_URL="https://www.nuancelabs.ai/";
+    private static final String AI_WHATSAPP_URL="https://wa.me/254702678294?text=Hello%2C%20I%20would%20like%20to%20request%20the%20GRIMY%20MOVIES%20AI%20access%20key.";
     private BetaAccessManager betaAccess;
     private boolean shellInitialized=false;
     private static class Entry {
@@ -107,7 +113,7 @@ public class LauncherActivity extends Activity {
         });
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
-        loadMoviePage();
+        showModeChooser();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
     }
@@ -122,8 +128,8 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar=new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8),dp(4),dp(4),dp(8));
-        TextView brand=text("GRIMY MOVIES",20,Color.WHITE,true);
-        toolbar.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));
+        pageTitle=text("GRIMY MOVIES",20,Color.WHITE,true);
+        toolbar.addView(pageTitle,new LinearLayout.LayoutParams(0,dp(46),1));
         TextView menu=action("⋮");
         toolbar.addView(menu,new LinearLayout.LayoutParams(dp(48),dp(46)));
         menu.setOnClickListener(v->showMovieMenu());
@@ -132,7 +138,28 @@ public class LauncherActivity extends Activity {
         movieProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         movieProgress.setMax(100);
         movieProgress.setProgress(0);
+        movieProgress.setVisibility(View.GONE);
         root.addView(movieProgress,new LinearLayout.LayoutParams(-1,dp(3)));
+
+        modeChooser=vertical();
+        modeChooser.setGravity(Gravity.CENTER);
+        modeChooser.setPadding(dp(18),dp(20),dp(18),dp(20));
+        TextView welcome=text("WELCOME TO GRIMY",25,Color.WHITE,true);
+        welcome.setGravity(Gravity.CENTER);
+        modeChooser.addView(welcome,new LinearLayout.LayoutParams(-1,-2));
+        TextView intro=text("Choose what you want to do",13,0xFFC9C0D8,false);
+        intro.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);ip.topMargin=dp(8);modeChooser.addView(intro,ip);
+        TextView movies=action("▶   WATCH MOVIES");
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(62));mp.topMargin=dp(32);modeChooser.addView(movies,mp);
+        movies.setOnClickListener(v->openMovieMode());
+        TextView ai=action("✦   AI CHAT");
+        LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,dp(62));aip.topMargin=dp(14);modeChooser.addView(ai,aip);
+        ai.setOnClickListener(v->requestAiAccess());
+        TextView info=text("AI Chat is a separate, access-key protected section.",11,0xFFB5ABC9,false);
+        info.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
+        root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
 
         movieWebView=new WebView(this);
         movieWebView.setBackgroundColor(Color.BLACK);
@@ -150,29 +177,20 @@ public class LauncherActivity extends Activity {
         CookieManager cookies=CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(movieWebView,true);
-
         movieWebView.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
-                return keepNavigationInsideApp(request.getUrl());
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view,String url){
-                return keepNavigationInsideApp(Uri.parse(url));
-            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){return keepNavigationInsideApp(request.getUrl());}
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String url){return keepNavigationInsideApp(Uri.parse(url));}
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){
-                movieProgress.setVisibility(View.VISIBLE);
-                movieProgress.setProgress(8);
+                movieProgress.setVisibility(View.VISIBLE);movieProgress.setProgress(8);
             }
             @Override public void onPageFinished(WebView view,String url){
-                movieProgress.setProgress(100);
-                movieProgress.setVisibility(View.GONE);
-                CookieManager.getInstance().flush();
+                movieProgress.setProgress(100);movieProgress.setVisibility(View.GONE);CookieManager.getInstance().flush();
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
-                if(request.isForMainFrame())toast("Could not load the movie page. Check your internet connection and retry.");
+                if(request.isForMainFrame())toast("Could not load this page. Check your internet connection and retry.");
             }
             @Override public void onReceivedSslError(WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){
-                handler.cancel();
-                toast("Secure connection failed. The page was blocked for your safety.");
+                handler.cancel();toast("Secure connection failed. The page was blocked for your safety.");
             }
         });
         movieWebView.setWebChromeClient(new WebChromeClient(){
@@ -181,45 +199,74 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
                 if(movieCustomView!=null){callback.onCustomViewHidden();return;}
-                movieCustomView=view;
-                movieCustomViewCallback=callback;
-                setContentView(view);
-                getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                movieCustomView=view;movieCustomViewCallback=callback;setContentView(view);
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             }
             @Override public void onHideCustomView(){
                 if(movieCustomView==null)return;
-                setContentView(root);
-                getWindow().getDecorView().setSystemUiVisibility(0);
-                movieCustomView=null;
+                setContentView(root);getWindow().getDecorView().setSystemUiVisibility(0);movieCustomView=null;
                 if(movieCustomViewCallback!=null)movieCustomViewCallback.onCustomViewHidden();
                 movieCustomViewCallback=null;
             }
         });
         movieWebView.setDownloadListener((url,userAgent,contentDisposition,mimeType,contentLength)->
-            toast("This site requested a file download. Use the site's supported in-page playback instead."));
-        LinearLayout.LayoutParams webParams=new LinearLayout.LayoutParams(-1,0,1);
-        webParams.topMargin=dp(4);
-        root.addView(movieWebView,webParams);
+            toast("This site requested a download. Downloads are not enabled in this build."));
+        movieWebView.setVisibility(View.GONE);
+        root.addView(movieWebView,new LinearLayout.LayoutParams(-1,0,1));
+    }
+    private void showModeChooser(){
+        if(modeChooser!=null)modeChooser.setVisibility(View.VISIBLE);
+        if(movieWebView!=null)movieWebView.setVisibility(View.GONE);
+        if(movieProgress!=null)movieProgress.setVisibility(View.GONE);
+        if(pageTitle!=null)pageTitle.setText("GRIMY MOVIES");
+    }
+    private void openMovieMode(){showWebViewPage(MOVIE_URL,"MOVIES");}
+    private void showWebViewPage(String url,String title){
+        if(modeChooser!=null)modeChooser.setVisibility(View.GONE);
+        if(movieWebView!=null){movieWebView.setVisibility(View.VISIBLE);movieWebView.loadUrl(url);}
+        if(pageTitle!=null)pageTitle.setText(title);
+    }
+    private void requestAiAccess(){
+        if(aiAccessGranted){showWebViewPage(AI_SITE_URL,"AI CHAT");return;}
+        LinearLayout box=vertical();box.setPadding(dp(18),dp(8),dp(18),dp(4));
+        TextView prompt=text("Enter the access key provided by GRIMY.",13,0xFFE4DDF0,false);
+        box.addView(prompt);
+        EditText key=new EditText(this);key.setSingleLine(true);key.setTextColor(Color.WHITE);key.setHintTextColor(0xFF9F96B2);
+        key.setHint("AI access key");key.setInputType(2);key.setPadding(dp(12),0,dp(12),0);
+        key.setBackground(panel(0x44211B30,0x667D65B9,14));
+        LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(-1,dp(50));kp.topMargin=dp(12);box.addView(key,kp);
+        TextView contact=text("Need a key? Request it on WhatsApp: +254 702 678 294",12,0xFFD8C8FF,true);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(14);box.addView(contact,cp);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("AI CHAT ACCESS").setView(box)
+            .setNegativeButton("Cancel",null)
+            .setNeutralButton("Request on WhatsApp",(d,w)->showWebViewPage(AI_WHATSAPP_URL,"REQUEST AI ACCESS"))
+            .setPositiveButton("Unlock AI Chat",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(AI_ACCESS_KEY.equals(key.getText().toString().trim())){
+                aiAccessGranted=true;dialog.dismiss();showWebViewPage(AI_SITE_URL,"AI CHAT");
+            }else{key.setError("Incorrect access key");toast("Access key is incorrect.");}
+        }));
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(0xFF9B78FF);
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(0xFF9B78FF);
     }
     private boolean keepNavigationInsideApp(Uri uri){
         String scheme=uri==null?"":uri.getScheme();
         if("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))return false;
-        toast("This link type is not supported inside GRIMY MOVIES.");
-        return true;
+        toast("This link type is not supported inside GRIMY MOVIES.");return true;
     }
-    private void loadMoviePage(){
-        if(movieWebView!=null)movieWebView.loadUrl(MOVIE_URL);
-    }
+    private void loadMoviePage(){if(movieWebView!=null)movieWebView.loadUrl(MOVIE_URL);}
     private void showMovieMenu(){
-        String[] items={"Reload movie page","Go back","Check for app updates","About GRIMY MOVIES"};
+        String[] items={"Home / choose section","Watch movies","AI Chat","Reload current page","Go back","Check for app updates","About GRIMY MOVIES"};
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(dialog,which)->{
-            if(which==0){if(movieWebView!=null)movieWebView.reload();}
-            else if(which==1){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();}
-            else if(which==2&&updateManager!=null)updateManager.check(true);
-            else if(which==3)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
-                .setMessage("Movie website player inside the app. Web playback depends on the website and the Android System WebView installed on your device.")
+            if(which==0)showModeChooser();
+            else if(which==1)openMovieMode();
+            else if(which==2)requestAiAccess();
+            else if(which==3){if(movieWebView!=null&&movieWebView.getVisibility()==View.VISIBLE)movieWebView.reload();}
+            else if(which==4){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();else showModeChooser();}
+            else if(which==5&&updateManager!=null)updateManager.check(true);
+            else if(which==6)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
+                .setMessage("Movies and a separate access-key protected AI Chat website, both displayed inside the app. Web features depend on each website and Android System WebView.")
                 .setPositiveButton("OK",null).show();
         }).show();
     }
