@@ -70,7 +70,7 @@ public class LauncherActivity extends Activity {
         if("revoked".equals(status))return "Your beta licence has been revoked. Contact the developer.";
         if("expired".equals(status))return "Your beta licence has expired. Request access again.";
         if("device_limit".equals(status))return "Your approved device limit has been reached. Contact the developer.";
-        return "Sign in or create an account to request NOVA FILES beta access.";
+        return "Sign in or create an account to request NOVA GUARD beta access.";
     }
     private void initializeMainApp(){
         if(shellInitialized)return;shellInitialized=true;
@@ -90,7 +90,7 @@ public class LauncherActivity extends Activity {
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(8));bp.topMargin=dp(18);box.addView(progressBar,bp);
                 progressText=text("Ready to download · 0%",11,0xFFE5DDF2,true);
                 LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);box.addView(progressText,tp);
-                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA FILES "+version)
+                progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("NOVA GUARD "+version)
                     .setView(box).setNegativeButton("Close",null).setPositiveButton("Download",(d,w)->download.run()).create();
                 progressDialog.show();
             }
@@ -111,7 +111,7 @@ public class LauncherActivity extends Activity {
         root=vertical();root.setPadding(dp(24),dp(28),dp(24),dp(20));
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF08070D,0xFF0C0916,0xFF1A0D28}));
         setContentView(root);
-        TextView brand=text("NOVA FILES",27,Color.WHITE,true);root.addView(brand);
+        TextView brand=text("NOVA GUARD",27,Color.WHITE,true);root.addView(brand);
         TextView sub=text("PRIVATE BETA · DEVELOPER APPROVAL",10,0xFFC9B6FF,true);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         TextView status=text(message,13,0xFFE0D8EC,false);status.setPadding(0,dp(20),0,dp(14));root.addView(status);
@@ -131,7 +131,7 @@ public class LauncherActivity extends Activity {
             }
             TextView signout=action("Sign out");
             LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(44));op.topMargin=dp(9);root.addView(signout,op);
-            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA FILES beta access.");});
+            signout.setOnClickListener(v->{betaAccess.signOut();showAccessGate("Sign in or create an account to request NOVA GUARD beta access.");});
         }else{
             EditText email=new EditText(this);email.setSingleLine(true);email.setTextColor(Color.WHITE);email.setHintTextColor(0xFF9F96B2);email.setHint("Email address");email.setInputType(33);email.setPadding(dp(14),0,dp(14),0);email.setBackground(panel(0x44211B30,0x667D65B9,16));
             root.addView(email,new LinearLayout.LayoutParams(-1,dp(50)));
@@ -202,8 +202,8 @@ public class LauncherActivity extends Activity {
         root.setBackground(bg);setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=vertical();
-        brand.addView(text("NOVA FILES",23,Color.WHITE,true));
-        brand.addView(text("Your storage. Everything organised.",11,0xFFB7AEC9,false));
+        brand.addView(text("NOVA GUARD",23,Color.WHITE,true));
+        brand.addView(text("Your device. Protected and optimised.",11,0xFFB7AEC9,false));
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView menu=action("•••");top.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(44)));
         menu.setOnClickListener(v->showMenu());root.addView(top);
@@ -224,6 +224,18 @@ public class LauncherActivity extends Activity {
         addCategoryTile(quick,"♫","Music","audio/");
         addCategoryTile(quick,"▤","Documents","application/");
         homePanel.addView(quick);
+        TextView securityHeading=text("SECURITY & DEVICE CARE",10,0xFFD8C8FF,true);
+        LinearLayout.LayoutParams sh=new LinearLayout.LayoutParams(-1,-2);sh.topMargin=dp(16);homePanel.addView(securityHeading,sh);
+        LinearLayout toolsOne=new LinearLayout(this);toolsOne.setGravity(Gravity.CENTER_VERTICAL);
+        addSecurityTile(toolsOne,"✓","Device check","Battery and Android",()->showDeviceCheck());
+        addSecurityTile(toolsOne,"⌑","Privacy","App settings",()->openAppSettings());
+        addSecurityTile(toolsOne,"⌁","Network","Wi-Fi settings",()->openSystemSettings(android.provider.Settings.ACTION_WIFI_SETTINGS,"Wi-Fi settings"));
+        LinearLayout.LayoutParams tr=new LinearLayout.LayoutParams(-1,-2);tr.topMargin=dp(8);homePanel.addView(toolsOne,tr);
+        LinearLayout toolsTwo=new LinearLayout(this);toolsTwo.setGravity(Gravity.CENTER_VERTICAL);
+        addSecurityTile(toolsTwo,"▦","App manager","Installed apps",()->openSystemSettings(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,"App settings"));
+        addSecurityTile(toolsTwo,"▤","Storage care","Storage controls",()->openSystemSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS,"Storage settings"));
+        addSecurityTile(toolsTwo,"⬡","Install safety","Install-source access",()->openInstallSafety());
+        LinearLayout.LayoutParams tr2=new LinearLayout.LayoutParams(-1,-2);tr2.topMargin=dp(8);homePanel.addView(toolsTwo,tr2);
         content.addView(homePanel);
         LinearLayout titleRow=new LinearLayout(this);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.setPadding(0,dp(14),0,dp(6));
         pathText=text("Recent files",17,Color.WHITE,true);titleRow.addView(pathText,new LinearLayout.LayoutParams(0,dp(36),1));
@@ -259,6 +271,38 @@ public class LauncherActivity extends Activity {
         });
         selectPage("Home");
     }
+    private void addSecurityTile(LinearLayout row,String glyph,String label,String detail,Runnable action){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),dp(10),dp(5),dp(9));
+        tile.setBackground(panel(0x44211B30,0x667D65B9,16));
+        TextView icon=text(glyph,20,0xFFFF86B2,true);icon.setGravity(Gravity.CENTER);tile.addView(icon);
+        TextView title=text(label,10,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title);
+        TextView sub=text(detail,8,0xFFB9AFCB,false);sub.setGravity(Gravity.CENTER);tile.addView(sub);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=dp(3);lp.rightMargin=dp(3);row.addView(tile,lp);
+        tile.setOnClickListener(v->action.run());
+    }
+    private void showDeviceCheck(){
+        long total=0,free=0;
+        try{StatFs fs=new StatFs(Environment.getDataDirectory().getPath());total=fs.getTotalBytes();free=fs.getAvailableBytes();}catch(Exception ignored){}
+        Intent battery=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        String batteryText="Unavailable";
+        if(battery!=null){int level=battery.getIntExtra("level",-1),scale=battery.getIntExtra("scale",100);if(level>=0&&scale>0)batteryText=Math.round(level*100f/scale)+"%";}
+        String patch=Build.VERSION.SECURITY_PATCH==null||Build.VERSION.SECURITY_PATCH.isEmpty()?"Not reported":Build.VERSION.SECURITY_PATCH;
+        String report="Battery level: "+batteryText+"\nInternal storage free: "+formatSize(free)+" of "+formatSize(total)+"\nAndroid version: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nAndroid security patch: "+patch+"\n\nThis is a device-health summary, not a malware scan. NOVA GUARD does not claim that your device is virus-free.";
+        new AlertDialog.Builder(this).setTitle("Device health check").setMessage(report).setPositiveButton("OK",null).show();
+    }
+    private void openAppSettings(){
+        try{Intent i=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));startActivity(i);}
+        catch(Exception e){toast("Android app settings are unavailable.");}
+    }
+    private void openSystemSettings(String action,String label){
+        try{startActivity(new Intent(action));}catch(Exception e){toast(label+" are unavailable on this Android version.");}
+    }
+    private void openInstallSafety(){
+        if(Build.VERSION.SDK_INT>=26){
+            try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}
+            catch(Exception e){toast("Install-source settings are unavailable.");}
+        }else toast("Android manages app installation permissions on this version.");
+    }
     private void addCategoryTile(LinearLayout row,String glyph,String label,String filter){
         LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(8),dp(3),dp(4));
         TextView icon=text(glyph,21,0xFFE2D4FF,true);icon.setGravity(Gravity.CENTER);
@@ -281,11 +325,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA FILES","Beta tester approvals"};
-        new AlertDialog.Builder(this).setTitle("NOVA FILES settings").setItems(items,(d,w)->{
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA GUARD","Beta tester approvals"};
+        new AlertDialog.Builder(this).setTitle("NOVA GUARD settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA FILES").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA GUARD").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private final class StorageRing extends View{
@@ -443,11 +487,11 @@ public class LauncherActivity extends Activity {
     private void showMusicNotification(String title){
         try{
             NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
-            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA FILES music",NotificationManager.IMPORTANCE_LOW));
+            if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","NOVA GUARD music",NotificationManager.IMPORTANCE_LOW));
             Intent open=new Intent(this,LauncherActivity.class);open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi=PendingIntent.getActivity(this,811,open,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
             Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"nova_music"):new Notification.Builder(this);
-            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA FILES · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
+            b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("NOVA GUARD · Now playing").setContentText(title).setContentIntent(pi).setOngoing(true);
             nm.notify(811,b.build());
         }catch(Exception ignored){}
     }
@@ -459,10 +503,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA FILES","Beta tester approvals"};
-        new AlertDialog.Builder(this).setTitle("NOVA FILES").setItems(items,(d,w)->{
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA GUARD","Beta tester approvals"};
+        new AlertDialog.Builder(this).setTitle("NOVA GUARD").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA FILES. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA FILES").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA GUARD. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA GUARD").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
