@@ -61,6 +61,7 @@ public class LauncherActivity extends Activity {
     }
     private final ArrayList<PendingWebMediaRequest> pendingWebMediaRequests=new ArrayList<>();
     private boolean webMediaPermissionDialogPending=false;
+    private final java.util.HashSet<String> webMediaPermissionsAsked=new java.util.HashSet<>();
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private ValueCallback<Uri[]> pendingFileChooser;
@@ -318,6 +319,7 @@ public class LauncherActivity extends Activity {
         pendingWebMediaRequests.add(new PendingWebMediaRequest(request,origin,resources.toArray(new String[0])));
         if(!webMediaPermissionDialogPending){
             webMediaPermissionDialogPending=true;
+            webMediaPermissionsAsked.addAll(missing);
             requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
         }
     }
@@ -330,12 +332,7 @@ public class LauncherActivity extends Activity {
             toast("The page could not start camera or microphone access. Check Android privacy controls, reload the page, and try again.");
         }
     }
-    private boolean wasPermissionRequested(String[] permissions,String permission){
-        if(permissions==null)return false;
-        for(String item:permissions)if(permission.equals(item))return true;
-        return false;
-    }
-    private void finishPendingWebMediaRequests(String[] requestedPermissions){
+    private void finishPendingWebMediaRequests(){
         ArrayList<String> additionalPermissions=new ArrayList<>();
         for(int i=pendingWebMediaRequests.size()-1;i>=0;i--){
             PendingWebMediaRequest pending=pendingWebMediaRequests.get(i);
@@ -344,14 +341,12 @@ public class LauncherActivity extends Activity {
                 String permission=PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
                     ?android.Manifest.permission.CAMERA:android.Manifest.permission.RECORD_AUDIO;
                 if(!hasPermission(permission)){
-                    if(wasPermissionRequested(requestedPermissions,permission))granted=false;
-                    else if(!additionalPermissions.contains(permission))additionalPermissions.add(permission);
+                    if(webMediaPermissionsAsked.contains(permission))granted=false;
+                    else{
+                        notAskedYet=true;
+                        if(!additionalPermissions.contains(permission))additionalPermissions.add(permission);
+                    }
                 }
-            }
-            if(!additionalPermissions.isEmpty()&&
-                    ((!hasPermission(android.Manifest.permission.CAMERA)&&!wasPermissionRequested(requestedPermissions,android.Manifest.permission.CAMERA))||
-                     (!hasPermission(android.Manifest.permission.RECORD_AUDIO)&&!wasPermissionRequested(requestedPermissions,android.Manifest.permission.RECORD_AUDIO)))){
-                notAskedYet=true;
             }
             if(notAskedYet)continue;
             if(granted){
@@ -364,9 +359,11 @@ public class LauncherActivity extends Activity {
         }
         if(!additionalPermissions.isEmpty()){
             webMediaPermissionDialogPending=true;
+            webMediaPermissionsAsked.addAll(additionalPermissions);
             requestPermissions(additionalPermissions.toArray(new String[0]),REQ_WEB_MEDIA);
         }else{
             webMediaPermissionDialogPending=false;
+            webMediaPermissionsAsked.clear();
             if(!pendingWebMediaRequests.isEmpty()){
                 for(PendingWebMediaRequest pending:pendingWebMediaRequests){
                     try{pending.request.deny();}catch(Exception ignored){}
@@ -939,7 +936,7 @@ public class LauncherActivity extends Activity {
         if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
         else if(request==REQ_WEB_MEDIA){
             webMediaPermissionDialogPending=false;
-            finishPendingWebMediaRequests(permissions);
+            finishPendingWebMediaRequests();
             if(pendingWebMediaRequests.isEmpty()&&results.length>0){
                 boolean anyGranted=false;
                 for(int result:results)if(result==android.content.pm.PackageManager.PERMISSION_GRANTED)anyGranted=true;
