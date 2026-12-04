@@ -251,6 +251,7 @@ public class LauncherActivity extends Activity {
     }
     private void handleWebPermissionRequest(PermissionRequest request){
         if(request==null||isFinishing()){if(request!=null)request.deny();return;}
+        if(pendingWebPermissionRequest!=null)pendingWebPermissionRequest.deny();
         ArrayList<String> resources=new ArrayList<>();
         ArrayList<String> androidPermissions=new ArrayList<>();
         for(String resource:request.getResources()){
@@ -267,18 +268,39 @@ public class LauncherActivity extends Activity {
         for(String permission:androidPermissions){
             if(checkSelfPermission(permission)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&!missing.contains(permission))missing.add(permission);
         }
-        if(missing.isEmpty()){request.grant(pendingWebResources);pendingWebPermissionRequest=null;pendingWebResources=null;}
+        if(missing.isEmpty())confirmWebsiteMediaAccess(request,pendingWebResources);
         else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+    }
+    private void confirmWebsiteMediaAccess(PermissionRequest request,String[] resources){
+        if(request==null)return;
+        StringBuilder labels=new StringBuilder();
+        for(String resource:resources){
+            if(labels.length()>0)labels.append(" and ");
+            labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");
+        }
+        new AlertDialog.Builder(this).setTitle("Website permission")
+            .setMessage("Allow "+request.getOrigin()+" to use your "+labels+"?")
+            .setNegativeButton("Deny",(d,w)->request.deny())
+            .setPositiveButton("Allow",(d,w)->request.grant(resources))
+            .setOnCancelListener(d->request.deny()).show();
+        pendingWebPermissionRequest=null;pendingWebResources=null;
     }
     private void requestWebLocation(String origin,GeolocationPermissions.Callback callback){
         if(callback==null)return;
         if(Build.VERSION.SDK_INT<23){callback.invoke(origin,true,false);return;}
         boolean fine=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
         boolean coarse=checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if(fine||coarse){callback.invoke(origin,true,false);return;}
+        if(fine||coarse){confirmWebsiteLocation(origin,callback);return;}
         if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
         pendingGeoOrigin=origin;pendingGeoCallback=callback;
         requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},REQ_WEB_LOCATION);
+    }
+    private void confirmWebsiteLocation(String origin,GeolocationPermissions.Callback callback){
+        new AlertDialog.Builder(this).setTitle("Website location access")
+            .setMessage("Allow "+origin+" to access this device's location?")
+            .setNegativeButton("Deny",(d,w)->callback.invoke(origin,false,false))
+            .setPositiveButton("Allow",(d,w)->callback.invoke(origin,true,false))
+            .setOnCancelListener(d->callback.invoke(origin,false,false)).show();
     }
     private void showModeChooser(){
         if(modeChooser!=null)modeChooser.setVisibility(View.VISIBLE);
@@ -712,7 +734,7 @@ public class LauncherActivity extends Activity {
             boolean granted=results.length>0;
             for(int result:results)if(result!=android.content.pm.PackageManager.PERMISSION_GRANTED)granted=false;
             if(pendingWebPermissionRequest!=null){
-                if(granted)pendingWebPermissionRequest.grant(pendingWebResources);
+                if(granted)confirmWebsiteMediaAccess(pendingWebPermissionRequest,pendingWebResources);
                 else pendingWebPermissionRequest.deny();
             }
             pendingWebPermissionRequest=null;pendingWebResources=null;
@@ -723,7 +745,10 @@ public class LauncherActivity extends Activity {
                 if((android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permissions[i])||android.Manifest.permission.ACCESS_COARSE_LOCATION.equals(permissions[i]))
                     &&results[i]==android.content.pm.PackageManager.PERMISSION_GRANTED)granted=true;
             }
-            if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,granted,false);
+            if(pendingGeoCallback!=null){
+                if(granted)confirmWebsiteLocation(pendingGeoOrigin,pendingGeoCallback);
+                else pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
+            }
             pendingGeoCallback=null;pendingGeoOrigin=null;
             if(!granted)toast("Website location access was not allowed.");
         }
