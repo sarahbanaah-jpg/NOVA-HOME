@@ -57,6 +57,7 @@ public class LauncherActivity extends Activity {
     private String pendingGeoOrigin;
     private ValueCallback<Uri[]> pendingFileChooser;
     private String currentBrowserUrl="";
+    private int orientationBeforeMovieFullscreen=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private static final String AI_ACCESS_KEY="2120212";
     private static final String AI_SITE_URL="https://www.nuancelabs.ai/";
     private static final String AI_WHATSAPP_URL="https://wa.me/254702678294?text=Hello%2C%20I%20would%20like%20to%20request%20the%20GRIMY%20MOVIES%20AI%20access%20key.";
@@ -209,6 +210,8 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
                 if(movieCustomView!=null){callback.onCustomViewHidden();return;}
+                orientationBeforeMovieFullscreen=getRequestedOrientation();
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
                 movieCustomView=view;movieCustomViewCallback=callback;setContentView(view);
                 getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             }
@@ -217,6 +220,7 @@ public class LauncherActivity extends Activity {
                 setContentView(root);getWindow().getDecorView().setSystemUiVisibility(0);movieCustomView=null;
                 if(movieCustomViewCallback!=null)movieCustomViewCallback.onCustomViewHidden();
                 movieCustomViewCallback=null;
+                setRequestedOrientation(orientationBeforeMovieFullscreen);
             }
             @Override public void onPermissionRequest(PermissionRequest request){
                 runOnUiThread(()->handleWebPermissionRequest(request));
@@ -317,6 +321,17 @@ public class LauncherActivity extends Activity {
         }
         if(pageTitle!=null)pageTitle.setText(title);
     }
+    private void openWhatsAppAccessRequest(){
+        Uri link=Uri.parse(AI_WHATSAPP_URL);
+        try{
+            Intent whatsapp=new Intent(Intent.ACTION_VIEW,link);
+            whatsapp.setPackage("com.whatsapp");
+            startActivity(whatsapp);
+        }catch(Exception noWhatsApp){
+            try{startActivity(new Intent(Intent.ACTION_VIEW,link));}
+            catch(Exception noHandler){toast("Install WhatsApp to request an AI access key.");}
+        }
+    }
     private void requestAiAccess(){
         if(aiAccessGranted){showWebViewPage(AI_SITE_URL,"AI CHAT");return;}
         LinearLayout box=vertical();box.setPadding(dp(18),dp(8),dp(18),dp(4));
@@ -330,7 +345,7 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(14);box.addView(contact,cp);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("AI CHAT ACCESS").setView(box)
             .setNegativeButton("Cancel",null)
-            .setNeutralButton("Request on WhatsApp",(d,w)->showWebViewPage(AI_WHATSAPP_URL,"REQUEST AI ACCESS"))
+            .setNeutralButton("Request on WhatsApp",(d,w)->openWhatsAppAccessRequest())
             .setPositiveButton("Unlock AI Chat",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             if(AI_ACCESS_KEY.equals(key.getText().toString().trim())){
