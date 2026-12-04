@@ -56,3 +56,8 @@ An in-place update requires the same package ID **and the exact signing certific
 - Christmas snowfall and the existing in-app updater remain enabled.
 
 **Access-key limitation:** the current key check is performed locally in the app. A key embedded in an APK can be extracted or shared; this is a convenience gate, not secure server-side authorization. The Nuance Labs URL currently resolves to its public company/technology website, not a dedicated chatbot page.
+
+
+### Playback and access-request behaviour
+- AI access-key requests open WhatsApp externally with a pre-filled message to the GRIMY contact.
+- HTML5 video fullscreen playback switches to landscape and immersive fullscreen; leaving fullscreen restores the previous orientation.
