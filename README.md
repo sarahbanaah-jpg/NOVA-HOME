@@ -5,8 +5,8 @@ GRIMY MOVIES is a native Java Android app that provides two separate in-app webs
 ## App identity and upgrade compatibility
 - Public app name: GRIMY MOVIES
 - Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.6.1
-- Version code: 20601
+- Version: 2.7.0
+- Version code: 20700
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -61,3 +61,14 @@ An in-place update requires the same package ID **and the exact signing certific
 ### Playback and access-request behaviour
 - AI access-key requests open WhatsApp externally with a pre-filled message to the GRIMY contact.
 - HTML5 video fullscreen playback switches to landscape and immersive fullscreen; leaving fullscreen restores the previous orientation.
+
+
+## GRIMY MOVIES 2.7.0 — entertainment platform
+- Adds an on-device watchlist for saving the current movie or AI website page.
+- Adds a recently viewed list (up to 30 pages), stored locally on the device.
+- Adds in-page text search for supported website pages.
+- Adds HTML5 video playback-rate controls (0.75× to 2×) when the website exposes a standard video element.
+- Adds a data-saver toggle that pauses webpage image loading; it does not change the website's own video bitrate.
+- Adds privacy controls with a shortcut to Android app permissions and a cache/history clear action. Website sign-in cookies are deliberately retained.
+- Keeps the app ID, existing release signing configuration, in-app updater, Christmas snowfall, embedded Movies and AI website flows, and existing website permission prompts.
+- The 2.7.0 additions are local app features. Movie catalogue, subtitles, video quality and playback capabilities still depend on the third-party website and its player; the app does not claim to own or license third-party content.
