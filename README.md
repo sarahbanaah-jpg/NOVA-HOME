@@ -1,63 +1,40 @@
-# NOVA FILES
+# NOVA GUARD
 
-NOVA FILES is a native Java Android file manager with an AMOLED black and violet liquid-glass visual identity.
+NOVA GUARD is a native Java Android device-care app evolving from the existing NOVA FILES installation. The current migration foundation keeps the file browser and adds a device-health dashboard with shortcuts into Android's built-in privacy, connectivity, app-management, storage and install-source controls.
 
-## App details
-- Application ID: `com.novahome.launcher` (retained to preserve upgrade compatibility with the previous NOVA HOME package)
-- Version: 2.0.0
-- Version code: 20000
+## App identity and upgrade compatibility
+- Public app name: NOVA GUARD
+- Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
+- Version: 2.3.0
+- Version code: 20300
 - Minimum Android: 6.0 (API 23)
-- Target / compile SDK: 35
-- Java + Android SDK; no Kotlin, Compose or Flutter.
+- Compile / target SDK: 35
+- Native Java + Android SDK; no Kotlin, Compose or Flutter.
 
-## File management
-- Android Storage Access Framework folder access.
-- Browse user-selected internal shared storage or SD card locations.
-- Remember the selected folder permission across app restarts.
-- Sort folders before files, alphabetical order.
-- Search current folder.
-- Open and share files with installed Android apps.
-- Create folders, rename and delete entries where the selected document provider permits those operations.
-- View file metadata and size.
+## Current device-care tools
+- Device health summary reads current battery level, internal storage capacity/free space, Android release and reported security patch.
+- Privacy shortcut opens this app's Android settings page.
+- Network shortcut opens Android Wi-Fi settings.
+- App manager and storage care open Android's built-in management screens.
+- Install safety opens Android's per-app unknown-source installation setting on supported versions.
+- Existing file browsing, selected-folder access and SD-card support are retained.
 
-The app asks the user to select a storage folder using Android's system picker. It does not request unrestricted access to all files. Android may prevent selection or modification of protected system folders.
+**Security scope:** the current device check is a diagnostics summary, not an antivirus engine. It does not claim to detect malware or certify that a device is clean. APK reputation scanning, on-device threat signatures, online threat-intelligence integration, cleanup workflows, broader permission auditing and secure computer/file-transfer features remain future implementation work. Android limits access to other apps' private data and background process control; features must respect those platform restrictions.
 
 ## In-app updates
-- Checks the GitHub Releases latest-release endpoint automatically when the app opens.
-- Manual **Check for app updates** action in the app's top-right menu.
-- Compares semantic release tag versions against the installed version code.
-- Displays release notes before download.
-- Shows an Android update-available notification when a newer release is found (notification permission is requested on Android 13+).
-- Downloads the APK through Android DownloadManager with its native progress/completion notification.
-- Uses AndroidX FileProvider to hand the downloaded APK securely to the Android package installer.
-- Requests Android's per-app install-unknown-apps approval when needed; installation remains user-confirmed by Android.
-- Displays a What's New dialog after an app version changes.
+- Retains the existing GitHub Releases latest-release check and manual update action.
+- Retains release-note display, update-available notifications, DownloadManager progress reporting, APK handoff through AndroidX FileProvider, and the What's New dialog.
+- The updater continues to read releases from `sarahbanaah-jpg/NOVA-HOME`.
+- Release tags use the version scheme `major * 10000 + minor * 100 + patch`; for example, 2.3.0 maps to versionCode 20300.
+- The workflow publishes a release only from `main`; feature branches produce test artifacts.
 
-### Publishing updates
-Create a GitHub Release on the default `main` branch with a semantic version tag such as `v2.0.1` and attach the signed APK asset. The app reads the latest public GitHub Release and selects the first `.apk` asset.
+## Signing and installation compatibility
+An in-place update requires the same package ID **and the exact signing certificate used for the installed NOVA FILES APK**. GitHub Actions reads the configured NOVA keystore secrets. Do not publish an update if the original keystore is unavailable or the generated APK is signed with a different key. An unsigned debug APK is only for testing and cannot update a production-signed installation.
 
-For each future version, update both:
-- `versionName` to the release tag without the leading `v`
-- `versionCode` using the updater's scheme: `major * 10000 + minor * 100 + patch` (for example, 2.0.1 = 20001)
-
-The GitHub Actions workflow builds branch test APKs but only publishes a GitHub Release from `main`.
-
-## Signing
-The workflow reuses the configured repository secrets:
-- `NOVA_KEYSTORE_BASE64`
-- `NOVA_KEYSTORE_PASSWORD`
-- `NOVA_KEY_ALIAS`
-- `NOVA_KEY_PASSWORD`
-
-Keep the original keystore and all corresponding credentials. If the secrets are unavailable, CI creates an unsigned debug test APK; that APK cannot update an already installed signed production app.
-
-## Build and test
-GitHub Actions builds the branch after relevant pushes. Before merging to `main`, install the branch APK on a test device and verify:
-1. App installs and appears in the app drawer as NOVA FILES.
-2. Internal storage and SD card selection works.
-3. Folder navigation, search, open/share, create, rename and delete work on supported providers.
-4. Manual and automatic update checks work when a newer GitHub Release with an APK is available.
-5. Download completes, Android installer opens, and update installs over the same signed package.
-6. What's New appears after version upgrade.
-
-A successful CI build does not replace real-device testing of storage providers and Android package installation behavior.
+## Release validation checklist
+1. Confirm the original signing secrets are configured and the release APK is signed with the matching certificate.
+2. Build the branch and install its APK over a test NOVA FILES 2.2.0 installation.
+3. Confirm the app label and icon display NOVA GUARD and the existing beta access flow still works.
+4. Verify internal storage, SD-card selection, file browsing and media playback.
+5. Verify manual and automatic update checks, release notes, notifications, download progress, installer handoff and What's New.
+6. Test on a real Android device before merging and publishing the release.
