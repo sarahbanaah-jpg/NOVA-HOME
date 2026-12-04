@@ -284,41 +284,42 @@ public class LauncherActivity extends Activity {
         if(request==null||isFinishing()){if(request!=null)request.deny();return;}
         String origin=request.getOrigin()==null?"":request.getOrigin().toString();
         if(!origin.startsWith("https://")){request.deny();return;}
-        if(pendingWebPermissionRequest!=null&&pendingWebPermissionRequest!=request)pendingWebPermissionRequest.deny();
+        if(pendingWebPermissionRequest!=null&&pendingWebPermissionRequest!=request){
+            try{pendingWebPermissionRequest.deny();}catch(Exception ignored){}
+        }
         ArrayList<String> resources=new ArrayList<>();
         ArrayList<String> androidPermissions=new ArrayList<>();
         for(String resource:request.getResources()){
             if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)){
-                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.CAMERA))androidPermissions.add(android.Manifest.permission.CAMERA);
+                resources.add(resource);
+                if(!androidPermissions.contains(android.Manifest.permission.CAMERA))androidPermissions.add(android.Manifest.permission.CAMERA);
             }else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)){
-                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.RECORD_AUDIO))androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
+                resources.add(resource);
+                if(!androidPermissions.contains(android.Manifest.permission.RECORD_AUDIO))androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
             }
         }
         if(resources.isEmpty()){request.deny();return;}
-        pendingWebPermissionRequest=request;pendingWebResources=resources.toArray(new String[0]);
+        pendingWebPermissionRequest=request;
+        pendingWebResources=resources.toArray(new String[0]);
         ArrayList<String> missing=new ArrayList<>();
         for(String permission:androidPermissions)if(!hasPermission(permission))missing.add(permission);
         if(missing.isEmpty()){
-            if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(request,pendingWebResources);
-            else confirmWebsiteMediaAccess(request,pendingWebResources);
-        }else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+            approveWebOrigin("media_origins",origin);
+            grantWebsiteMedia(request,pendingWebResources);
+        }else{
+            requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+        }
     }
     private void grantWebsiteMedia(PermissionRequest request,String[] resources){
         if(request==null)return;
-        try{request.grant(resources);}catch(Exception ignored){try{request.deny();}catch(Exception ignoredAgain){}}
-        if(pendingWebPermissionRequest==request){pendingWebPermissionRequest=null;pendingWebResources=null;}
-    }
-    private void confirmWebsiteMediaAccess(PermissionRequest request,String[] resources){
-        if(request==null)return;
-        String origin=request.getOrigin()==null?"":request.getOrigin().toString();
-        StringBuilder labels=new StringBuilder();
-        for(String resource:resources){if(labels.length()>0)labels.append(" and ");labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");}
-        new AlertDialog.Builder(this).setTitle("Website permission")
-            .setMessage("Allow "+origin+" to use your "+labels+"? Your choice is remembered for this website on this device. Android permission is still checked each time.")
-            .setNegativeButton("Deny",(d,w)->{try{request.deny();}catch(Exception ignored){} })
-            .setPositiveButton("Allow",(d,w)->{approveWebOrigin("media_origins",origin);grantWebsiteMedia(request,resources);})
-            .setOnCancelListener(d->{try{request.deny();}catch(Exception ignored){} })
-            .show();
+        try{
+            request.grant(resources);
+        }catch(Exception error){
+            try{request.deny();}catch(Exception ignored){}
+            toast("The page could not start camera or microphone access. Reload the page and try again.");
+        }finally{
+            if(pendingWebPermissionRequest==request){pendingWebPermissionRequest=null;pendingWebResources=null;}
+        }
     }
     private void requestWebLocation(String origin,GeolocationPermissions.Callback callback){
         if(callback==null)return;
