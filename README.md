@@ -5,13 +5,13 @@ NOVA GUARD is a native Java Android device-care app evolving from the existing N
 ## App identity and upgrade compatibility
 - Public app name: NOVA GUARD
 - Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.3.0
-- Version code: 20300
+- Version: 2.4.0
+- Version code: 20400
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
 
-## Current device-care tools
+## NOVA GUARD 2.4.0 Christmas interface\n- Mandatory animated snow background is rendered natively in Java behind the beta-access gate and main app interface. It is decorative and does not intercept touch input.\n- Existing Java bottom navigation continues to provide Home, Files, Categories and Settings; the Compose XML/Kotlin examples were translated into the existing native Java architecture rather than adding Compose or Material Components.\n\n## Current device-care tools
 - Device health summary reads current battery level, internal storage capacity/free space, Android release and reported security patch.
 - Privacy shortcut opens this app's Android settings page.
 - Network shortcut opens Android Wi-Fi settings.
