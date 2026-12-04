@@ -675,7 +675,10 @@ public class LauncherActivity extends Activity {
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onBackPressed(){
         if(movieCustomView!=null){if(movieCustomViewCallback!=null)movieCustomViewCallback.onCustomViewHidden();return;}
-        if(movieWebView!=null&&movieWebView.canGoBack()){movieWebView.goBack();return;}
+        if(movieWebView!=null&&movieWebView.getVisibility()==View.VISIBLE){
+            if(movieWebView.canGoBack()){movieWebView.goBack();return;}
+            showModeChooser();return;
+        }
         super.onBackPressed();
     }
     @Override protected void onResume(){super.onResume();if(updateManager!=null)updateManager.resumeInstall();}
