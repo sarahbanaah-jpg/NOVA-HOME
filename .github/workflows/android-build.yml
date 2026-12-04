@@ -1,4 +1,4 @@
-name: NOVA GUARD Android build
+name: GRIMY MOVIES Android build
 on:
   workflow_dispatch:
   pull_request:
@@ -48,13 +48,13 @@ jobs:
           else
             gradle assembleDebug
           fi
-      - name: Compare signing certificate with NOVA FILES 2.2.0
+      - name: Compare signing certificate with the previous app release
         if: env.NOVA_KEYSTORE_BASE64 != ''
         continue-on-error: true
         run: |
           mkdir -p audit
           set +e
-          curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: NOVA-GUARD-CI" \
+          curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: GRIMY-MOVIES-CI" \
             https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.2.0 -o audit/original-release.json
           if [ $? -ne 0 ]; then
             echo "AUDIT_UNAVAILABLE: could not retrieve the original v2.2.0 release metadata." | tee audit/signing-comparison.txt
@@ -81,26 +81,26 @@ jobs:
         if: always() && env.NOVA_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-GUARD-signing-audit
+          name: GRIMY-MOVIES-signing-audit
           path: audit/signing-comparison.txt
           if-no-files-found: ignore
       - name: Publish signed release APK from main
         if: env.NOVA_KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.0
-          name: NOVA GUARD 2.4.0
+          tag_name: v2.5.0
+          name: GRIMY MOVIES 2.5.0
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
       - name: Upload signed branch test APK
         if: github.ref != 'refs/heads/main' && env.NOVA_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-GUARD-signed-test
+          name: GRIMY-MOVIES-signed-test
           path: app/build/outputs/apk/release/app-release.apk
       - name: Upload unsigned debug test APK
         if: env.NOVA_KEYSTORE_BASE64 == ''
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-GUARD-debug-test
+          name: GRIMY-MOVIES-debug-test
           path: app/build/outputs/apk/debug/app-debug.apk
