@@ -51,8 +51,17 @@ public class LauncherActivity extends Activity {
     private TextView pageTitle;
     private boolean aiAccessGranted=false;
     private static final int REQ_WEB_MEDIA=94, REQ_WEB_LOCATION=95, REQ_WEB_FILE=96;
-    private PermissionRequest pendingWebPermissionRequest;
-    private String[] pendingWebResources;
+    private static class PendingWebMediaRequest {
+        final PermissionRequest request;
+        final String origin;
+        final String[] resources;
+        PendingWebMediaRequest(PermissionRequest request,String origin,String[] resources){
+            this.request=request;this.origin=origin;this.resources=resources;
+        }
+    }
+    private final ArrayList<PendingWebMediaRequest> pendingWebMediaRequests=new ArrayList<>();
+    private boolean webMediaPermissionDialogPending=false;
+    private final java.util.HashSet<String> webMediaPermissionsAsked=new java.util.HashSet<>();
     private GeolocationPermissions.Callback pendingGeoCallback;
     private String pendingGeoOrigin;
     private ValueCallback<Uri[]> pendingFileChooser;
@@ -240,9 +249,8 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onPermissionRequestCanceled(PermissionRequest request){
                 runOnUiThread(()->{
-                    if(pendingWebPermissionRequest==request){
-                        pendingWebPermissionRequest=null;
-                        pendingWebResources=null;
+                    for(int i=pendingWebMediaRequests.size()-1;i>=0;i--){
+                        if(pendingWebMediaRequests.get(i).request==request)pendingWebMediaRequests.remove(i);
                     }
                 });
             }
@@ -292,29 +300,26 @@ public class LauncherActivity extends Activity {
         if(request==null||isFinishing()){if(request!=null)request.deny();return;}
         String origin=request.getOrigin()==null?"":request.getOrigin().toString();
         if(!origin.startsWith("https://")){request.deny();return;}
-        if(pendingWebPermissionRequest!=null&&pendingWebPermissionRequest!=request){
-            try{pendingWebPermissionRequest.deny();}catch(Exception ignored){}
-        }
         ArrayList<String> resources=new ArrayList<>();
-        ArrayList<String> androidPermissions=new ArrayList<>();
         for(String resource:request.getResources()){
-            if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)){
-                resources.add(resource);
-                if(!androidPermissions.contains(android.Manifest.permission.CAMERA))androidPermissions.add(android.Manifest.permission.CAMERA);
-            }else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)){
-                resources.add(resource);
-                if(!androidPermissions.contains(android.Manifest.permission.RECORD_AUDIO))androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
-            }
+            if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
+                    ||PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource))resources.add(resource);
         }
         if(resources.isEmpty()){request.deny();return;}
-        pendingWebPermissionRequest=request;
-        pendingWebResources=resources.toArray(new String[0]);
         ArrayList<String> missing=new ArrayList<>();
-        for(String permission:androidPermissions)if(!hasPermission(permission))missing.add(permission);
+        if(resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)&&!hasPermission(android.Manifest.permission.CAMERA))
+            missing.add(android.Manifest.permission.CAMERA);
+        if(resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)&&!hasPermission(android.Manifest.permission.RECORD_AUDIO))
+            missing.add(android.Manifest.permission.RECORD_AUDIO);
         if(missing.isEmpty()){
             approveWebOrigin("media_origins",origin);
-            grantWebsiteMedia(request,pendingWebResources);
-        }else{
+            grantWebsiteMedia(request,resources.toArray(new String[0]));
+            return;
+        }
+        pendingWebMediaRequests.add(new PendingWebMediaRequest(request,origin,resources.toArray(new String[0])));
+        if(!webMediaPermissionDialogPending){
+            webMediaPermissionDialogPending=true;
+            webMediaPermissionsAsked.addAll(missing);
             requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
         }
     }
@@ -324,9 +329,47 @@ public class LauncherActivity extends Activity {
             request.grant(resources);
         }catch(Exception error){
             try{request.deny();}catch(Exception ignored){}
-            toast("The page could not start camera or microphone access. Reload the page and try again.");
-        }finally{
-            if(pendingWebPermissionRequest==request){pendingWebPermissionRequest=null;pendingWebResources=null;}
+            toast("The page could not start camera or microphone access. Check Android privacy controls, reload the page, and try again.");
+        }
+    }
+    private void finishPendingWebMediaRequests(){
+        ArrayList<String> additionalPermissions=new ArrayList<>();
+        for(int i=pendingWebMediaRequests.size()-1;i>=0;i--){
+            PendingWebMediaRequest pending=pendingWebMediaRequests.get(i);
+            boolean granted=true,notAskedYet=false;
+            for(String resource:pending.resources){
+                String permission=PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
+                    ?android.Manifest.permission.CAMERA:android.Manifest.permission.RECORD_AUDIO;
+                if(!hasPermission(permission)){
+                    if(webMediaPermissionsAsked.contains(permission))granted=false;
+                    else{
+                        notAskedYet=true;
+                        if(!additionalPermissions.contains(permission))additionalPermissions.add(permission);
+                    }
+                }
+            }
+            if(notAskedYet)continue;
+            if(granted){
+                approveWebOrigin("media_origins",pending.origin);
+                grantWebsiteMedia(pending.request,pending.resources);
+            }else{
+                try{pending.request.deny();}catch(Exception ignored){}
+            }
+            pendingWebMediaRequests.remove(i);
+        }
+        if(!additionalPermissions.isEmpty()){
+            webMediaPermissionDialogPending=true;
+            webMediaPermissionsAsked.addAll(additionalPermissions);
+            requestPermissions(additionalPermissions.toArray(new String[0]),REQ_WEB_MEDIA);
+        }else{
+            webMediaPermissionDialogPending=false;
+            webMediaPermissionsAsked.clear();
+            if(!pendingWebMediaRequests.isEmpty()){
+                for(PendingWebMediaRequest pending:pendingWebMediaRequests){
+                    try{pending.request.deny();}catch(Exception ignored){}
+                }
+                pendingWebMediaRequests.clear();
+            }
         }
     }
     private void requestWebLocation(String origin,GeolocationPermissions.Callback callback){
@@ -892,23 +935,12 @@ public class LauncherActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
         else if(request==REQ_WEB_MEDIA){
-            PermissionRequest webRequest=pendingWebPermissionRequest;String[] resources=pendingWebResources;
-            if(webRequest!=null&&resources!=null){
-                boolean granted=true;
-                for(String resource:resources){
-                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.CAMERA))granted=false;
-                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.RECORD_AUDIO))granted=false;
-                }
-                if(granted){
-                    String origin=webRequest.getOrigin()==null?"":webRequest.getOrigin().toString();
-                    approveWebOrigin("media_origins",origin);
-                    grantWebsiteMedia(webRequest,resources);
-                }else{
-                    try{webRequest.deny();}catch(Exception ignored){}
-                    pendingWebPermissionRequest=null;
-                    pendingWebResources=null;
-                    toast("Android camera or microphone permission was not granted. Check App permissions and the device privacy toggles.");
-                }
+            webMediaPermissionDialogPending=false;
+            finishPendingWebMediaRequests();
+            if(pendingWebMediaRequests.isEmpty()&&results.length>0){
+                boolean anyGranted=false;
+                for(int result:results)if(result==android.content.pm.PackageManager.PERMISSION_GRANTED)anyGranted=true;
+                if(!anyGranted)toast("Camera or microphone access was denied. Check Android App permissions and the camera/microphone privacy toggles.");
             }
         }else if(request==REQ_WEB_LOCATION){
             String origin=pendingGeoOrigin;GeolocationPermissions.Callback callback=pendingGeoCallback;
@@ -975,7 +1007,8 @@ public class LauncherActivity extends Activity {
     @Override protected void onDestroy(){
         if(mediaPlayer!=null){try{mediaPlayer.release();}catch(Exception ignored){}mediaPlayer=null;}
         if(movieWebView!=null){movieWebView.stopLoading();movieWebView.setWebChromeClient(null);movieWebView.setWebViewClient(null);movieWebView.destroy();movieWebView=null;}
-        if(pendingWebPermissionRequest!=null){pendingWebPermissionRequest.deny();pendingWebPermissionRequest=null;}
+        for(PendingWebMediaRequest pending:pendingWebMediaRequests){try{pending.request.deny();}catch(Exception ignored){}}
+        pendingWebMediaRequests.clear();
         if(pendingGeoCallback!=null){pendingGeoCallback.invoke(pendingGeoOrigin,false,false);pendingGeoCallback=null;}
         if(pendingFileChooser!=null){pendingFileChooser.onReceiveValue(null);pendingFileChooser=null;}
         try{CookieManager.getInstance().flush();}catch(Exception ignored){}
