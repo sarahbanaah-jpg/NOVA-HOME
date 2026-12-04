@@ -9,7 +9,7 @@
     <application
         android:allowBackup="false"
         android:label="NOVA GUARD"
-        android:icon="@drawable/nova_files_icon"
+        android:icon="@drawable/nova_guard_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <provider
