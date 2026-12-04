@@ -2,7 +2,7 @@ name: NOVA GUARD Android build
 on:
   workflow_dispatch:
   push:
-    branches: [ main, nova-files-replacement ]
+    branches: [ main, nova-files-replacement, nova-guard-redesign ]
     paths:
       - 'app/**'
       - '*.gradle'
