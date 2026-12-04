@@ -1,8 +1,8 @@
-name: NOVA FILES Android build
+name: NOVA GUARD Android build
 on:
   workflow_dispatch:
   push:
-    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade ]
+    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign ]
     paths:
       - 'app/**'
       - '*.gradle'
@@ -40,23 +40,59 @@ jobs:
           else
             gradle assembleDebug
           fi
+      - name: Compare signing certificate with NOVA FILES 2.2.0
+        if: env.NOVA_KEYSTORE_BASE64 != ''
+        continue-on-error: true
+        run: |
+          mkdir -p audit
+          set +e
+          curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: NOVA-GUARD-CI" \
+            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.2.0 -o audit/original-release.json
+          if [ $? -ne 0 ]; then
+            echo "AUDIT_UNAVAILABLE: could not retrieve the original v2.2.0 release metadata." | tee audit/signing-comparison.txt
+            exit 0
+          fi
+          APK_URL=$(python3 -c 'import json; d=json.load(open("audit/original-release.json")); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))')
+          if [ -z "$APK_URL" ] || ! curl -fLsS "$APK_URL" -o audit/nova-files-2.2.0.apk; then
+            echo "AUDIT_UNAVAILABLE: original APK asset could not be downloaded." | tee audit/signing-comparison.txt
+            exit 0
+          fi
+          OLD_CERT=$(keytool -printcert -jarfile audit/nova-files-2.2.0.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
+          NEW_CERT=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
+          if [ -z "$OLD_CERT" ] || [ -z "$NEW_CERT" ]; then
+            echo "AUDIT_UNAVAILABLE: could not extract both APK certificate fingerprints." | tee audit/signing-comparison.txt
+          elif [ "$OLD_CERT" = "$NEW_CERT" ]; then
+            echo "CERTIFICATE_MATCH: original and NOVA GUARD test APK have the same SHA-256 signing certificate." | tee audit/signing-comparison.txt
+            echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
+          else
+            echo "CERTIFICATE_MISMATCH: original and NOVA GUARD test APK are signed by different certificates." | tee audit/signing-comparison.txt
+            echo "Original SHA256: $OLD_CERT" >> audit/signing-comparison.txt
+            echo "New SHA256: $NEW_CERT" >> audit/signing-comparison.txt
+          fi
+      - name: Upload signing comparison report
+        if: always() && env.NOVA_KEYSTORE_BASE64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-GUARD-signing-audit
+          path: audit/signing-comparison.txt
+          if-no-files-found: ignore
       - name: Publish signed release APK from main
         if: env.NOVA_KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2.0
-          name: NOVA FILES 2.2.0
+          tag_name: v2.3.0
+          name: NOVA GUARD 2.3.0
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
       - name: Upload signed branch test APK
         if: github.ref != 'refs/heads/main' && env.NOVA_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-FILES-signed-test
+          name: NOVA-GUARD-signed-test
           path: app/build/outputs/apk/release/app-release.apk
       - name: Upload unsigned debug test APK
         if: env.NOVA_KEYSTORE_BASE64 == ''
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-FILES-debug-test
+          name: NOVA-GUARD-debug-test
           path: app/build/outputs/apk/debug/app-debug.apk
