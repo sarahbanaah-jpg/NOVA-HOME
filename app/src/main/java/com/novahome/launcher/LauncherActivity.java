@@ -238,6 +238,14 @@ public class LauncherActivity extends Activity {
             @Override public void onPermissionRequest(PermissionRequest request){
                 runOnUiThread(()->handleWebPermissionRequest(request));
             }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request){
+                runOnUiThread(()->{
+                    if(pendingWebPermissionRequest==request){
+                        pendingWebPermissionRequest=null;
+                        pendingWebResources=null;
+                    }
+                });
+            }
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback callback){
                 runOnUiThread(()->requestWebLocation(origin,callback));
             }
@@ -893,9 +901,14 @@ public class LauncherActivity extends Activity {
                 }
                 if(granted){
                     String origin=webRequest.getOrigin()==null?"":webRequest.getOrigin().toString();
-                    if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(webRequest,resources);
-                    else confirmWebsiteMediaAccess(webRequest,resources);
-                }else{try{webRequest.deny();}catch(Exception ignored){}pendingWebPermissionRequest=null;pendingWebResources=null;toast("Android camera or microphone permission was not granted.");}
+                    approveWebOrigin("media_origins",origin);
+                    grantWebsiteMedia(webRequest,resources);
+                }else{
+                    try{webRequest.deny();}catch(Exception ignored){}
+                    pendingWebPermissionRequest=null;
+                    pendingWebResources=null;
+                    toast("Android camera or microphone permission was not granted. Check App permissions and the device privacy toggles.");
+                }
             }
         }else if(request==REQ_WEB_LOCATION){
             String origin=pendingGeoOrigin;GeolocationPermissions.Callback callback=pendingGeoCallback;
