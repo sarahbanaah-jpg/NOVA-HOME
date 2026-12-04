@@ -484,7 +484,7 @@ public class LauncherActivity extends Activity {
             }).setNegativeButton("Close",null).show();
     }
     private void showMovieMenu(){
-        String[] items={"Home / choose section","Watch movies","AI Chat","My watchlist","Recently viewed","Add current page to watchlist","Find on page","Video playback speed","Data saver: "+(dataSaverEnabled?"ON":"OFF"),"Privacy controls","Reload current page","Go back","Check for app updates","About GRIMY MOVIES"};
+        String[] items={"Home / choose section","Watch movies","AI Chat","My watchlist","Recently viewed","Add current page to watchlist","Find on page","Video playback speed","Data saver: "+(dataSaverEnabled?"ON":"OFF"),"Privacy controls","Reload current page","Go back","Check for app updates","About GRIMY MOVIES","Enter full-screen movie playback"};
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(dialog,which)->{
             if(which==0)showModeChooser();
             else if(which==1)openMovieMode();
@@ -502,7 +502,16 @@ public class LauncherActivity extends Activity {
             else if(which==13)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
                 .setMessage("Movies and a separate access-key protected AI Chat website, both displayed inside the app. Web features depend on each website and Android System WebView.")
                 .setPositiveButton("OK",null).show();
+            else if(which==14)enterFullScreenMoviePlayback();
         }).show();
+    }
+
+    private void enterFullScreenMoviePlayback(){
+        if(movieWebView==null||movieWebView.getVisibility()!=View.VISIBLE){toast("Open Watch Movies first.");return;}
+        String script="(function(){try{var v=document.querySelector('video');if(v){if(v.requestFullscreen){v.requestFullscreen();return 'video';}if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();return 'video';}}var f=document.querySelector('iframe');if(f&&f.requestFullscreen){f.requestFullscreen();return 'player';}if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen();return 'page';}return 'unsupported';}catch(e){return 'error';}})()";
+        movieWebView.evaluateJavascript(script,result->{
+            if(result==null||result.contains("unsupported")||result.contains("error"))toast("Use the movie player's own full-screen button if this site blocks app-requested full screen.");
+        });
     }
 
     private void showAccessGate(String message){
