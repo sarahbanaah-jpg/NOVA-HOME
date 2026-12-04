@@ -57,6 +57,8 @@ public class LauncherActivity extends Activity {
     private String pendingGeoOrigin;
     private ValueCallback<Uri[]> pendingFileChooser;
     private String currentBrowserUrl="";
+    private static final String ENTERTAINMENT_PREFS="grimy_entertainment";
+    private boolean dataSaverEnabled=false;
     private int orientationBeforeMovieFullscreen=android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private static final String AI_ACCESS_KEY="2120212";
     private static final String AI_SITE_URL="https://www.nuancelabs.ai/";
@@ -94,6 +96,7 @@ public class LauncherActivity extends Activity {
         if(shellInitialized)return;shellInitialized=true;
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
+        dataSaverEnabled=getSharedPreferences(ENTERTAINMENT_PREFS,0).getBoolean("data_saver",false);
         buildMovieShell();
         updateManager=new UpdateManager(this,new UpdateManager.Listener(){
             private AlertDialog progressDialog;
@@ -164,7 +167,13 @@ public class LauncherActivity extends Activity {
         TextView ai=action("✦   AI CHAT");
         LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,dp(62));aip.topMargin=dp(14);modeChooser.addView(ai,aip);
         ai.setOnClickListener(v->requestAiAccess());
-        TextView info=text("AI Chat is a separate, access-key protected section.",11,0xFFB5ABC9,false);
+        TextView saved=action("♡   MY WATCHLIST");
+        LinearLayout.LayoutParams savedp=new LinearLayout.LayoutParams(-1,dp(54));savedp.topMargin=dp(12);modeChooser.addView(saved,savedp);
+        saved.setOnClickListener(v->showSavedPages(false));
+        TextView recent=action("◷   RECENTLY VIEWED");
+        LinearLayout.LayoutParams recentp=new LinearLayout.LayoutParams(-1,dp(54));recentp.topMargin=dp(10);modeChooser.addView(recent,recentp);
+        recent.setOnClickListener(v->showSavedPages(true));
+        TextView info=text("Movies, AI Chat and your personal entertainment library.",11,0xFFB5ABC9,false);
         info.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
         root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
@@ -177,11 +186,14 @@ public class LauncherActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setLoadsImagesAutomatically(true);
-        settings.setBlockNetworkImage(false);
+        settings.setLoadsImagesAutomatically(!dataSaverEnabled);
+        settings.setBlockNetworkImage(dataSaverEnabled);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        // WebView geolocation is disabled by default unless explicitly enabled.
+        settings.setGeolocationEnabled(true);
+        if(Build.VERSION.SDK_INT>=26)settings.setSafeBrowsingEnabled(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -196,6 +208,7 @@ public class LauncherActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view,String url){
                 movieProgress.setProgress(100);movieProgress.setVisibility(View.GONE);
+                rememberRecentlyVisited(url,view.getTitle());
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
                 if(request.isForMainFrame())toast("Could not load this page. Check your internet connection and retry.");
@@ -253,57 +266,79 @@ public class LauncherActivity extends Activity {
         movieWebView.setVisibility(View.GONE);
         root.addView(movieWebView,new LinearLayout.LayoutParams(-1,0,1));
     }
+    private boolean hasPermission(String permission){
+        return Build.VERSION.SDK_INT<23||checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+    private java.util.Set<String> readApprovedWebOrigins(String key){
+        return new java.util.HashSet<>(getSharedPreferences("grimy_web_permissions",0).getStringSet(key,new java.util.HashSet<>()));
+    }
+    private void approveWebOrigin(String key,String origin){
+        if(origin==null||!origin.startsWith("https://"))return;
+        java.util.Set<String> approved=readApprovedWebOrigins(key);approved.add(origin);
+        getSharedPreferences("grimy_web_permissions",0).edit().putStringSet(key,approved).apply();
+    }
+    private boolean isWebOriginApproved(String key,String origin){
+        return origin!=null&&readApprovedWebOrigins(key).contains(origin);
+    }
     private void handleWebPermissionRequest(PermissionRequest request){
         if(request==null||isFinishing()){if(request!=null)request.deny();return;}
-        if(pendingWebPermissionRequest!=null)pendingWebPermissionRequest.deny();
+        String origin=request.getOrigin()==null?"":request.getOrigin().toString();
+        if(!origin.startsWith("https://")){request.deny();return;}
+        if(pendingWebPermissionRequest!=null&&pendingWebPermissionRequest!=request)pendingWebPermissionRequest.deny();
         ArrayList<String> resources=new ArrayList<>();
         ArrayList<String> androidPermissions=new ArrayList<>();
         for(String resource:request.getResources()){
             if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)){
-                resources.add(resource);androidPermissions.add(android.Manifest.permission.CAMERA);
+                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.CAMERA))androidPermissions.add(android.Manifest.permission.CAMERA);
             }else if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)){
-                resources.add(resource);androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
+                resources.add(resource);if(!androidPermissions.contains(android.Manifest.permission.RECORD_AUDIO))androidPermissions.add(android.Manifest.permission.RECORD_AUDIO);
             }
         }
         if(resources.isEmpty()){request.deny();return;}
-        pendingWebPermissionRequest=request;
-        pendingWebResources=resources.toArray(new String[0]);
+        pendingWebPermissionRequest=request;pendingWebResources=resources.toArray(new String[0]);
         ArrayList<String> missing=new ArrayList<>();
-        for(String permission:androidPermissions){
-            if(checkSelfPermission(permission)!=android.content.pm.PackageManager.PERMISSION_GRANTED&&!missing.contains(permission))missing.add(permission);
-        }
-        if(missing.isEmpty())confirmWebsiteMediaAccess(request,pendingWebResources);
-        else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+        for(String permission:androidPermissions)if(!hasPermission(permission))missing.add(permission);
+        if(missing.isEmpty()){
+            if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(request,pendingWebResources);
+            else confirmWebsiteMediaAccess(request,pendingWebResources);
+        }else requestPermissions(missing.toArray(new String[0]),REQ_WEB_MEDIA);
+    }
+    private void grantWebsiteMedia(PermissionRequest request,String[] resources){
+        if(request==null)return;
+        try{request.grant(resources);}catch(Exception ignored){try{request.deny();}catch(Exception ignoredAgain){}}
+        if(pendingWebPermissionRequest==request){pendingWebPermissionRequest=null;pendingWebResources=null;}
     }
     private void confirmWebsiteMediaAccess(PermissionRequest request,String[] resources){
         if(request==null)return;
+        String origin=request.getOrigin()==null?"":request.getOrigin().toString();
         StringBuilder labels=new StringBuilder();
-        for(String resource:resources){
-            if(labels.length()>0)labels.append(" and ");
-            labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");
-        }
+        for(String resource:resources){if(labels.length()>0)labels.append(" and ");labels.append(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)?"camera":"microphone");}
         new AlertDialog.Builder(this).setTitle("Website permission")
-            .setMessage("Allow "+request.getOrigin()+" to use your "+labels+"?")
-            .setNegativeButton("Deny",(d,w)->request.deny())
-            .setPositiveButton("Allow",(d,w)->request.grant(resources))
-            .setOnCancelListener(d->request.deny()).show();
-        pendingWebPermissionRequest=null;pendingWebResources=null;
+            .setMessage("Allow "+origin+" to use your "+labels+"? Your choice is remembered for this website on this device. Android permission is still checked each time.")
+            .setNegativeButton("Deny",(d,w)->{try{request.deny();}catch(Exception ignored){} })
+            .setPositiveButton("Allow",(d,w)->{approveWebOrigin("media_origins",origin);grantWebsiteMedia(request,resources);})
+            .setOnCancelListener(d->{try{request.deny();}catch(Exception ignored){} })
+            .show();
     }
     private void requestWebLocation(String origin,GeolocationPermissions.Callback callback){
         if(callback==null)return;
-        if(Build.VERSION.SDK_INT<23){callback.invoke(origin,true,false);return;}
-        boolean fine=checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        boolean coarse=checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if(fine||coarse){confirmWebsiteLocation(origin,callback);return;}
-        if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
-        pendingGeoOrigin=origin;pendingGeoCallback=callback;
-        requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},REQ_WEB_LOCATION);
+        if(origin==null||!origin.startsWith("https://")){callback.invoke(origin,false,false);return;}
+        boolean hasLocation=hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)||hasPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+        if(!hasLocation){
+            if(pendingGeoCallback!=null)pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
+            pendingGeoOrigin=origin;pendingGeoCallback=callback;
+            if(Build.VERSION.SDK_INT>=23)requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},REQ_WEB_LOCATION);
+            else confirmWebsiteLocation(origin,callback);
+            return;
+        }
+        if(isWebOriginApproved("location_origins",origin)){callback.invoke(origin,true,true);return;}
+        confirmWebsiteLocation(origin,callback);
     }
     private void confirmWebsiteLocation(String origin,GeolocationPermissions.Callback callback){
         new AlertDialog.Builder(this).setTitle("Website location access")
-            .setMessage("Allow "+origin+" to access this device's location?")
+            .setMessage("Allow "+origin+" to access this device's location? Your choice is remembered for this website. Android location permission is checked again whenever it is used.")
             .setNegativeButton("Deny",(d,w)->callback.invoke(origin,false,false))
-            .setPositiveButton("Allow",(d,w)->callback.invoke(origin,true,false))
+            .setPositiveButton("Allow",(d,w)->{approveWebOrigin("location_origins",origin);callback.invoke(origin,true,true);})
             .setOnCancelListener(d->callback.invoke(origin,false,false)).show();
     }
     private void showModeChooser(){
@@ -362,19 +397,121 @@ public class LauncherActivity extends Activity {
         toast("This link type is not supported inside GRIMY MOVIES.");return true;
     }
     private void loadMoviePage(){if(movieWebView!=null)movieWebView.loadUrl(MOVIE_URL);}
+    private JSONArray readSavedPages(String key){
+        try{return new JSONArray(getSharedPreferences(ENTERTAINMENT_PREFS,0).getString(key,"[]"));}
+        catch(Exception e){return new JSONArray();}
+    }
+    private void writeSavedPages(String key,JSONArray rows){
+        getSharedPreferences(ENTERTAINMENT_PREFS,0).edit().putString(key,rows.toString()).apply();
+    }
+    private void rememberRecentlyVisited(String url,String title){
+        if(url==null||!(url.startsWith("https://")||url.startsWith("http://")))return;
+        JSONArray old=readSavedPages("recent");
+        JSONArray next=new JSONArray();
+        try{
+            JSONObject current=new JSONObject();current.put("url",url);current.put("title",title==null||title.trim().isEmpty()?Uri.parse(url).getHost():title);next.put(current);
+            for(int i=0;i<old.length()&&next.length()<30;i++){
+                JSONObject item=old.optJSONObject(i);if(item==null||url.equals(item.optString("url")))continue;next.put(item);
+            }
+            writeSavedPages("recent",next);
+        }catch(Exception ignored){}
+    }
+    private void addCurrentPageToWatchlist(){
+        if(movieWebView==null||movieWebView.getUrl()==null){toast("Open a page first.");return;}
+        String url=movieWebView.getUrl();JSONArray rows=readSavedPages("watchlist");
+        for(int i=0;i<rows.length();i++)if(url.equals(rows.optJSONObject(i)==null?"":rows.optJSONObject(i).optString("url"))){toast("This page is already in your watchlist.");return;}
+        try{
+            JSONObject item=new JSONObject();item.put("url",url);item.put("title",movieWebView.getTitle()==null?url:movieWebView.getTitle());
+            rows.put(item);writeSavedPages("watchlist",rows);toast("Added to your watchlist.");
+        }catch(Exception e){toast("Could not save this page.");}
+    }
+    private void showSavedPages(boolean recent){
+        JSONArray rows=readSavedPages(recent?"recent":"watchlist");
+        if(rows.length()==0){toast(recent?"No recently viewed pages yet.":"Your watchlist is empty.");return;}
+        ArrayList<String> labels=new ArrayList<>();ArrayList<String> urls=new ArrayList<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject item=rows.optJSONObject(i);if(item==null)continue;
+            labels.add(item.optString("title","Saved page"));urls.add(item.optString("url",""));
+        }
+        String[] actions={"Open","Remove"};
+        new AlertDialog.Builder(this).setTitle(recent?"Recently viewed":"My watchlist")
+            .setItems(labels.toArray(new String[0]),(d,index)->{
+                if(index<0||index>=urls.size())return;
+                new AlertDialog.Builder(this).setTitle(labels.get(index)).setItems(actions,(x,choice)->{
+                    if(choice==0)showWebViewPage(urls.get(index),recent?"RECENT":"SAVED");
+                    else removeSavedPage(recent?"recent":"watchlist",urls.get(index));
+                }).show();
+            }).setNeutralButton("Clear list",(d,w)->{
+                new AlertDialog.Builder(this).setTitle("Clear list?").setMessage("This removes the saved page list from this device.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Clear",(x,y)->writeSavedPages(recent?"recent":"watchlist",new JSONArray())).show();
+            }).show();
+    }
+    private void removeSavedPage(String key,String url){
+        JSONArray rows=readSavedPages(key),next=new JSONArray();
+        for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);if(item!=null&&!url.equals(item.optString("url")))next.put(item);}
+        writeSavedPages(key,next);toast("Removed from list.");
+    }
+    private void findOnPage(){
+        if(movieWebView==null||movieWebView.getVisibility()!=View.VISIBLE){toast("Open a website first.");return;}
+        EditText query=new EditText(this);query.setSingleLine(true);query.setHint("Find text on this page");
+        new AlertDialog.Builder(this).setTitle("Find on page").setView(query).setNegativeButton("Close",(d,w)->movieWebView.clearMatches())
+            .setPositiveButton("Find",(d,w)->{String q=query.getText().toString().trim();if(!q.isEmpty()){movieWebView.findAllAsync(q);movieWebView.setFindListener((active,total,done)->toast(total+" match(es) found"));}})
+            .show();
+    }
+    private void choosePlaybackSpeed(){
+        String[] labels={"0.75×","1.0×","1.25×","1.5×","1.75×","2.0×"};
+        double[] rates={0.75,1.0,1.25,1.5,1.75,2.0};
+        new AlertDialog.Builder(this).setTitle("Video playback speed").setItems(labels,(d,index)->{
+            if(movieWebView!=null)movieWebView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.playbackRate="+rates[index]+";});return document.querySelectorAll('video').length;})()",value->{
+                if("0".equals(value))toast("No HTML5 video is active on this page yet.");
+                else toast("Playback speed set to "+labels[index]+" where supported.");
+            });
+        }).show();
+    }
+    private void toggleDataSaver(){
+        dataSaverEnabled=!dataSaverEnabled;
+        getSharedPreferences(ENTERTAINMENT_PREFS,0).edit().putBoolean("data_saver",dataSaverEnabled).apply();
+        if(movieWebView!=null){movieWebView.getSettings().setLoadsImagesAutomatically(!dataSaverEnabled);movieWebView.getSettings().setBlockNetworkImage(dataSaverEnabled);}
+        toast(dataSaverEnabled?"Data saver enabled · webpage images paused":"Data saver disabled · webpage images enabled");
+    }
+    private void showPrivacyControls(){
+        new AlertDialog.Builder(this).setTitle("Privacy controls")
+            .setMessage("Website camera, microphone and location requests require Android permission and a separate website confirmation. You can revoke app permissions in Android Settings. Saved pages stay on this device.")
+            .setPositiveButton("Android app permissions",(d,w)->openAppSettings())
+            .setNeutralButton("Clear browsing cache",(d,w)->{
+                if(movieWebView!=null){movieWebView.clearCache(true);movieWebView.clearHistory();}
+                writeSavedPages("recent",new JSONArray());toast("Cache and recent-page history cleared. Website sign-in cookies were kept.");
+            }).setNegativeButton("Close",null).show();
+    }
     private void showMovieMenu(){
-        String[] items={"Home / choose section","Watch movies","AI Chat","Reload current page","Go back","Check for app updates","About GRIMY MOVIES"};
+        String[] items={"Home / choose section","Watch movies","AI Chat","My watchlist","Recently viewed","Add current page to watchlist","Find on page","Video playback speed","Data saver: "+(dataSaverEnabled?"ON":"OFF"),"Privacy controls","Reload current page","Go back","Check for app updates","About GRIMY MOVIES","Enter full-screen movie playback"};
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(dialog,which)->{
             if(which==0)showModeChooser();
             else if(which==1)openMovieMode();
             else if(which==2)requestAiAccess();
-            else if(which==3){if(movieWebView!=null&&movieWebView.getVisibility()==View.VISIBLE)movieWebView.reload();}
-            else if(which==4){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();else showModeChooser();}
-            else if(which==5&&updateManager!=null)updateManager.check(true);
-            else if(which==6)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
+            else if(which==3)showSavedPages(false);
+            else if(which==4)showSavedPages(true);
+            else if(which==5)addCurrentPageToWatchlist();
+            else if(which==6)findOnPage();
+            else if(which==7)choosePlaybackSpeed();
+            else if(which==8)toggleDataSaver();
+            else if(which==9)showPrivacyControls();
+            else if(which==10){if(movieWebView!=null&&movieWebView.getVisibility()==View.VISIBLE)movieWebView.reload();}
+            else if(which==11){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();else showModeChooser();}
+            else if(which==12&&updateManager!=null)updateManager.check(true);
+            else if(which==13)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
                 .setMessage("Movies and a separate access-key protected AI Chat website, both displayed inside the app. Web features depend on each website and Android System WebView.")
                 .setPositiveButton("OK",null).show();
+            else if(which==14)enterFullScreenMoviePlayback();
         }).show();
+    }
+
+    private void enterFullScreenMoviePlayback(){
+        if(movieWebView==null||movieWebView.getVisibility()!=View.VISIBLE){toast("Open Watch Movies first.");return;}
+        String script="(function(){try{var v=document.querySelector('video');if(v){if(v.requestFullscreen){v.requestFullscreen();return 'video';}if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();return 'video';}}var f=document.querySelector('iframe');if(f&&f.requestFullscreen){f.requestFullscreen();return 'player';}if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen();return 'page';}return 'unsupported';}catch(e){return 'error';}})()";
+        movieWebView.evaluateJavascript(script,result->{
+            if(result==null||result.contains("unsupported")||result.contains("error"))toast("Use the movie player's own full-screen button if this site blocks app-requested full screen.");
+        });
     }
 
     private void showAccessGate(String message){
@@ -746,26 +883,28 @@ public class LauncherActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==93){if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)scanMusicLibrary();else toast("Allow audio access to scan your music library.");}
         else if(request==REQ_WEB_MEDIA){
-            boolean granted=results.length>0;
-            for(int result:results)if(result!=android.content.pm.PackageManager.PERMISSION_GRANTED)granted=false;
-            if(pendingWebPermissionRequest!=null){
-                if(granted)confirmWebsiteMediaAccess(pendingWebPermissionRequest,pendingWebResources);
-                else pendingWebPermissionRequest.deny();
+            PermissionRequest webRequest=pendingWebPermissionRequest;String[] resources=pendingWebResources;
+            if(webRequest!=null&&resources!=null){
+                boolean granted=true;
+                for(String resource:resources){
+                    if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.CAMERA))granted=false;
+                    if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!hasPermission(android.Manifest.permission.RECORD_AUDIO))granted=false;
+                }
+                if(granted){
+                    String origin=webRequest.getOrigin()==null?"":webRequest.getOrigin().toString();
+                    if(isWebOriginApproved("media_origins",origin))grantWebsiteMedia(webRequest,resources);
+                    else confirmWebsiteMediaAccess(webRequest,resources);
+                }else{try{webRequest.deny();}catch(Exception ignored){}pendingWebPermissionRequest=null;pendingWebResources=null;toast("Android camera or microphone permission was not granted.");}
             }
-            pendingWebPermissionRequest=null;pendingWebResources=null;
-            if(!granted)toast("Website camera or microphone access was not allowed.");
         }else if(request==REQ_WEB_LOCATION){
-            boolean granted=false;
-            for(int i=0;i<permissions.length;i++){
-                if((android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permissions[i])||android.Manifest.permission.ACCESS_COARSE_LOCATION.equals(permissions[i]))
-                    &&results[i]==android.content.pm.PackageManager.PERMISSION_GRANTED)granted=true;
-            }
-            if(pendingGeoCallback!=null){
-                if(granted)confirmWebsiteLocation(pendingGeoOrigin,pendingGeoCallback);
-                else pendingGeoCallback.invoke(pendingGeoOrigin,false,false);
-            }
+            String origin=pendingGeoOrigin;GeolocationPermissions.Callback callback=pendingGeoCallback;
             pendingGeoCallback=null;pendingGeoOrigin=null;
-            if(!granted)toast("Website location access was not allowed.");
+            boolean granted=hasPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)||hasPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+            if(callback!=null){
+                if(granted&&isWebOriginApproved("location_origins",origin))callback.invoke(origin,true,true);
+                else if(granted)confirmWebsiteLocation(origin,callback);
+                else{callback.invoke(origin,false,false);toast("Android location permission was not granted.");}
+            }
         }
     }
     private void playAudio(Entry e){
