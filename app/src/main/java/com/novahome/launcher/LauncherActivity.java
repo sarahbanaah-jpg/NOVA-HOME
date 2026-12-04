@@ -53,9 +53,8 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        betaAccess=new BetaAccessManager(this);
-        showAccessGate("Checking your beta licence…");
-        betaAccess.restore(this::handleAccessResult);
+        // Public launch: no beta account, licence, or developer approval is required.
+        initializeMainApp();
     }
     private void handleAccessResult(JSONObject result){
         if(isFinishing())return;
@@ -324,11 +323,11 @@ public class LauncherActivity extends Activity {
         else pathText.setText("Settings");
     }
     private void showSettings(){
-        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA GUARD","Beta tester approvals"};
+        String[] items={"Choose internal storage / SD card","Display and layout","Haptic feedback","Check for app updates","About NOVA GUARD"};
         new AlertDialog.Builder(this).setTitle("NOVA GUARD settings").setItems(items,(d,w)->{
             if(w==0)chooseStorage();else if(w==1)new AlertDialog.Builder(this).setTitle("Display and layout").setItems(new String[]{"AMOLED black","Liquid glass violet","Compact list"},(x,y)->toast("Display preference selected.")).show();
             else if(w==2)toast("Haptic feedback follows Android system settings.");else if(w==3)updateManager.check(true);
-            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA GUARD").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)new AlertDialog.Builder(this).setTitle("About NOVA GUARD").setMessage("A native Android file manager with storage browsing and in-app updates.").setPositiveButton("OK",null).show();
         }).show();
     }
     private final class StorageRing extends View{
@@ -502,10 +501,10 @@ public class LauncherActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("File details").setMessage("Name: "+e.name+"\nType: "+(e.mime==null?"Unknown":e.mime)+"\nSize: "+formatSize(e.size)+"\nLocation: "+currentName).setPositiveButton("OK",null).show();
     }
     private void showMenu(){
-        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA GUARD","Beta tester approvals"};
+        String[] items={"Check for app updates","Choose internal storage / SD card","Create folder","Storage settings","Music library · Scan now","Dave X Movies · Coming soon","About NOVA GUARD"};
         new AlertDialog.Builder(this).setTitle("NOVA GUARD").setItems(items,(d,w)->{
             if(w==0)updateManager.check(true);else if(w==1)chooseStorage();else if(w==2)createFolder();else if(w==3)showSettings();
-            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA GUARD. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA GUARD").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();else showBetaAdminPanel();
+            else if(w==4)scanMusicLibrary();else if(w==5)new AlertDialog.Builder(this).setTitle("DAVE X MOVIES").setMessage("COMING SOON\n\nFree-to-watch movies are coming to NOVA GUARD. Stay tuned for launch announcements and new titles.\n\nOnly licensed or authorised free-streaming titles will be offered.").setPositiveButton("Stay tuned",null).show();else if(w==6)new AlertDialog.Builder(this).setTitle("NOVA GUARD").setMessage("A native Android file manager.").setPositiveButton("OK",null).show();
         }).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
