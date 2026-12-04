@@ -5,8 +5,8 @@ GRIMY MOVIES is a native Java Android app that provides two separate in-app webs
 ## App identity and upgrade compatibility
 - Public app name: GRIMY MOVIES
 - Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.6.0
-- Version code: 20600
+- Version: 2.6.1
+- Version code: 20601
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -45,11 +45,14 @@ An in-place update requires the same package ID **and the exact signing certific
 6. Test on a real Android device before merging and publishing the release.
 
 
-## GRIMY MOVIES 2.6.0
+## GRIMY MOVIES 2.6.1
 - Home screen lets users choose Watch Movies or AI Chat.
 - Movies opens the configured movie page inside Android WebView.
 - AI Chat opens the supplied Nuance Labs website after the local access-key prompt.
 - The AI access prompt displays the WhatsApp request contact supplied by the app owner.
+- Website camera, microphone and location requests are checked against Android runtime permissions, then shown in a separate per-site Allow/Deny prompt.
+- Website file-upload controls open Android's system document picker; selected files are granted to the page without broad storage access.
+- WebView uses the normal HTTP cache, hardware acceleration and retained page state when switching back to the same section.
 - Christmas snowfall and the existing in-app updater remain enabled.
 
 **Access-key limitation:** the current key check is performed locally in the app. A key embedded in an APK can be extracted or shared; this is a convenience gate, not secure server-side authorization. The Nuance Labs URL currently resolves to its public company/technology website, not a dedicated chatbot page.
