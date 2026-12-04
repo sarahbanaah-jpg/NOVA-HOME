@@ -1,6 +1,14 @@
 name: NOVA GUARD Android build
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/android-build.yml'
+      - 'README.md'
   push:
     branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign, nova-guard-christmas-ui ]
     paths:
