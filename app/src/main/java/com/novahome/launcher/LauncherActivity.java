@@ -678,6 +678,7 @@ public class LauncherActivity extends Activity {
                 message = "Beta status: " + status.replace('_', ' ') + ". Stable updates remain enabled.";
             }
         }
+        boolean isDeveloperAdmin = result.optBoolean("isAdmin", false);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("PRIVATE BETA · " + status.toUpperCase(Locale.ROOT))
             .setMessage(message)
             .setPositiveButton("Request access", (d, w) -> betaAccess.call("request", new JSONObject(), next -> {
@@ -689,12 +690,8 @@ public class LauncherActivity extends Activity {
                 public void onProgress(int percent) { if (percent == 100) toast("Beta APK verified."); }
                 public void onReady(String version) { toast("Verified beta " + version + " is ready for Android installation."); }
             }))
-            .setNegativeButton("leonelsquare7@gmail.com".equalsIgnoreCase(
-                getSharedPreferences("nova_beta_session",0).getString("email","")) ? "Admin console" : "Close",
-                (d,w)->{
-                    if("leonelsquare7@gmail.com".equalsIgnoreCase(
-                        getSharedPreferences("nova_beta_session",0).getString("email",""))) showBetaAdminPanel();
-                }).create();
+            .setNegativeButton(isDeveloperAdmin ? "Admin console" : "Close",
+                (d,w)->{ if(isDeveloperAdmin) showBetaAdminPanel(); }).create();
         dialog.show();
     }
 
