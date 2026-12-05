@@ -122,8 +122,12 @@ public class LauncherActivity extends Activity {
                 progressText=text("Ready to download · 0%",11,0xFFE5DDF2,true);
                 LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);box.addView(progressText,tp);
                 progressDialog=new AlertDialog.Builder(LauncherActivity.this).setTitle("GRIMY MOVIES "+version)
-                    .setView(box).setNegativeButton("Close",null).setPositiveButton("Download",(d,w)->download.run()).create();
+                    .setMessage("A verified update is available. The APK will download automatically here; Android will ask you to confirm installation when it is ready.")
+                    .setView(box).setNegativeButton("Hide",null).create();
+                progressDialog.setCancelable(true);
                 progressDialog.show();
+                // No notification tap or extra Download button is needed while the app is open.
+                download.run();
             }
             public void onDownloadProgress(int percent,long downloaded,long total){
                 if(progressDialog==null||!progressDialog.isShowing())return;
