@@ -21,6 +21,7 @@ android {
     }
     buildTypes {
         release {
+            debuggable false
             minifyEnabled false
             if (System.getenv("NOVA_KEYSTORE_BASE64") != null) signingConfig signingConfigs.release
         }
