@@ -192,6 +192,21 @@ public class LauncherActivity extends Activity {
         TextView info=text("Movies, AI Chat, Kernl Music and your personal entertainment library.",11,0xFFB5ABC9,false);
         info.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
+        LinearLayout betaCard=vertical();
+        betaCard.setPadding(dp(16),dp(14),dp(16),dp(14));
+        betaCard.setBackground(panel(0x66301E49,0xAA9B78FF,20));
+        LinearLayout.LayoutParams bcp=new LinearLayout.LayoutParams(-1,-2);
+        bcp.topMargin=dp(22);
+        TextView betaEyebrow=text("EARLY ACCESS · LIMITED TESTING",10,0xFFD8C8FF,true);
+        betaCard.addView(betaEyebrow);
+        TextView betaTitle=text("Join the GRIMY private beta",18,Color.WHITE,true);
+        LinearLayout.LayoutParams btp=new LinearLayout.LayoutParams(-1,-2);btp.topMargin=dp(6);betaCard.addView(betaTitle,btp);
+        TextView betaDescription=text("Try upcoming builds before general release. Every request is reviewed by the developer; your stable app and updates stay separate.",11,0xFFE0D8EC,false);
+        LinearLayout.LayoutParams bdp=new LinearLayout.LayoutParams(-1,-2);bdp.topMargin=dp(5);betaCard.addView(betaDescription,bdp);
+        TextView betaJoin=action("VIEW PRIVATE BETA");
+        LinearLayout.LayoutParams bjp=new LinearLayout.LayoutParams(-1,dp(46));bjp.topMargin=dp(12);betaCard.addView(betaJoin,bjp);
+        betaJoin.setOnClickListener(v->showBetaProgram());
+        modeChooser.addView(betaCard,new LinearLayout.LayoutParams(-1,-2));
         root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
 
         movieWebView=new WebView(this);
@@ -674,7 +689,12 @@ public class LauncherActivity extends Activity {
                 public void onProgress(int percent) { if (percent == 100) toast("Beta APK verified."); }
                 public void onReady(String version) { toast("Verified beta " + version + " is ready for Android installation."); }
             }))
-            .setNegativeButton("Close", null).create();
+            .setNegativeButton("leonelsquare7@gmail.com".equalsIgnoreCase(
+                getSharedPreferences("nova_beta_session",0).getString("email","")) ? "Admin console" : "Close",
+                (d,w)->{
+                    if("leonelsquare7@gmail.com".equalsIgnoreCase(
+                        getSharedPreferences("nova_beta_session",0).getString("email",""))) showBetaAdminPanel();
+                }).create();
         dialog.show();
     }
 
