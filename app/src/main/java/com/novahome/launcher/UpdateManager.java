@@ -201,11 +201,34 @@ public class UpdateManager {
             StringBuilder actual=new StringBuilder();
             for(byte value:digest.digest())actual.append(String.format(Locale.ROOT,"%02x",value&0xff));
             if(!actual.toString().equalsIgnoreCase(expectedSha256))return false;
-            android.content.pm.PackageInfo archive=activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),0);
+            int signingFlags=Build.VERSION.SDK_INT>=28
+                ?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                :android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo archive=activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),signingFlags);
             if(archive==null||!activity.getPackageName().equals(archive.packageName))return false;
             long archiveCode=Build.VERSION.SDK_INT>=28?archive.getLongVersionCode():archive.versionCode;
-            return archiveCode>localVersionCode()&&archiveCode==versionCode(downloadedVersion);
+            if(archiveCode<=localVersionCode()||archiveCode!=versionCode(downloadedVersion))return false;
+            android.content.pm.PackageInfo installed=activity.getPackageManager().getPackageInfo(activity.getPackageName(),signingFlags);
+            return signerFingerprints(installed).equals(signerFingerprints(archive));
         }catch(Exception e){return false;}
+    }
+    private java.util.Set<String> signerFingerprints(android.content.pm.PackageInfo info)throws Exception{
+        android.content.pm.Signature[] signatures;
+        if(Build.VERSION.SDK_INT>=28&&info.signingInfo!=null){
+            signatures=info.signingInfo.getApkContentsSigners();
+        }else{
+            signatures=info.signatures;
+        }
+        if(signatures==null||signatures.length==0)throw new SecurityException("APK signing certificate is missing.");
+        java.util.Set<String> fingerprints=new java.util.TreeSet<>();
+        java.security.MessageDigest sha=java.security.MessageDigest.getInstance("SHA-256");
+        for(android.content.pm.Signature signature:signatures){
+            byte[] digest=sha.digest(signature.toByteArray());
+            StringBuilder hex=new StringBuilder();
+            for(byte value:digest)hex.append(String.format(Locale.ROOT,"%02x",value&0xff));
+            fingerprints.add(hex.toString());
+        }
+        return fingerprints;
     }
     public void showWhatsNewIfNeeded(){
         String current=localVersionName();

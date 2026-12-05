@@ -145,7 +145,9 @@ public final class BetaAccessManager {
         } finally { c.disconnect(); }
     }
 
-    private String deviceHash() throws Exception {
+    public String getAccessToken() { return activity.getSharedPreferences(PREF, 0).getString("access_token", ""); }
+
+    public String deviceHash() throws Exception {
         String id = Settings.Secure.getString(activity.getContentResolver(), Settings.Secure.ANDROID_ID);
         byte[] digest = MessageDigest.getInstance("SHA-256").digest((activity.getPackageName() + ":" + id).getBytes("UTF-8"));
         StringBuilder hex = new StringBuilder();

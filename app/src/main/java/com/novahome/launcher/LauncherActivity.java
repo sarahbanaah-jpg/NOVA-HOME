@@ -73,6 +73,7 @@ public class LauncherActivity extends Activity {
     private static final String AI_SITE_URL="https://www.nuancelabs.ai/";
     private static final String AI_WHATSAPP_URL="https://wa.me/254702678294?text=Hello%2C%20I%20would%20like%20to%20request%20the%20GRIMY%20MOVIES%20AI%20access%20key.";
     private BetaAccessManager betaAccess;
+    private BetaReleaseManager betaReleaseManager;
     private boolean shellInitialized=false;
     private static class Entry {
         Uri uri; String name,mime; boolean directory; long size;
@@ -83,7 +84,9 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        // Public launch: no beta account, licence, or developer approval is required.
+        betaAccess = new BetaAccessManager(this);
+        betaReleaseManager = new BetaReleaseManager(this, betaAccess);
+        // Public launch remains stable and does not require beta credentials.
         initializeMainApp();
     }
     private void handleAccessResult(JSONObject result){
@@ -189,6 +192,21 @@ public class LauncherActivity extends Activity {
         TextView info=text("Movies, AI Chat, Kernl Music and your personal entertainment library.",11,0xFFB5ABC9,false);
         info.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
+        LinearLayout betaCard=vertical();
+        betaCard.setPadding(dp(16),dp(14),dp(16),dp(14));
+        betaCard.setBackground(panel(0x66301E49,0xAA9B78FF,20));
+        LinearLayout.LayoutParams bcp=new LinearLayout.LayoutParams(-1,-2);
+        bcp.topMargin=dp(22);
+        TextView betaEyebrow=text("EARLY ACCESS · LIMITED TESTING",10,0xFFD8C8FF,true);
+        betaCard.addView(betaEyebrow);
+        TextView betaTitle=text("Join the GRIMY private beta",18,Color.WHITE,true);
+        LinearLayout.LayoutParams btp=new LinearLayout.LayoutParams(-1,-2);btp.topMargin=dp(6);betaCard.addView(betaTitle,btp);
+        TextView betaDescription=text("Try upcoming builds before general release. Every request is reviewed by the developer; your stable app and updates stay separate.",11,0xFFE0D8EC,false);
+        LinearLayout.LayoutParams bdp=new LinearLayout.LayoutParams(-1,-2);bdp.topMargin=dp(5);betaCard.addView(betaDescription,bdp);
+        TextView betaJoin=action("VIEW PRIVATE BETA");
+        LinearLayout.LayoutParams bjp=new LinearLayout.LayoutParams(-1,dp(46));bjp.topMargin=dp(12);betaCard.addView(betaJoin,bjp);
+        betaJoin.setOnClickListener(v->showBetaProgram());
+        modeChooser.addView(betaCard,new LinearLayout.LayoutParams(-1,-2));
         root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
 
         movieWebView=new WebView(this);
@@ -554,7 +572,7 @@ public class LauncherActivity extends Activity {
             }).setNegativeButton("Close",null).show();
     }
     private void showMovieMenu(){
-        String[] items={"Home / choose section","Watch movies","AI Chat","My watchlist","Recently viewed","Add current page to watchlist","Find on page","Video playback speed","Data saver: "+(dataSaverEnabled?"ON":"OFF"),"Privacy controls","Reload current page","Go back","Check for app updates","About GRIMY MOVIES","Enter full-screen movie playback"};
+        String[] items={"Home / choose section","Watch movies","AI Chat","My watchlist","Recently viewed","Add current page to watchlist","Find on page","Video playback speed","Data saver: "+(dataSaverEnabled?"ON":"OFF"),"Privacy controls","Reload current page","Go back","Check for app updates","Private Beta Program","About GRIMY MOVIES","Enter full-screen movie playback"};
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items,(dialog,which)->{
             if(which==0)showModeChooser();
             else if(which==1)openMovieMode();
@@ -569,7 +587,8 @@ public class LauncherActivity extends Activity {
             else if(which==10){if(movieWebView!=null&&movieWebView.getVisibility()==View.VISIBLE)movieWebView.reload();}
             else if(which==11){if(movieWebView!=null&&movieWebView.canGoBack())movieWebView.goBack();else showModeChooser();}
             else if(which==12&&updateManager!=null)updateManager.check(true);
-            else if(which==13)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
+            else if(which==13)showBetaProgram();
+            else if(which==14)new AlertDialog.Builder(this).setTitle("GRIMY MOVIES")
                 .setMessage("Movies and a separate access-key protected AI Chat website, both displayed inside the app. Web features depend on each website and Android System WebView.")
                 .setPositiveButton("OK",null).show();
             else if(which==14)enterFullScreenMoviePlayback();
@@ -582,6 +601,98 @@ public class LauncherActivity extends Activity {
         movieWebView.evaluateJavascript(script,result->{
             if(result==null||result.contains("unsupported")||result.contains("error"))toast("Use the movie player's own full-screen button if this site blocks app-requested full screen.");
         });
+    }
+
+    /** Beta enrollment is optional and never gates the public stable app. */
+    private void showBetaProgram() {
+        if (betaAccess == null) betaAccess = new BetaAccessManager(this);
+        if (betaReleaseManager == null) betaReleaseManager = new BetaReleaseManager(this, betaAccess);
+        if (!betaAccess.isSignedIn()) {
+            showBetaLoginDialog();
+            return;
+        }
+        betaAccess.call("status", new JSONObject(), this::showBetaStatusDialog);
+    }
+
+    private void showBetaLoginDialog() {
+        LinearLayout box = vertical();
+        box.setPadding(dp(18), dp(8), dp(18), dp(4));
+        EditText email = new EditText(this);
+        email.setSingleLine(true); email.setTextColor(Color.WHITE);
+        email.setHintTextColor(0xFF9F96B2); email.setHint("Email address");
+        email.setInputType(33); email.setPadding(dp(12), 0, dp(12), 0);
+        email.setBackground(panel(0x44211B30, 0x667D65B9, 14));
+        box.addView(email, new LinearLayout.LayoutParams(-1, dp(48)));
+        EditText password = new EditText(this);
+        password.setSingleLine(true); password.setTextColor(Color.WHITE);
+        password.setHintTextColor(0xFF9F96B2); password.setHint("Password · minimum 8 characters");
+        password.setInputType(129); password.setPadding(dp(12), 0, dp(12), 0);
+        password.setBackground(panel(0x44211B30, 0x667D65B9, 14));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(48));
+        pp.topMargin = dp(10); box.addView(password, pp);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("GRIMY PRIVATE BETA")
+            .setMessage("Stable updates remain the default. Sign in to request restricted beta access.")
+            .setView(box).setNegativeButton("Close", null)
+            .setNeutralButton("Create account", null).setPositiveButton("Sign in", null).create();
+        dialog.setOnShowListener(v -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w ->
+                submitBetaCredentials(email, password, false, dialog));
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w ->
+                submitBetaCredentials(email, password, true, dialog));
+        });
+        dialog.show();
+    }
+
+    private void submitBetaCredentials(EditText email, EditText password, boolean create, AlertDialog dialog) {
+        String address = email.getText().toString().trim();
+        String secret = password.getText().toString();
+        if (!address.contains("@") || secret.length() < 8) {
+            toast("Enter a valid email and a password of at least 8 characters.");
+            return;
+        }
+        dialog.dismiss();
+        betaAccess.authenticate(address, secret, create, result -> {
+            if (result.optBoolean("signup_pending", false)) {
+                new AlertDialog.Builder(this).setTitle("Confirm your email")
+                    .setMessage(result.optString("error", "Check your email, confirm your account, then sign in."))
+                    .setPositiveButton("OK", null).show();
+            } else if (result.has("status") || result.optBoolean("authenticated", false)) {
+                showBetaStatusDialog(result);
+            } else {
+                toast(result.optString("error", "Beta sign-in failed."));
+                showBetaLoginDialog();
+            }
+        });
+    }
+
+    private void showBetaStatusDialog(JSONObject result) {
+        if (isFinishing()) return;
+        String status = result.optString("status", "not_requested");
+        String message = result.optString("error", "");
+        if (message.isEmpty()) {
+            if ("approved".equalsIgnoreCase(status)) {
+                message = "Your beta access is approved. Beta releases are still limited by the server-side rollout cohort.";
+            } else if ("pending".equalsIgnoreCase(status)) {
+                message = "Your request is waiting for developer approval. The stable app remains fully available.";
+            } else {
+                message = "Beta status: " + status.replace('_', ' ') + ". Stable updates remain enabled.";
+            }
+        }
+        boolean isDeveloperAdmin = result.optBoolean("isAdmin", false);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("PRIVATE BETA · " + status.toUpperCase(Locale.ROOT))
+            .setMessage(message)
+            .setPositiveButton("Request access", (d, w) -> betaAccess.call("request", new JSONObject(), next -> {
+                toast(next.optString("error", "Beta request submitted."));
+                betaAccess.call("status", new JSONObject(), this::showBetaStatusDialog);
+            }))
+            .setNeutralButton("Check beta update", (d, w) -> betaReleaseManager.checkAndDownload(new BetaReleaseManager.Listener() {
+                public void onMessage(String text) { toast(text); }
+                public void onProgress(int percent) { if (percent == 100) toast("Beta APK verified."); }
+                public void onReady(String version) { toast("Verified beta " + version + " is ready for Android installation."); }
+            }))
+            .setNegativeButton(isDeveloperAdmin ? "Admin console" : "Close",
+                (d,w)->{ if(isDeveloperAdmin) showBetaAdminPanel(); }).create();
+        dialog.show();
     }
 
     private void showAccessGate(String message){
