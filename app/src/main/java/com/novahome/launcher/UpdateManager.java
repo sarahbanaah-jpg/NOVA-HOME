@@ -29,6 +29,7 @@ public class UpdateManager {
     private String downloadedVersion="";
     private String downloadedName="nova-files-update.apk";
     private boolean awaitingInstallPermission=false;
+    private String expectedSha256="";
     private final Handler progressHandler=new Handler(Looper.getMainLooper());
     private Runnable progressPoll;
 
@@ -58,13 +59,18 @@ public class UpdateManager {
                 if(apk==null)throw new IOException("The latest release does not contain an APK asset.");
                 String url=apk.optString("browser_download_url","");
                 String name=apk.optString("name","nova-files-update.apk");
+                String digest=apk.optString("digest","");
+                if(!url.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/"))
+                    throw new IOException("The release APK URL is not a trusted GRIMY MOVIES release.");
+                if(!digest.matches("(?i)^sha256:[0-9a-f]{64}$"))
+                    throw new IOException("GitHub did not provide a valid SHA-256 checksum for this APK.");
                 int remote=versionCode(tag),local=localVersionCode();
                 if(remote<=local){
                     if(manual)post(()->listener.onMessage("GRIMY MOVIES is up to date (version "+localVersionName()+")."));
                     return;
                 }
-                final String v=tag,body=notes,apkUrl=url,apkName=name;
-                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName));});
+                final String v=tag,body=notes,apkUrl=url,apkName=name,apkDigest=digest.substring(7);
+                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName,apkDigest));});
             }catch(Exception e){
                 if(manual)post(()->listener.onMessage("Could not check for updates: "+e.getMessage()));
             }finally{if(c!=null)c.disconnect();}
@@ -96,13 +102,16 @@ public class UpdateManager {
     public void resumeInstall(){
         if(!awaitingInstallPermission)return;
         awaitingInstallPermission=false;
+        expectedSha256=activity.getSharedPreferences(PREF,0).getString("expected_sha256","");
+        downloadedVersion=activity.getSharedPreferences(PREF,0).getString("downloaded_version","");
         if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){listener.onMessage("Install permission is still disabled. Enable it in Android settings and check for updates again.");return;}
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();
     }
     private void post(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing())r.run();});}
-    private void startDownload(String version,String url,String name){
+    private void startDownload(String version,String url,String name,String sha256){
         try{
-            downloadedVersion=version;downloadedName=name;
+            downloadedVersion=version;downloadedName=name;expectedSha256=sha256;
+            activity.getSharedPreferences(PREF,0).edit().putString("expected_sha256",sha256).putString("downloaded_version",version).apply();
             DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
             req.setTitle("GRIMY MOVIES "+version);req.setDescription("Downloading update");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
@@ -117,7 +126,16 @@ public class UpdateManager {
                     android.database.Cursor cur=downloadManager.query(q);
                     if(cur!=null&&cur.moveToFirst()){
                         int status=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();stopProgressPolling();post(()->listener.onDownloadProgress(100,1,1));post(()->listener.onDownloadComplete());unregister();install();}
+                        if(status==DownloadManager.STATUS_SUCCESSFUL){
+                            cur.close();stopProgressPolling();unregister();
+                            if(!verifyDownloadedApk()){
+                                File bad=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
+                                if(bad.exists())bad.delete();
+                                post(()->listener.onMessage("Update verification failed. The APK was deleted and was not installed."));
+                                return;
+                            }
+                            post(()->listener.onDownloadProgress(100,1,1));post(()->listener.onDownloadComplete());install();
+                        }
                         else if(status==DownloadManager.STATUS_FAILED){int reason=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));cur.close();stopProgressPolling();unregister();post(()->listener.onMessage("Update download failed (code "+reason+")."));}
                         else cur.close();
                     }
@@ -152,6 +170,11 @@ public class UpdateManager {
     private void install(){
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
         if(!file.exists()){listener.onMessage("Downloaded APK was not found.");return;}
+        if(!verifyDownloadedApk()){
+            file.delete();
+            listener.onMessage("Update verification failed. The APK was deleted and was not installed.");
+            return;
+        }
         if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){
             awaitingInstallPermission=true;
             Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));
@@ -165,6 +188,24 @@ public class UpdateManager {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(i);
         }catch(Exception e){listener.onMessage("Could not open Android installer: "+e.getMessage());}
+    }
+    private boolean verifyDownloadedApk(){
+        try{
+            File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
+            if(!file.isFile()||expectedSha256==null||!expectedSha256.matches("(?i)^[0-9a-f]{64}$"))return false;
+            java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new FileInputStream(file)){
+                byte[] buffer=new byte[64*1024];int count;
+                while((count=in.read(buffer))!=-1)digest.update(buffer,0,count);
+            }
+            StringBuilder actual=new StringBuilder();
+            for(byte value:digest.digest())actual.append(String.format(Locale.ROOT,"%02x",value&0xff));
+            if(!actual.toString().equalsIgnoreCase(expectedSha256))return false;
+            android.content.pm.PackageInfo archive=activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),0);
+            if(archive==null||!activity.getPackageName().equals(archive.packageName))return false;
+            long archiveCode=Build.VERSION.SDK_INT>=28?archive.getLongVersionCode():archive.versionCode;
+            return archiveCode>localVersionCode()&&archiveCode==versionCode(downloadedVersion);
+        }catch(Exception e){return false;}
     }
     public void showWhatsNewIfNeeded(){
         String current=localVersionName();

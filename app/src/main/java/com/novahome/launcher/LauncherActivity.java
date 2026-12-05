@@ -103,6 +103,7 @@ public class LauncherActivity extends Activity {
     }
     private void initializeMainApp(){
         if(shellInitialized)return;shellInitialized=true;
+        UpdateWorkScheduler.schedule(getApplicationContext());
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         dataSaverEnabled=getSharedPreferences(ENTERTAINMENT_PREFS,0).getBoolean("data_saver",false);
