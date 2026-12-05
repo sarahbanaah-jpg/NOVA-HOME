@@ -110,6 +110,7 @@ public class UpdateManager {
                 String expiry=manifest.optString("expiresAt","");
                 java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US);
                 format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                format.setLenient(false);
                 java.util.Date expires=format.parse(expiry);
                 if(expires==null||expires.getTime()<=System.currentTimeMillis())throw new SecurityException("The signed update manifest has expired.");
                 String apkUrl=manifest.optString("apkUrl","");
@@ -120,7 +121,7 @@ public class UpdateManager {
                 String sha=manifest.optString("sha256","");
                 if(!sha.matches("(?i)^[0-9a-f]{64}$"))throw new SecurityException("The signed APK checksum is invalid.");
                 int minimum=manifest.optInt("minimumVersionCode",0);
-                if(minimum<0)throw new SecurityException("The minimum supported version is invalid.");
+                if(minimum<0||minimum>remoteCode)throw new SecurityException("The minimum supported version is invalid.");
                 int local=localVersionCode();
                 if(remoteCode<=local){
                     if(manual)post(()->listener.onMessage("GRIMY MOVIES is up to date (version "+localVersionName()+")."));
