@@ -72,3 +72,12 @@ An in-place update requires the same package ID **and the exact signing certific
 - Adds privacy controls with a shortcut to Android app permissions and a cache/history clear action. Website sign-in cookies are deliberately retained.
 - Keeps the app ID, existing release signing configuration, in-app updater, Christmas snowfall, embedded Movies and AI website flows, and existing website permission prompts.
 - Movie catalogue, subtitles, video quality and playback capabilities still depend on the third-party website and its player; the app does not claim to own or license third-party content.
+
+
+## GRIMY MOVIES 2.7.2 — Kernl Music entry
+- Adds a dedicated **KERNL MUSIC** button to the main section chooser.
+- The button opens the original Kernl Android app when package `com.gavin.mymusic` is installed.
+- Kernl is intentionally kept as a separate, unchanged APK. Android does not support merging an already-compiled APK into another app as an embedded in-process section. Install the original Kernl APK separately; GRIMY MOVIES then acts as its launcher.
+- The existing GRIMY MOVIES package ID, release signing setup, in-app updater, movie and AI sections, Christmas snowfall, and other existing features are retained.
+- The updater implementation itself is unchanged.
+- Version code: 20702.
