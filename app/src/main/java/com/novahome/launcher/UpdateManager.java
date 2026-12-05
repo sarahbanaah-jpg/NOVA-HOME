@@ -22,6 +22,12 @@ public class UpdateManager {
     private final Activity activity;
     private final Listener listener;
     private static final String API="https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/latest";
+    // Pin the offline-generated X.509 EC public key here before enabling signed-manifest-only updates.
+    // Empty by design in this candidate: legacy updater remains available until the owner supplies the public key.
+    private static final String SIGNED_MANIFEST_PUBLIC_KEY_X509_BASE64="";
+    private static final String SIGNED_MANIFEST_KEY_ID="grimy-update-p256-v1";
+    private static final String SIGNED_MANIFEST_URL="https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/latest/download/update-manifest.json";
+    private static final String SIGNED_MANIFEST_SIGNATURE_URL="https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/latest/download/update-manifest.sig";
     private static final String PREF="nova_update";
     private DownloadManager downloadManager;
     private long downloadId=-1;
@@ -35,6 +41,10 @@ public class UpdateManager {
 
     public UpdateManager(Activity a, Listener l){activity=a;listener=l;}
     public void check(boolean manual){
+        if(!SIGNED_MANIFEST_PUBLIC_KEY_X509_BASE64.isEmpty()){
+            checkSignedManifest(manual);
+            return;
+        }
         new Thread(()->{
             HttpURLConnection c=null;
             try{
@@ -76,6 +86,82 @@ public class UpdateManager {
             }finally{if(c!=null)c.disconnect();}
         }).start();
     }
+
+    /**
+     * Verifies the detached ECDSA signature over the exact manifest bytes before
+     * trusting any version, URL or digest field. Once the public key is pinned,
+     * all manifest errors fail closed; there is no fallback to unsigned metadata.
+     */
+    private void checkSignedManifest(boolean manual){
+        new Thread(()->{
+            try{
+                byte[] manifestBytes=readHttpsBytes(SIGNED_MANIFEST_URL,262144);
+                byte[] signatureText=readHttpsBytes(SIGNED_MANIFEST_SIGNATURE_URL,8192);
+                byte[] signatureBytes=android.util.Base64.decode(signatureText,android.util.Base64.DEFAULT);
+                if(!SignedUpdateManifestVerifier.verify(manifestBytes,signatureBytes,SIGNED_MANIFEST_PUBLIC_KEY_X509_BASE64))
+                    throw new SecurityException("The update manifest signature is invalid.");
+                JSONObject manifest=new JSONObject(new String(manifestBytes,"UTF-8"));
+                if(manifest.optInt("schemaVersion",-1)!=1)throw new SecurityException("Unsupported update manifest format.");
+                if(!SIGNED_MANIFEST_KEY_ID.equals(manifest.optString("keyId","")))throw new SecurityException("Unknown update signing key.");
+                if(!activity.getPackageName().equals(manifest.optString("packageName","")))throw new SecurityException("The update manifest is for a different app.");
+                String version=manifest.optString("versionName","");
+                int remoteCode=manifest.optInt("versionCode",-1);
+                if(version.isEmpty()||remoteCode<=0||versionCode(version)!=remoteCode)throw new SecurityException("The update version metadata is invalid.");
+                String expiry=manifest.optString("expiresAt","");
+                java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US);
+                format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                format.setLenient(false);
+                java.util.Date expires=format.parse(expiry);
+                if(expires==null||expires.getTime()<=System.currentTimeMillis())throw new SecurityException("The signed update manifest has expired.");
+                String apkUrl=manifest.optString("apkUrl","");
+                Uri parsed=Uri.parse(apkUrl);
+                if(!"https".equalsIgnoreCase(parsed.getScheme())||!"github.com".equalsIgnoreCase(parsed.getHost())
+                        ||parsed.getPath()==null||!parsed.getPath().startsWith("/sarahbanaah-jpg/NOVA-HOME/releases/download/"))
+                    throw new SecurityException("The signed APK URL is outside the official release repository.");
+                String sha=manifest.optString("sha256","");
+                if(!sha.matches("(?i)^[0-9a-f]{64}$"))throw new SecurityException("The signed APK checksum is invalid.");
+                int minimum=manifest.optInt("minimumVersionCode",0);
+                if(minimum<0||minimum>remoteCode)throw new SecurityException("The minimum supported version is invalid.");
+                int local=localVersionCode();
+                if(remoteCode<=local){
+                    if(manual)post(()->listener.onMessage("GRIMY MOVIES is up to date (version "+localVersionName()+")."));
+                    return;
+                }
+                String notes=manifest.optString("releaseNotes","No release notes were provided.");
+                String name=parsed.getLastPathSegment();
+                if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".apk"))throw new SecurityException("The signed APK filename is invalid.");
+                activity.getSharedPreferences(PREF,0).edit().putString("release_notes",notes).apply();
+                post(()->{showUpdateNotification(version);listener.onUpdateAvailable(version,notes,()->startDownload(version,apkUrl,name,sha));});
+            }catch(Exception error){
+                if(manual)post(()->listener.onMessage("Secure update check failed: "+error.getMessage()));
+            }
+        }).start();
+    }
+
+    private byte[] readHttpsBytes(String address,int maxBytes)throws Exception{
+        HttpURLConnection connection=null;
+        try{
+            URL url=new URL(address);
+            if(!"https".equalsIgnoreCase(url.getProtocol()))throw new SecurityException("HTTPS is required.");
+            connection=(HttpURLConnection)url.openConnection();
+            connection.setInstanceFollowRedirects(true);
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setRequestProperty("User-Agent","GRIMY-MOVIES-Android");
+            connection.setRequestProperty("Accept","application/octet-stream");
+            if(connection.getResponseCode()!=200)throw new IOException("Signed update service returned HTTP "+connection.getResponseCode());
+            ByteArrayOutputStream output=new ByteArrayOutputStream();
+            byte[] buffer=new byte[4096];int count;
+            try(InputStream input=connection.getInputStream()){
+                while((count=input.read(buffer))!=-1){
+                    if(output.size()+count>maxBytes)throw new IOException("Signed update file is too large.");
+                    output.write(buffer,0,count);
+                }
+            }
+            return output.toByteArray();
+        }finally{if(connection!=null)connection.disconnect();}
+    }
+
     private int localVersionCode(){
         try{PackageInfo p=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);return (int)(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode);}
         catch(Exception e){return 0;}

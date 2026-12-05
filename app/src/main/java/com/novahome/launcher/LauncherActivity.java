@@ -165,49 +165,7 @@ public class LauncherActivity extends Activity {
         movieProgress.setVisibility(View.GONE);
         root.addView(movieProgress,new LinearLayout.LayoutParams(-1,dp(3)));
 
-        modeChooser=vertical();
-        modeChooser.setGravity(Gravity.CENTER);
-        modeChooser.setPadding(dp(18),dp(20),dp(18),dp(20));
-        TextView welcome=text("WELCOME TO GRIMY",25,Color.WHITE,true);
-        welcome.setGravity(Gravity.CENTER);
-        modeChooser.addView(welcome,new LinearLayout.LayoutParams(-1,-2));
-        TextView intro=text("Choose what you want to do",13,0xFFC9C0D8,false);
-        intro.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);ip.topMargin=dp(8);modeChooser.addView(intro,ip);
-        TextView movies=action("▶   WATCH MOVIES");
-        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(62));mp.topMargin=dp(32);modeChooser.addView(movies,mp);
-        movies.setOnClickListener(v->openMovieMode());
-        TextView ai=action("✦   AI CHAT");
-        LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,dp(62));aip.topMargin=dp(14);modeChooser.addView(ai,aip);
-        ai.setOnClickListener(v->requestAiAccess());
-        TextView kernl=action("♫   KERNL MUSIC");
-        LinearLayout.LayoutParams kmp=new LinearLayout.LayoutParams(-1,dp(62));kmp.topMargin=dp(14);modeChooser.addView(kernl,kmp);
-        kernl.setOnClickListener(v->openKernlMusic());
-        TextView saved=action("♡   MY WATCHLIST");
-        LinearLayout.LayoutParams savedp=new LinearLayout.LayoutParams(-1,dp(54));savedp.topMargin=dp(12);modeChooser.addView(saved,savedp);
-        saved.setOnClickListener(v->showSavedPages(false));
-        TextView recent=action("◷   RECENTLY VIEWED");
-        LinearLayout.LayoutParams recentp=new LinearLayout.LayoutParams(-1,dp(54));recentp.topMargin=dp(10);modeChooser.addView(recent,recentp);
-        recent.setOnClickListener(v->showSavedPages(true));
-        TextView info=text("Movies, AI Chat, Kernl Music and your personal entertainment library.",11,0xFFB5ABC9,false);
-        info.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
-        LinearLayout betaCard=vertical();
-        betaCard.setPadding(dp(16),dp(14),dp(16),dp(14));
-        betaCard.setBackground(panel(0x66301E49,0xAA9B78FF,20));
-        LinearLayout.LayoutParams bcp=new LinearLayout.LayoutParams(-1,-2);
-        bcp.topMargin=dp(22);
-        TextView betaEyebrow=text("EARLY ACCESS · LIMITED TESTING",10,0xFFD8C8FF,true);
-        betaCard.addView(betaEyebrow);
-        TextView betaTitle=text("Join the GRIMY private beta",18,Color.WHITE,true);
-        LinearLayout.LayoutParams btp=new LinearLayout.LayoutParams(-1,-2);btp.topMargin=dp(6);betaCard.addView(betaTitle,btp);
-        TextView betaDescription=text("Try upcoming builds before general release. Every request is reviewed by the developer; your stable app and updates stay separate.",11,0xFFE0D8EC,false);
-        LinearLayout.LayoutParams bdp=new LinearLayout.LayoutParams(-1,-2);bdp.topMargin=dp(5);betaCard.addView(betaDescription,bdp);
-        TextView betaJoin=action("VIEW PRIVATE BETA");
-        LinearLayout.LayoutParams bjp=new LinearLayout.LayoutParams(-1,dp(46));bjp.topMargin=dp(12);betaCard.addView(betaJoin,bjp);
-        betaJoin.setOnClickListener(v->showBetaProgram());
-        modeChooser.addView(betaCard,new LinearLayout.LayoutParams(-1,-2));
-        root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
+        buildNetflixHome();
 
         movieWebView=new WebView(this);
         movieWebView.setBackgroundColor(Color.BLACK);
@@ -304,6 +262,118 @@ public class LauncherActivity extends Activity {
         movieWebView.setVisibility(View.GONE);
         root.addView(movieWebView,new LinearLayout.LayoutParams(-1,0,1));
     }
+
+    /**
+     * Netflix-inspired GRIMY landing page. The movie catalogue itself remains
+     * supplied by the existing in-app movie provider; these cards are native
+     * navigation shortcuts and do not fabricate titles or playback sources.
+     */
+    private void buildNetflixHome(){
+        modeChooser=vertical();
+        modeChooser.setPadding(0,dp(8),0,dp(24));
+        ScrollView scroller=new ScrollView(this);
+        scroller.setFillViewport(true);
+        scroller.setClipToPadding(false);
+        scroller.addView(modeChooser,new ScrollView.LayoutParams(-1,-2));
+        root.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
+
+        TextView eyebrow=text("YOUR ENTERTAINMENT, ONE PLACE",10,0xFFFF7777,true);
+        eyebrow.setLetterSpacing(0.14f);
+        modeChooser.addView(eyebrow);
+
+        LinearLayout hero=vertical();
+        hero.setPadding(dp(18),dp(20),dp(18),dp(18));
+        GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF4B101A,0xFF1C101A,0xFF09090D});
+        heroBg.setCornerRadius(dp(20));
+        hero.setBackground(heroBg);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
+        hp.topMargin=dp(12);
+        modeChooser.addView(hero,hp);
+
+        TextView heroTag=text("GRIMY MOVIES  ·  FEATURED",10,0xFFFFB3B3,true);
+        hero.addView(heroTag);
+        TextView heroTitle=text("Find your next\nfavourite watch.",29,Color.WHITE,true);
+        heroTitle.setLineSpacing(dp(2),1f);
+        LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(-1,-2);
+        htp.topMargin=dp(10);
+        hero.addView(heroTitle,htp);
+        TextView heroBody=text("Explore movies inside GRIMY. Your player opens right here in the app.",12,0xFFE0D5D7,false);
+        LinearLayout.LayoutParams hbp=new LinearLayout.LayoutParams(-1,-2);
+        hbp.topMargin=dp(8);
+        hero.addView(heroBody,hbp);
+        TextView play=action("▶   EXPLORE MOVIES");
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(48));
+        pp.topMargin=dp(18);
+        hero.addView(play,pp);
+        play.setOnClickListener(v->openMovieMode());
+
+        addNetflixRail("Continue with GRIMY",
+                new String[]{"MOVIES","AI CHAT","KERNL MUSIC"},
+                new String[]{"Watch in the built-in player","Open your AI experience","Launch the installed Kernl app"},
+                new int[]{0xFF8D1827,0xFF4B245F,0xFF174D54},
+                new Runnable[]{()->openMovieMode(),()->requestAiAccess(),()->openKernlMusic()});
+
+        addNetflixRail("Your library",
+                new String[]{"MY WATCHLIST","RECENTLY VIEWED","PRIVATE BETA"},
+                new String[]{"Saved pages and favourites","Return to pages you opened","Request early access"},
+                new int[]{0xFF55321C,0xFF243D55,0xFF4B245F},
+                new Runnable[]{()->showSavedPages(false),()->showSavedPages(true),()->showBetaProgram()});
+
+        addNetflixRail("Explore GRIMY",
+                new String[]{"MOVIE CATALOGUE","PERSONAL LIBRARY","APP & UPDATES"},
+                new String[]{"Browse the available movie provider","Your saved and recent pages","Settings and update controls"},
+                new int[]{0xFF7A1724,0xFF234A43,0xFF30303B},
+                new Runnable[]{()->openMovieMode(),()->showSavedPages(false),()->showMovieMenu()});
+
+        TextView footer=text("GRIMY MOVIES  ·  Made for your screen",10,0xFF938A98,false);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);
+        fp.topMargin=dp(20);
+        modeChooser.addView(footer,fp);
+    }
+
+    private void addNetflixRail(String heading,String[] labels,String[] descriptions,int[] colors,Runnable[] actions){
+        TextView title=text(heading,18,Color.WHITE,true);
+        LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);
+        titleParams.topMargin=dp(22);
+        titleParams.bottomMargin=dp(10);
+        modeChooser.addView(title,titleParams);
+
+        HorizontalScrollView horizontal=new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for(int i=0;i<labels.length;i++){
+            final int index=i;
+            LinearLayout card=vertical();
+            card.setPadding(dp(9),dp(9),dp(9),dp(10));
+            card.setBackground(panel(0xFF17151B,0xFF302A32,14));
+            LinearLayout.LayoutParams cardParams=new LinearLayout.LayoutParams(dp(142),-2);
+            if(i>0)cardParams.leftMargin=dp(10);
+            row.addView(card,cardParams);
+
+            TextView poster=text(labels[i],14,Color.WHITE,true);
+            poster.setGravity(Gravity.CENTER);
+            poster.setMaxLines(3);
+            poster.setPadding(dp(8),dp(8),dp(8),dp(8));
+            poster.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{colors[i%colors.length],0xFF101015}));
+            card.addView(poster,new LinearLayout.LayoutParams(-1,dp(116)));
+
+            TextView caption=text(descriptions[i],10,0xFFBEB6C0,false);
+            caption.setMinHeight(dp(38));
+            caption.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams captionParams=new LinearLayout.LayoutParams(-1,-2);
+            captionParams.topMargin=dp(7);
+            card.addView(caption,captionParams);
+            card.setContentDescription(labels[i]+". "+descriptions[i]);
+            card.setOnClickListener(v->{if(actions[index]!=null)actions[index].run();});
+        }
+        horizontal.addView(row,new HorizontalScrollView.LayoutParams(-2,-2));
+        modeChooser.addView(horizontal,new LinearLayout.LayoutParams(-1,-2));
+    }
+
     private boolean hasPermission(String permission){
         return Build.VERSION.SDK_INT<23||checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
