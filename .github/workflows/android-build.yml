@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           mkdir -p audit
           curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: GRIMY-MOVIES-CI" \
-            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.7.2 -o audit/previous-release.json
+            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.7.3 -o audit/previous-release.json
           APK_URL=$(python3 -c 'import json; d=json.load(open("audit/previous-release.json")); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))')
           test -n "$APK_URL"
           curl -fLsS "$APK_URL" -o audit/previous-grimy-movies.apk
@@ -78,7 +78,7 @@ jobs:
             echo "New certificate: $NEW_CERT" | tee -a audit/signing-comparison.txt
             exit 1
           fi
-          echo "CERTIFICATE_MATCH: new APK uses the same SHA-256 signing certificate as GRIMY MOVIES v2.7.2." | tee audit/signing-comparison.txt
+          echo "CERTIFICATE_MATCH: new APK uses the same SHA-256 signing certificate as GRIMY MOVIES v2.7.3." | tee audit/signing-comparison.txt
           echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
       - name: Upload signing comparison report
         if: always() && env.NOVA_KEYSTORE_BASE64 != ''
