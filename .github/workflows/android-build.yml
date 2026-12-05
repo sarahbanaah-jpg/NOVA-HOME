@@ -64,10 +64,11 @@ jobs:
             echo "AUDIT_UNAVAILABLE: v2.7.2 APK asset could not be downloaded." | tee audit/signing-comparison.txt
             exit 1
           fi
-          OLD_CERT=$(keytool -printcert -jarfile audit/nova-files-2.2.0.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
+          OLD_CERT=$(keytool -printcert -jarfile audit/grimy-movies-2.7.2.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
           NEW_CERT=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
           if [ -z "$OLD_CERT" ] || [ -z "$NEW_CERT" ]; then
             echo "AUDIT_UNAVAILABLE: could not extract both APK certificate fingerprints." | tee audit/signing-comparison.txt
+            exit 1
           elif [ "$OLD_CERT" = "$NEW_CERT" ]; then
             echo "CERTIFICATE_MATCH: v2.7.2 and candidate GRIMY MOVIES APKs have the same SHA-256 signing certificate." | tee audit/signing-comparison.txt
             echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
