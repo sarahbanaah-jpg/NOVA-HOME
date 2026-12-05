@@ -10,7 +10,7 @@ on:
       - '.github/workflows/android-build.yml'
       - 'README.md'
   push:
-    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign, nova-guard-christmas-ui, kernl-music-integration, grimy-private-beta-channel ]
+    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign, nova-guard-christmas-ui, kernl-music-integration, grimy-private-beta-channel, grimy-netflix-security-hardening ]
     paths:
       - 'app/**'
       - '*.gradle'
