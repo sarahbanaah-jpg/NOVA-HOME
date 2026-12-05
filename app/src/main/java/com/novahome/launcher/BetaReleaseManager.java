@@ -195,8 +195,7 @@ public final class BetaReleaseManager {
     private String signerFingerprint(PackageInfo info) throws Exception {
         android.content.pm.Signature[] signatures;
         if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
-            signatures = info.signingInfo.hasMultipleSigners()
-                ? info.signingInfo.getApkContentsSigners() : info.signingInfo.getSigningCertificateHistory();
+            signatures = info.signingInfo.getApkContentsSigners();
         } else {
             signatures = info.signatures;
         }
