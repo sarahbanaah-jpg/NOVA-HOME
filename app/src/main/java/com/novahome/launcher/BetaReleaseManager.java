@@ -88,10 +88,13 @@ public final class BetaReleaseManager {
                 long expectedCode = metadata.optLong("version_code", -1);
                 String expectedHash = metadata.optString("sha256", "").toLowerCase(Locale.ROOT);
                 String expectedSigner = metadata.optString("signing_cert_sha256", "").toLowerCase(Locale.ROOT);
+                Uri downloadUri = Uri.parse(url);
                 if (!"beta".equals(metadata.optString("channel", "")) ||
                     !PACKAGE_ID.equals(metadata.optString("package_id", "")) ||
-                    !url.startsWith("https://") || version.isEmpty() ||
-                    expectedCode <= installedVersionCode() ||
+                    !"https".equalsIgnoreCase(downloadUri.getScheme()) ||
+                    !"grdiscsxmmhlyoaxjnko.supabase.co".equalsIgnoreCase(downloadUri.getHost()) ||
+                    !downloadUri.getPath().startsWith("/storage/v1/object/sign/grimy-beta-apks/") ||
+                    version.isEmpty() || expectedCode <= installedVersionCode() ||
                     !expectedHash.matches("^[0-9a-f]{64}$") ||
                     !expectedSigner.matches("^[0-9a-f]{64}$")) {
                     throw new SecurityException("Beta release metadata failed validation.");
@@ -127,7 +130,7 @@ public final class BetaReleaseManager {
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
-            c.setInstanceFollowRedirects(true);
+            c.setInstanceFollowRedirects(false);
             c.setRequestProperty("Cache-Control", "no-store");
             if (c.getResponseCode() != 200) throw new java.io.IOException("Private APK download was unavailable.");
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
