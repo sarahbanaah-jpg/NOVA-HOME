@@ -48,35 +48,38 @@ jobs:
           else
             gradle assembleDebug
           fi
-      - name: Compare signing certificate with the previous app release
-        if: env.NOVA_KEYSTORE_BASE64 != ''
-        continue-on-error: true
+      - name: Read app version
+        id: version
         run: |
+          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle | head -n 1)
+          VERSION_CODE=$(sed -n 's/.*versionCode \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle | head -n 1)
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Building GRIMY MOVIES $VERSION_NAME (versionCode $VERSION_CODE)"
+      - name: Compare signing certificate with the currently published app
+        if: env.NOVA_KEYSTORE_BASE64 != ''
+        run: |
+          set -euo pipefail
           mkdir -p audit
-          set +e
           curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: GRIMY-MOVIES-CI" \
-            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.2.0 -o audit/original-release.json
-          if [ $? -ne 0 ]; then
-            echo "AUDIT_UNAVAILABLE: could not retrieve the original v2.2.0 release metadata." | tee audit/signing-comparison.txt
-            exit 0
-          fi
-          APK_URL=$(python3 -c 'import json; d=json.load(open("audit/original-release.json")); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))')
-          if [ -z "$APK_URL" ] || ! curl -fLsS "$APK_URL" -o audit/nova-files-2.2.0.apk; then
-            echo "AUDIT_UNAVAILABLE: original APK asset could not be downloaded." | tee audit/signing-comparison.txt
-            exit 0
-          fi
-          OLD_CERT=$(keytool -printcert -jarfile audit/nova-files-2.2.0.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
+            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.7.2 -o audit/previous-release.json
+          APK_URL=$(python3 -c 'import json; d=json.load(open("audit/previous-release.json")); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))')
+          test -n "$APK_URL"
+          curl -fLsS "$APK_URL" -o audit/previous-grimy-movies.apk
+          OLD_CERT=$(keytool -printcert -jarfile audit/previous-grimy-movies.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
           NEW_CERT=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
-          if [ -z "$OLD_CERT" ] || [ -z "$NEW_CERT" ]; then
-            echo "AUDIT_UNAVAILABLE: could not extract both APK certificate fingerprints." | tee audit/signing-comparison.txt
-          elif [ "$OLD_CERT" = "$NEW_CERT" ]; then
-            echo "CERTIFICATE_MATCH: original and NOVA GUARD test APK have the same SHA-256 signing certificate." | tee audit/signing-comparison.txt
-            echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
-          else
-            echo "CERTIFICATE_MISMATCH: original and NOVA GUARD test APK are signed by different certificates." | tee audit/signing-comparison.txt
-            echo "Original SHA256: $OLD_CERT" >> audit/signing-comparison.txt
-            echo "New SHA256: $NEW_CERT" >> audit/signing-comparison.txt
+          test -n "$OLD_CERT"
+          test -n "$NEW_CERT"
+          if [ "$OLD_CERT" != "$NEW_CERT" ]; then
+            echo "::error::Signing certificate mismatch. Refusing to publish an APK that cannot update the existing installation."
+            echo "Previous certificate: $OLD_CERT" | tee audit/signing-comparison.txt
+            echo "New certificate: $NEW_CERT" | tee -a audit/signing-comparison.txt
+            exit 1
           fi
+          echo "CERTIFICATE_MATCH: new APK uses the same SHA-256 signing certificate as GRIMY MOVIES v2.7.2." | tee audit/signing-comparison.txt
+          echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
       - name: Upload signing comparison report
         if: always() && env.NOVA_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
@@ -88,8 +91,8 @@ jobs:
         if: env.NOVA_KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.7.2
-          name: GRIMY MOVIES 2.7.2
+          tag_name: v${{ steps.version.outputs.version_name }}
+          name: GRIMY MOVIES ${{ steps.version.outputs.version_name }}
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
       - name: Upload signed branch test APK
