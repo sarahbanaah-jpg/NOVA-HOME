@@ -131,6 +131,7 @@ public class LauncherActivity extends Activity {
             }
             public void onDownloadComplete(){if(progressDialog!=null)progressDialog.dismiss();toast("Update downloaded. Opening Android installer…");}
         });
+        UpdateWorkScheduler.schedule(this);
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},92);
         showModeChooser();
