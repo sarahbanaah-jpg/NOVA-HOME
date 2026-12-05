@@ -131,7 +131,7 @@ public final class BetaReleaseManager {
             c.setRequestProperty("Cache-Control", "no-store");
             if (c.getResponseCode() != 200) throw new java.io.IOException("Private APK download was unavailable.");
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long total = c.getContentLengthLong(), done = 0;
+            long total = c.getContentLength(), done = 0;
             File parent = target.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) throw new java.io.IOException("Cannot create download folder.");
             try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(target)) {
