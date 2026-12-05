@@ -175,7 +175,8 @@ public class LauncherActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setLoadsImagesAutomatically(!dataSaverEnabled);        settings.setBlockNetworkImage(dataSaverEnabled);
+        settings.setLoadsImagesAutomatically(!dataSaverEnabled);
+        settings.setBlockNetworkImage(dataSaverEnabled);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -506,7 +507,8 @@ public class LauncherActivity extends Activity {
         }catch(Exception e){toast("Kernl Music could not be opened. Check that the original Kernl app is installed.");}
     }
     private void showWebViewPage(String url,String title){
-        if(modeChooser!=null)modeChooser.setVisibility(View.GONE);        if(movieWebView!=null){
+        if(modeChooser!=null)modeChooser.setVisibility(View.GONE);
+        if(movieWebView!=null){
             movieWebView.setVisibility(View.VISIBLE);
             if(!url.equals(currentBrowserUrl)){currentBrowserUrl=url;movieWebView.loadUrl(url);}
         }
@@ -725,7 +727,8 @@ public class LauncherActivity extends Activity {
                     .setMessage(result.optString("error", "Check your email, confirm your account, then sign in."))
                     .setPositiveButton("OK", null).show();
             } else if (result.has("status") || result.optBoolean("authenticated", false)) {
-                showBetaStatusDialog(result);            } else {
+                showBetaStatusDialog(result);
+            } else {
                 toast(result.optString("error", "Beta sign-in failed."));
                 showBetaLoginDialog();
             }
@@ -944,7 +947,8 @@ public class LauncherActivity extends Activity {
         String report="Battery level: "+batteryText+"\nInternal storage free: "+formatSize(free)+" of "+formatSize(total)+"\nAndroid version: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nAndroid security patch: "+patch+"\n\nThis is a device-health summary, not a malware scan. GRIMY MOVIES does not claim that your device is virus-free.";
         new AlertDialog.Builder(this).setTitle("Device health check").setMessage(report).setPositiveButton("OK",null).show();
     }
-    private void openAppSettings(){        try{Intent i=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));startActivity(i);}
+    private void openAppSettings(){
+        try{Intent i=new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));startActivity(i);}
         catch(Exception e){toast("Android app settings are unavailable.");}
     }
     private void openSystemSettings(String action,String label){
@@ -1163,7 +1167,8 @@ public class LauncherActivity extends Activity {
     private void togglePlayback(){
         if(mediaPlayer==null)return;
         try{if(mediaPlayer.isPlaying()){mediaPlayer.pause();playerToggle.setText("▶");}else{mediaPlayer.start();playerToggle.setText("Ⅱ");}}catch(Exception e){toast("Playback is unavailable.");}
-    }    private void showMusicNotification(String title){
+    }
+    private void showMusicNotification(String title){
         try{
             NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
             if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("nova_music","GRIMY MOVIES music",NotificationManager.IMPORTANCE_LOW));
