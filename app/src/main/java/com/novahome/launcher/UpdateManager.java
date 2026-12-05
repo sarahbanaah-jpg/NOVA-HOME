@@ -11,6 +11,7 @@ import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.security.MessageDigest;
 
 public class UpdateManager {
     public interface Listener {
@@ -28,6 +29,7 @@ public class UpdateManager {
     private BroadcastReceiver receiver;
     private String downloadedVersion="";
     private String downloadedName="nova-files-update.apk";
+    private String downloadedDigest="";
     private boolean awaitingInstallPermission=false;
     private final Handler progressHandler=new Handler(Looper.getMainLooper());
     private Runnable progressPoll;
@@ -37,9 +39,11 @@ public class UpdateManager {
         new Thread(()->{
             HttpURLConnection c=null;
             try{
-                c=(HttpURLConnection)new URL(API).openConnection();
+                c=(HttpURLConnection)new URL(API+"?cache_bust="+System.currentTimeMillis()).openConnection();
                 c.setRequestProperty("Accept","application/vnd.github+json");
                 c.setRequestProperty("User-Agent","GRIMY-MOVIES-Android");
+                c.setRequestProperty("Cache-Control","no-cache, no-store");
+                c.setRequestProperty("Pragma","no-cache");
                 c.setConnectTimeout(12000);c.setReadTimeout(12000);
                 int code=c.getResponseCode();
                 if(code!=200)throw new IOException("Release service returned HTTP "+code);
@@ -47,6 +51,7 @@ public class UpdateManager {
                 try(InputStream in=c.getInputStream()){while((n=in.read(b))!=-1)out.write(b,0,n);}
                 JSONObject release=new JSONObject(out.toString("UTF-8"));
                 String tag=release.optString("tag_name","").replaceFirst("^[vV]","");
+                if(tag.isEmpty())throw new IOException("GitHub returned an invalid release version.");
                 String notes=release.optString("body","No release notes were provided.");
                 activity.getSharedPreferences(PREF,0).edit().putString("release_notes",notes).apply();
                 JSONArray assets=release.optJSONArray("assets");
@@ -58,13 +63,15 @@ public class UpdateManager {
                 if(apk==null)throw new IOException("The latest release does not contain an APK asset.");
                 String url=apk.optString("browser_download_url","");
                 String name=apk.optString("name","nova-files-update.apk");
-                int remote=versionCode(tag),local=localVersionCode();
-                if(remote<=local){
+                String digest=apk.optString("digest","");
+                if(!url.startsWith("https://github.com/"))throw new IOException("The release APK URL is not a trusted HTTPS GitHub download.");
+                if(!digest.matches("(?i)^sha256:[0-9a-f]{64}$"))throw new IOException("The release APK has no valid SHA-256 digest. Refusing an unverified update.");
+                if(!isNewerVersion(tag,localVersionName())){
                     if(manual)post(()->listener.onMessage("GRIMY MOVIES is up to date (version "+localVersionName()+")."));
                     return;
                 }
-                final String v=tag,body=notes,apkUrl=url,apkName=name;
-                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName));});
+                final String v=tag,body=notes,apkUrl=url,apkName=name,apkDigest=digest;
+                post(()->{showUpdateNotification(v);listener.onUpdateAvailable(v,body,()->startDownload(v,apkUrl,apkName,apkDigest));});
             }catch(Exception e){
                 if(manual)post(()->listener.onMessage("Could not check for updates: "+e.getMessage()));
             }finally{if(c!=null)c.disconnect();}
@@ -78,9 +85,16 @@ public class UpdateManager {
         try{return activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}
         catch(Exception e){return "unknown";}
     }
-    private int versionCode(String v){
-        try{String[] p=v.split("[.-]");int major=Integer.parseInt(p[0]),minor=p.length>1?Integer.parseInt(p[1]):0,patch=p.length>2?Integer.parseInt(p[2]):0;return major*10000+minor*100+patch;}
-        catch(Exception e){return -1;}
+    private boolean isNewerVersion(String remote,String local){
+        try{
+            String[] a=remote.split("[.+-]"),b=local.split("[.+-]");
+            for(int i=0;i<Math.max(a.length,b.length);i++){
+                int x=i<a.length?Integer.parseInt(a[i].replaceAll("[^0-9].*$","")):0;
+                int y=i<b.length?Integer.parseInt(b[i].replaceAll("[^0-9].*$","")):0;
+                if(x!=y)return x>y;
+            }
+            return false;
+        }catch(Exception e){return false;}
     }
     private void showUpdateNotification(String version){
         try{
@@ -100,9 +114,10 @@ public class UpdateManager {
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");if(file.exists())install();
     }
     private void post(Runnable r){activity.runOnUiThread(()->{if(!activity.isFinishing())r.run();});}
-    private void startDownload(String version,String url,String name){
+    private void startDownload(String version,String url,String name,String digest){
         try{
-            downloadedVersion=version;downloadedName=name;
+            if(!url.startsWith("https://github.com/"))throw new IOException("Unsafe update download URL.");
+            downloadedVersion=version;downloadedName=name;downloadedDigest=digest.substring("sha256:".length()).toLowerCase(Locale.ROOT);
             DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));
             req.setTitle("GRIMY MOVIES "+version);req.setDescription("Downloading update");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
@@ -117,7 +132,14 @@ public class UpdateManager {
                     android.database.Cursor cur=downloadManager.query(q);
                     if(cur!=null&&cur.moveToFirst()){
                         int status=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();stopProgressPolling();post(()->listener.onDownloadProgress(100,1,1));post(()->listener.onDownloadComplete());unregister();install();}
+                        if(status==DownloadManager.STATUS_SUCCESSFUL){cur.close();stopProgressPolling();unregister();
+                            if(!verifyDownloadedApk()){
+                                File bad=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
+                                if(bad.exists())bad.delete();
+                                post(()->listener.onMessage("Update integrity check failed. The APK was deleted and will not be installed."));
+                                return;
+                            }
+                            post(()->listener.onDownloadProgress(100,1,1));post(()->listener.onDownloadComplete());install();}
                         else if(status==DownloadManager.STATUS_FAILED){int reason=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));cur.close();stopProgressPolling();unregister();post(()->listener.onMessage("Update download failed (code "+reason+")."));}
                         else cur.close();
                     }
@@ -149,9 +171,24 @@ public class UpdateManager {
     }
     private void stopProgressPolling(){if(progressPoll!=null)progressHandler.removeCallbacks(progressPoll);progressPoll=null;}
     private void unregister(){try{if(receiver!=null)activity.unregisterReceiver(receiver);}catch(Exception ignored){}receiver=null;}
+    private boolean verifyDownloadedApk(){
+        try{
+            File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
+            if(!file.isFile()||file.length()<500000L||downloadedDigest.length()!=64)return false;
+            MessageDigest md=MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new FileInputStream(file)){
+                byte[] buffer=new byte[65536];int n;
+                while((n=in.read(buffer))!=-1)md.update(buffer,0,n);
+            }
+            StringBuilder hex=new StringBuilder();
+            for(byte value:md.digest())hex.append(String.format(Locale.ROOT,"%02x",value&0xff));
+            return downloadedDigest.equalsIgnoreCase(hex.toString());
+        }catch(Exception e){return false;}
+    }
     private void install(){
         File file=new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"nova-files-update.apk");
         if(!file.exists()){listener.onMessage("Downloaded APK was not found.");return;}
+        if(!verifyDownloadedApk()){if(file.exists())file.delete();listener.onMessage("APK SHA-256 verification failed. Installation was blocked.");return;}
         if(Build.VERSION.SDK_INT>=26&&!activity.getPackageManager().canRequestPackageInstalls()){
             awaitingInstallPermission=true;
             Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName()));
