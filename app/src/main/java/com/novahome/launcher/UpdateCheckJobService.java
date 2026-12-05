@@ -1,7 +1,7 @@
 package com.novahome.launcher;
 
-import android.app.JobParameters;
-import android.app.JobService;
+import android.app.job.JobParameters;
+import android.app.job.JobService;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
