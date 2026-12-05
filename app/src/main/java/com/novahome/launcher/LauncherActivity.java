@@ -176,13 +176,16 @@ public class LauncherActivity extends Activity {
         TextView ai=action("✦   AI CHAT");
         LinearLayout.LayoutParams aip=new LinearLayout.LayoutParams(-1,dp(62));aip.topMargin=dp(14);modeChooser.addView(ai,aip);
         ai.setOnClickListener(v->requestAiAccess());
+        TextView kernl=action("♫   KERNL MUSIC");
+        LinearLayout.LayoutParams kmp=new LinearLayout.LayoutParams(-1,dp(62));kmp.topMargin=dp(14);modeChooser.addView(kernl,kmp);
+        kernl.setOnClickListener(v->openKernlMusic());
         TextView saved=action("♡   MY WATCHLIST");
         LinearLayout.LayoutParams savedp=new LinearLayout.LayoutParams(-1,dp(54));savedp.topMargin=dp(12);modeChooser.addView(saved,savedp);
         saved.setOnClickListener(v->showSavedPages(false));
         TextView recent=action("◷   RECENTLY VIEWED");
         LinearLayout.LayoutParams recentp=new LinearLayout.LayoutParams(-1,dp(54));recentp.topMargin=dp(10);modeChooser.addView(recent,recentp);
         recent.setOnClickListener(v->showSavedPages(true));
-        TextView info=text("Movies, AI Chat and your personal entertainment library.",11,0xFFB5ABC9,false);
+        TextView info=text("Movies, AI Chat, Kernl Music and your personal entertainment library.",11,0xFFB5ABC9,false);
         info.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);
         root.addView(modeChooser,new LinearLayout.LayoutParams(-1,0,1));
@@ -400,6 +403,20 @@ public class LauncherActivity extends Activity {
         if(pageTitle!=null)pageTitle.setText("GRIMY MOVIES");
     }
     private void openMovieMode(){showWebViewPage(MOVIE_URL,"MOVIES");}
+    /**
+     * Kernl remains its original, unmodified Android application. This entry
+     * point launches it as a separate installed app rather than attempting to
+     * merge a compiled APK into this app's process.
+     */
+    private void openKernlMusic(){
+        try{
+            Intent launch=getPackageManager().getLaunchIntentForPackage("com.gavin.mymusic");
+            if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);return;}
+            new AlertDialog.Builder(this).setTitle("Kernl Music")
+                .setMessage("The original Kernl Music app is not installed. Install the original Kernl APK separately, then return here and tap KERNL MUSIC again. GRIMY MOVIES will open the unchanged Kernl app.")
+                .setPositiveButton("OK",null).show();
+        }catch(Exception e){toast("Kernl Music could not be opened. Check that the original Kernl app is installed.");}
+    }
     private void showWebViewPage(String url,String title){
         if(modeChooser!=null)modeChooser.setVisibility(View.GONE);
         if(movieWebView!=null){
