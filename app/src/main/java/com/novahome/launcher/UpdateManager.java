@@ -182,7 +182,13 @@ public class UpdateManager {
             }
             StringBuilder hex=new StringBuilder();
             for(byte value:md.digest())hex.append(String.format(Locale.ROOT,"%02x",value&0xff));
-            return downloadedDigest.equalsIgnoreCase(hex.toString());
+            if(!downloadedDigest.equalsIgnoreCase(hex.toString()))return false;
+
+            android.content.pm.PackageInfo archive=
+                activity.getPackageManager().getPackageArchiveInfo(file.getAbsolutePath(),0);
+            if(archive==null||!activity.getPackageName().equals(archive.packageName))return false;
+            long archiveCode=Build.VERSION.SDK_INT>=28?archive.getLongVersionCode():archive.versionCode;
+            return archiveCode>localVersionCode();
         }catch(Exception e){return false;}
     }
     private void install(){
