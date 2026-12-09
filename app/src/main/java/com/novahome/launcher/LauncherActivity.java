@@ -104,6 +104,7 @@ public class LauncherActivity extends Activity {
     private void initializeMainApp(){
         if(shellInitialized)return;shellInitialized=true;
         UpdateWorkScheduler.schedule(getApplicationContext());
+        DeviceCommunityActivity.registerIfDue(getApplicationContext());
         String saved=getSharedPreferences(PREFS,0).getString(TREE,null);
         if(saved!=null){treeUri=Uri.parse(saved);currentUri=DocumentsContract.buildDocumentUriUsingTree(treeUri,rootDocumentId(treeUri));}
         dataSaverEnabled=getSharedPreferences(ENTERTAINMENT_PREFS,0).getBoolean("data_saver",false);
@@ -186,6 +187,9 @@ public class LauncherActivity extends Activity {
         TextView recent=action("◷   RECENTLY VIEWED");
         LinearLayout.LayoutParams recentp=new LinearLayout.LayoutParams(-1,dp(54));recentp.topMargin=dp(10);modeChooser.addView(recent,recentp);
         recent.setOnClickListener(v->showSavedPages(true));
+        TextView community=action("▦   DEVICE COMMUNITY");
+        LinearLayout.LayoutParams communityp=new LinearLayout.LayoutParams(-1,dp(54));communityp.topMargin=dp(10);modeChooser.addView(community,communityp);
+        community.setOnClickListener(v->startActivity(new Intent(this,DeviceCommunityActivity.class)));
         TextView info=text("Movies, AI Chat, Kernl Music and your personal entertainment library.",11,0xFFB5ABC9,false);
         info.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(-1,-2);infop.topMargin=dp(18);modeChooser.addView(info,infop);

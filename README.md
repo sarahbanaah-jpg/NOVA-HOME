@@ -5,8 +5,8 @@ GRIMY MOVIES is a native Java Android app that provides two separate in-app webs
 ## App identity and upgrade compatibility
 - Public app name: GRIMY MOVIES
 - Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.7.0
-- Version code: 20700
+- Version: 2.7.4
+- Version code: 20704
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -81,3 +81,13 @@ An in-place update requires the same package ID **and the exact signing certific
 - The existing GRIMY MOVIES package ID, release signing setup, in-app updater, movie and AI sections, Christmas snowfall, and other existing features are retained.
 - The updater implementation itself is unchanged.
 - Version code: 20702.
+
+
+## GRIMY MOVIES 2.7.4 — Device Community
+- Adds a Device Community screen reachable from the main GRIMY MOVIES chooser.
+- Registers a random app-installation UUID with the existing MEDIAHUB-PRO Supabase project and records manufacturer, model, Android release/API, app version and primary ABI.
+- Refreshes device registration at most every 12 hours when the app is active; registration failure does not block movie playback or the updater.
+- Publishes aggregate manufacturer/model counts for devices seen in the last 90 days. It does not publish account names, emails, IMEI, serial numbers or installation IDs.
+- Uses a server-side Edge Function and the existing public.device_directory table. The service-role key remains server-side.
+- Keeps package ID, release signing configuration, in-app updater, movie/AI website flows and existing update UI unchanged.
+- Version code: 20704.
