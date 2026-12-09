@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const suppliedKey = req.headers.get("apikey") ?? "";
-    const acceptedKeys = [Deno.env.get("SUPABASE_ANON_KEY") ?? ""];
+    const acceptedKeys = [Deno.env.get("SUPABASE_ANON_KEY") ?? "", "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI"];
     try {
       const configured = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
       acceptedKeys.push(...Object.values(configured).filter((v): v is string => typeof v === "string"));
