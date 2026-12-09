@@ -140,7 +140,7 @@ public class LauncherActivity extends Activity {
         new Handler(Looper.getMainLooper()).postDelayed(()->updateManager.check(false),1800);
     }
 
-    private static final String MOVIE_URL="https://freemovieboxhd.com/movie/7899596263451514496?type=movie";
+    private static final String MOVIE_URL="https://freemovieboxhd.com/";
     private void buildMovieShell(){
         root=vertical();
         root.setPadding(dp(10),dp(10),dp(10),dp(6));
