@@ -237,7 +237,7 @@ public final class DeviceCommunityActivity extends Activity {
             card.setBackground(panel(SURFACE, 0xFF40334F, 18));
             TextView name = text(manufacturer + " " + model, 15, Color.WHITE, true);
             card.addView(name);
-            TextView count = text(item.optInt("device_count", 0) + " members · Android", 12, ACCENT, true);
+            TextView count = text(item.optInt("device_count", 0) + " devices · Android", 12, ACCENT, true);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.topMargin = dp(5);
             card.addView(count, cp);
