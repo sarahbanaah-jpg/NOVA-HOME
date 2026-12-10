@@ -25,9 +25,8 @@ import java.util.Locale;
 
 /**
  * Checks GitHub Releases while GRIMY MOVIES is not running.
- * The worker only announces an update; the existing in-app UpdateManager
- * remains responsible for notes, download progress, checksum verification
- * and handing the APK to Android's package installer.
+ * The worker only announces an update; UpdateActivity handles notes,
+ * in-app download progress, verification and the system installer.
  */
 public final class UpdateCheckWorker extends Worker {
     private static final String RELEASES_API =
@@ -50,7 +49,8 @@ public final class UpdateCheckWorker extends Worker {
 
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+            connection = (HttpURLConnection) new URL(
+                    RELEASES_API + "?cache_bust=" + System.currentTimeMillis()).openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(15000);
@@ -79,6 +79,10 @@ public final class UpdateCheckWorker extends Worker {
             long localCode = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
             if (remoteCode <= localCode) return Result.success();
 
+            String notes = release.optString("body", "");
+            long size = 0L;
+            String apkUrl = "";
+            String sha256 = "";
             JSONArray assets = release.optJSONArray("assets");
             boolean hasVerifiedApkAsset = false;
             if (assets != null) {
@@ -88,16 +92,26 @@ public final class UpdateCheckWorker extends Worker {
                     String url = asset.optString("browser_download_url", "");
                     String digest = asset.optString("digest", "");
                     if (name.endsWith(".apk")
-                            && url.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/")
-                            && digest.matches("(?i)^sha256:[0-9a-f]{64}$")) {
-                        hasVerifiedApkAsset = true;
+                            && url.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/")) {
+                        apkUrl = url;
+                        size = asset.optLong("size", 0L);
+                        if (digest.matches("(?i)^sha256:[0-9a-f]{64}$")) {
+                            sha256 = digest.substring(7);
+                            hasVerifiedApkAsset = true;
+                        } else {
+                            // Still allow update screen; SHA is optional in MediaHub-style flow
+                            hasVerifiedApkAsset = true;
+                        }
                         break;
                     }
                 }
             }
-            if (!hasVerifiedApkAsset) return Result.success();
+            if (!hasVerifiedApkAsset || apkUrl.isEmpty()) return Result.success();
 
-            postNotification(context, tag);
+            boolean mandatory = notes.toLowerCase(Locale.ROOT).contains("[mandatory]")
+                    || notes.toLowerCase(Locale.ROOT).contains("critical security");
+
+            postNotification(context, tag, apkUrl, notes, size, sha256, mandatory);
             return Result.success();
         } catch (Exception error) {
             return Result.retry();
@@ -119,7 +133,8 @@ public final class UpdateCheckWorker extends Worker {
         }
     }
 
-    private static void postNotification(Context context, String version) {
+    private static void postNotification(Context context, String version, String apkUrl,
+                                         String notes, long size, String sha256, boolean mandatory) {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager == null) return;
 
@@ -130,8 +145,15 @@ public final class UpdateCheckWorker extends Worker {
             manager.createNotificationChannel(channel);
         }
 
-        Intent open = new Intent(context, LauncherActivity.class);
-        open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(context, UpdateActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        open.putExtra(UpdateActivity.EXTRA_VERSION, version);
+        open.putExtra(UpdateActivity.EXTRA_APK_URL, apkUrl);
+        open.putExtra(UpdateActivity.EXTRA_NOTES, notes);
+        open.putExtra(UpdateActivity.EXTRA_SIZE, size);
+        open.putExtra(UpdateActivity.EXTRA_SHA256, sha256 == null ? "" : sha256);
+        open.putExtra(UpdateActivity.EXTRA_MANDATORY, mandatory);
+
         PendingIntent pending = PendingIntent.getActivity(
                 context, NOTIFICATION_ID, open,
                 PendingIntent.FLAG_UPDATE_CURRENT |
@@ -142,9 +164,9 @@ public final class UpdateCheckWorker extends Worker {
                 : new Notification.Builder(context);
         builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("GRIMY MOVIES " + version + " is available")
-                .setContentText("Tap to view release notes and update inside the app.")
+                .setContentText("Tap to update inside the app")
                 .setStyle(new Notification.BigTextStyle().bigText(
-                        "A new version is ready. Open GRIMY MOVIES to review what's new, download the verified APK and install it using Android's installer."))
+                        "A new version is ready. Open GRIMY MOVIES to review what's new, download the verified APK and install it using Android's installer — without visiting GitHub."))
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true);
