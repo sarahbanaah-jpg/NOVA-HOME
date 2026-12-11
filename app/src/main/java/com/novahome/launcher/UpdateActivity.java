@@ -107,9 +107,7 @@ public class UpdateActivity extends Activity {
 
         card.addView(label("WHAT'S NEW", 11, 0xFFB89CFF, true, 0.12f));
         TextView notesView = label(
-                notes == null || notes.trim().isEmpty()
-                        ? "Bug fixes, performance improvements and a smoother in-app update experience."
-                        : notes.trim(),
+                friendlyNotes(notes),
                 14, 0xFFEFE6F0, false, 0f);
         notesView.setPadding(0, dp(10), 0, 0);
         notesView.setLineSpacing(4f, 1f);
@@ -160,7 +158,7 @@ public class UpdateActivity extends Activity {
         root.addView(laterButton);
 
         TextView footer = label(
-                "Updates install over your current app. Settings and local data stay intact. You never need to visit GitHub.",
+                "Updates install over your current app. Settings and local data stay intact.",
                 12, 0xFF8E7F93, false, 0f);
         footer.setPadding(0, dp(24), 0, 0);
         root.addView(footer);
@@ -235,7 +233,6 @@ public class UpdateActivity extends Activity {
                 }
 
                 if (!verifyApk(out)) {
-                    //noinspection ResultOfMethodCallIgnored
                     out.delete();
                     throw new Exception("Update verification failed. The APK was deleted.");
                 }
@@ -249,10 +246,7 @@ public class UpdateActivity extends Activity {
                     installApk(installFile);
                 });
             } catch (Exception e) {
-                if (out != null && out.exists()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    out.delete();
-                }
+                if (out != null && out.exists()) out.delete();
                 final String msg = e.getMessage() == null ? "Unknown error" : e.getMessage();
                 mainHandler.post(() -> {
                     downloading = false;
@@ -270,7 +264,6 @@ public class UpdateActivity extends Activity {
 
     private boolean verifyApk(File file) {
         try {
-            // Optional SHA-256 from GitHub asset digest
             if (expectedSha256 != null && expectedSha256.matches("(?i)^[0-9a-f]{64}$")) {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 try (InputStream in = new FileInputStream(file)) {
@@ -392,5 +385,27 @@ public class UpdateActivity extends Activity {
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private static String friendlyNotes(String notes) {
+        if (notes == null) return "Improvements and fixes for GRIMY MOVIES.";
+        String[] lines = notes.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        StringBuilder out = new StringBuilder();
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String line : lines) {
+            String t = line.trim();
+            if (t.isEmpty()) continue;
+            String lower = t.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("full changelog") || lower.contains("github.com/")
+                    || lower.contains("sarahbanaah") || lower.contains("nova-home/compare")) continue;
+            t = t.replace("**", "").replace("__", "").replace("`", "");
+            while (t.startsWith("#")) t = t.substring(1).trim();
+            if (t.startsWith("- ") || t.startsWith("* ")) t = "• " + t.substring(2).trim();
+            if (t.isEmpty() || !seen.add(t)) continue;
+            if (out.length() > 0) out.append('\n');
+            out.append(t);
+        }
+        String cleaned = out.toString().trim();
+        return cleaned.isEmpty() ? "Improvements and fixes for GRIMY MOVIES." : cleaned;
     }
 }
