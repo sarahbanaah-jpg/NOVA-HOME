@@ -87,6 +87,12 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
+        TextView verLabel = text("v2.7.6 · in-app updates", 12, 0xFF9B78FF, false);
+        verLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
+        vp.topMargin = dp(6);
+        modeChooser.addView(verLabel, vp);
+
         TextView movies = action("▶   WATCH MOVIES");
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
         mp.topMargin = dp(32);
@@ -257,7 +263,7 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("Movies and AI Chat inside the app. In-app updates download without opening GitHub.")
+                    .setMessage("GRIMY MOVIES 2.7.6\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nBug fix: home screen now shows the installed version.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
