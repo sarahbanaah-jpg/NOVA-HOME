@@ -90,7 +90,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.7.8 · Premium Christmas", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v2.8.0 · Orbit", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -107,6 +107,12 @@ public class LauncherActivity extends Activity {
         aip.topMargin = dp(12);
         modeChooser.addView(ai, aip);
         ai.setOnClickListener(v -> requestAiAccess());
+
+        TextView orbit = primaryAction("◈  ORBIT ASSISTANT");
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, dp(58));
+        op.topMargin = dp(12);
+        modeChooser.addView(orbit, op);
+        orbit.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
 
         TextView updates = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
@@ -254,6 +260,7 @@ public class LauncherActivity extends Activity {
                 "Home / choose section",
                 "Watch movies",
                 "AI Chat",
+                "Orbit assistant",
                 "Check for app updates",
                 "Device Community",
                 "About GRIMY MOVIES"
@@ -262,11 +269,12 @@ public class LauncherActivity extends Activity {
             if (which == 0) showModeChooser();
             else if (which == 1) openMovieMode();
             else if (which == 2) requestAiAccess();
-            else if (which == 3 && updateManager != null) updateManager.check(true);
-            else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 5) new AlertDialog.Builder(this)
+            else if (which == 3) startActivity(new Intent(this, OrbitActivity.class));
+            else if (which == 4 && updateManager != null) updateManager.check(true);
+            else if (which == 5) startActivity(new Intent(this, DeviceCommunityActivity.class));
+            else if (which == 6) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.7.8\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nPremium Christmas: layered snowfall, gold glass controls, and in-app auto-updates.")
+                    .setMessage("GRIMY MOVIES 2.8.0\n\nMovies, AI Chat, and Orbit assistant.\nIn-app updates download without opening a browser.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
