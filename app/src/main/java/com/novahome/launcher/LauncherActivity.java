@@ -13,8 +13,8 @@ import android.widget.*;
 import java.util.*;
 
 public class LauncherActivity extends Activity {
-    private static final int BG = 0xFF07070D, VIOLET = 0xFF9B78FF, MUTED = 0xFFAAA5BD;
-    private static final int XMAS_RED = 0xFFE53935, XMAS_GREEN = 0xFF2E7D32, XMAS_GOLD = 0xFFFFD54F;
+    private static final int BG = 0xFF060812, VIOLET = 0xFF9B78FF, MUTED = 0xFFC9B8A0;
+    private static final int XMAS_RED = 0xFFC43B4A, XMAS_GREEN = 0xFF1F6B4A, XMAS_GOLD = 0xFFE8C56A;
     private UpdateManager updateManager;
     private WebView movieWebView;
     private ProgressBar movieProgress;
@@ -52,7 +52,7 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1800);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
     }
 
     private void buildShell() {
@@ -64,7 +64,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("GRIMY MOVIES  ❄️", 20, Color.WHITE, true);
+        TextView pageTitle = text("GRIMY MOVIES", 20, XMAS_GOLD, true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -79,36 +79,38 @@ public class LauncherActivity extends Activity {
         modeChooser = vertical();
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
-        TextView welcome = text("🎄  WELCOME TO GRIMY  🎄", 22, Color.WHITE, true);
+
+        TextView welcome = text("🎄  MERRY CHRISTMAS  🎄", 22, XMAS_GOLD, true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
-        TextView intro = text("Merry Christmas · Choose what you want to do", 13, 0xFFFFD54F, false);
+
+        TextView intro = text("A premium winter night · pick your moment", 13, MUTED, false);
         intro.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.7.7 · Christmas edition", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v2.7.8 · Premium Christmas", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
         modeChooser.addView(verLabel, vp);
 
-        TextView movies = action("🎬  WATCH MOVIES");
+        TextView movies = primaryAction("🎬  WATCH MOVIES");
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
-        mp.topMargin = dp(32);
+        mp.topMargin = dp(28);
         modeChooser.addView(movies, mp);
         movies.setOnClickListener(v -> openMovieMode());
 
         TextView ai = action("✨  AI CHAT");
-        LinearLayout.LayoutParams aip = new LinearLayout.LayoutParams(-1, dp(62));
-        aip.topMargin = dp(14);
+        LinearLayout.LayoutParams aip = new LinearLayout.LayoutParams(-1, dp(58));
+        aip.topMargin = dp(12);
         modeChooser.addView(ai, aip);
         ai.setOnClickListener(v -> requestAiAccess());
 
         TextView updates = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
-        up.topMargin = dp(14);
+        up.topMargin = dp(12);
         modeChooser.addView(updates, up);
         updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
@@ -264,7 +266,7 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.7.7\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nChristmas edition: animated snow, festive home screen, and in-app updates.")
+                    .setMessage("GRIMY MOVIES 2.7.8\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nPremium Christmas: layered snowfall, gold glass controls, and in-app auto-updates.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
@@ -289,10 +291,23 @@ public class LauncherActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC1A1220);
+        bg.setColor(0xCC12141F);
         bg.setCornerRadius(dp(18));
-        // Soft gold border for a Christmas card look
-        bg.setStroke(dp(1), 0x66FFD54F);
+        bg.setStroke(dp(1), 0x66E8C56A);
+        t.setBackground(bg);
+        t.setClickable(true);
+        t.setFocusable(true);
+        return t;
+    }
+
+    private TextView primaryAction(String s) {
+        TextView t = text(s, 15, 0xFF1A1208, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(16), dp(18), dp(16), dp(18));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColors(new int[]{0xFFE8C56A, 0xFFC9A24A});
+        bg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+        bg.setCornerRadius(dp(18));
         t.setBackground(bg);
         t.setClickable(true);
         t.setFocusable(true);
@@ -325,7 +340,15 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (updateManager != null) updateManager.resumeInstall();
+        if (updateManager != null) {
+            updateManager.resumeInstall();
+            long now = System.currentTimeMillis();
+            long last = getSharedPreferences("nova_update", 0).getLong("last_auto_check", 0L);
+            if (now - last > 3L * 60L * 60L * 1000L) {
+                getSharedPreferences("nova_update", 0).edit().putLong("last_auto_check", now).apply();
+                updateManager.check(false);
+            }
+        }
     }
 
     @Override protected void onDestroy() {
