@@ -14,6 +14,7 @@ import java.util.*;
 
 public class LauncherActivity extends Activity {
     private static final int BG = 0xFF07070D, VIOLET = 0xFF9B78FF, MUTED = 0xFFAAA5BD;
+    private static final int XMAS_RED = 0xFFE53935, XMAS_GREEN = 0xFF2E7D32, XMAS_GOLD = 0xFFFFD54F;
     private UpdateManager updateManager;
     private WebView movieWebView;
     private ProgressBar movieProgress;
@@ -51,19 +52,19 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1800);
     }
 
     private void buildShell() {
         root = vertical();
-        root.setBackgroundColor(BG);
+        root.setBackground(new ChristmasSnowDrawable());
         root.setPadding(dp(10), dp(10), dp(10), dp(6));
         setContentView(root);
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("GRIMY MOVIES", 20, Color.WHITE, true);
+        TextView pageTitle = text("GRIMY MOVIES  ❄️", 20, Color.WHITE, true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -78,40 +79,40 @@ public class LauncherActivity extends Activity {
         modeChooser = vertical();
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
-        TextView welcome = text("WELCOME TO GRIMY", 25, Color.WHITE, true);
+        TextView welcome = text("🎄  WELCOME TO GRIMY  🎄", 22, Color.WHITE, true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
-        TextView intro = text("Choose what you want to do", 13, 0xFFC9C0D8, false);
+        TextView intro = text("Merry Christmas · Choose what you want to do", 13, 0xFFFFD54F, false);
         intro.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.7.7 · auto-update", 12, 0xFF9B78FF, false);
+        TextView verLabel = text("v2.7.7 · Christmas edition", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
         modeChooser.addView(verLabel, vp);
 
-        TextView movies = action("▶   WATCH MOVIES");
+        TextView movies = action("🎬  WATCH MOVIES");
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
         mp.topMargin = dp(32);
         modeChooser.addView(movies, mp);
         movies.setOnClickListener(v -> openMovieMode());
 
-        TextView ai = action("✦   AI CHAT");
+        TextView ai = action("✨  AI CHAT");
         LinearLayout.LayoutParams aip = new LinearLayout.LayoutParams(-1, dp(62));
         aip.topMargin = dp(14);
         modeChooser.addView(ai, aip);
         ai.setOnClickListener(v -> requestAiAccess());
 
-        TextView updates = action("⬇   CHECK FOR UPDATES");
+        TextView updates = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
         up.topMargin = dp(14);
         modeChooser.addView(updates, up);
         updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
-        TextView community = action("▦   DEVICE COMMUNITY");
+        TextView community = action("❄️  DEVICE COMMUNITY");
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(54));
         cp.topMargin = dp(10);
         modeChooser.addView(community, cp);
@@ -263,7 +264,7 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.7.7\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nAuto-update: checks on open, every few hours in the background, and after reboot.")
+                    .setMessage("GRIMY MOVIES 2.7.7\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nChristmas edition: animated snow, festive home screen, and in-app updates.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
@@ -286,11 +287,12 @@ public class LauncherActivity extends Activity {
     private TextView action(String s) {
         TextView t = text(s, 15, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(16), dp(14), dp(16), dp(14));
+        t.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF151321);
-        bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(1), 0x33FFFFFF);
+        bg.setColor(0xCC1A1220);
+        bg.setCornerRadius(dp(18));
+        // Soft gold border for a Christmas card look
+        bg.setStroke(dp(1), 0x66FFD54F);
         t.setBackground(bg);
         t.setClickable(true);
         t.setFocusable(true);
@@ -323,16 +325,7 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (updateManager != null) {
-            updateManager.resumeInstall();
-            // Auto-check while using the app, at most once every 3 hours
-            long now = System.currentTimeMillis();
-            long last = getSharedPreferences("nova_update", 0).getLong("last_auto_check", 0L);
-            if (now - last > 3L * 60L * 60L * 1000L) {
-                getSharedPreferences("nova_update", 0).edit().putLong("last_auto_check", now).apply();
-                updateManager.check(false);
-            }
-        }
+        if (updateManager != null) updateManager.resumeInstall();
     }
 
     @Override protected void onDestroy() {
