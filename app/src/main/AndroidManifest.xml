@@ -46,6 +46,11 @@
             android:exported="false"
             android:theme="@style/AppTheme"/>
         <activity android:name=".DeviceCommunityActivity" android:exported="false" />
+        <activity
+            android:name=".OrbitActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize"/>
         <receiver
             android:name=".BootCompletedReceiver"
             android:exported="true"
