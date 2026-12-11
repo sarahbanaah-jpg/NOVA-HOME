@@ -51,7 +51,7 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1800);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
     }
 
     private void buildShell() {
@@ -87,7 +87,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.7.6 · in-app updates", 12, 0xFF9B78FF, false);
+        TextView verLabel = text("v2.7.7 · auto-update", 12, 0xFF9B78FF, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -263,7 +263,7 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.7.6\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nBug fix: home screen now shows the installed version.")
+                    .setMessage("GRIMY MOVIES 2.7.7\n\nMovies and AI Chat inside the app.\nIn-app updates download without opening GitHub.\n\nAuto-update: checks on open, every few hours in the background, and after reboot.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
@@ -323,7 +323,16 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (updateManager != null) updateManager.resumeInstall();
+        if (updateManager != null) {
+            updateManager.resumeInstall();
+            // Auto-check while using the app, at most once every 3 hours
+            long now = System.currentTimeMillis();
+            long last = getSharedPreferences("nova_update", 0).getLong("last_auto_check", 0L);
+            if (now - last > 3L * 60L * 60L * 1000L) {
+                getSharedPreferences("nova_update", 0).edit().putLong("last_auto_check", now).apply();
+                updateManager.check(false);
+            }
+        }
     }
 
     @Override protected void onDestroy() {
