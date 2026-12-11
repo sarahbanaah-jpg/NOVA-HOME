@@ -2,14 +2,16 @@ package com.novahome.launcher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -23,214 +25,222 @@ import java.util.Locale;
 
 /**
  * Checks GitHub Releases for a newer GRIMY MOVIES build, then opens the
- * full-screen UpdateActivity so download + install happen entirely inside the app
- * (same flow as MediaHub Pro — no browser, no system DownloadManager UI).
+ * full-screen UpdateActivity for notes, download progress and install.
  */
-public class UpdateManager {
+public final class UpdateManager {
     public interface Listener {
         void onMessage(String message);
-        /** Kept for compatibility; preferred path is UpdateActivity. */
         void onUpdateAvailable(String version, String notes, Runnable download);
         void onDownloadProgress(int percent, long downloaded, long total);
         void onDownloadComplete();
     }
 
+    private static final String PREF = "nova_update";
+    private static final String RELEASES_API =
+            "https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/latest";
+
     private final Activity activity;
     private final Listener listener;
-    private static final String API =
-            "https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/latest";
-    private static final String PREF = "nova_update";
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean checking;
 
-    public UpdateManager(Activity a, Listener l) {
-        activity = a;
-        listener = l;
+    public UpdateManager(Activity activity, Listener listener) {
+        this.activity = activity;
+        this.listener = listener;
     }
 
-    public void check(boolean manual) {
+    public void check(boolean userInitiated) {
+        if (checking) {
+            if (userInitiated) listener.onMessage("Already checking for updates…");
+            return;
+        }
+        checking = true;
+        if (userInitiated) listener.onMessage("Checking for updates…");
         new Thread(() -> {
-            HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(API + "?cache_bust=" + System.currentTimeMillis()).openConnection();
-                c.setRequestProperty("Accept", "application/vnd.github+json");
-                c.setRequestProperty("User-Agent", "GRIMY-MOVIES-Android");
-                c.setRequestProperty("Cache-Control", "no-cache, no-store");
+                HttpURLConnection c = (HttpURLConnection) new URL(RELEASES_API).openConnection();
                 c.setConnectTimeout(12000);
-                c.setReadTimeout(12000);
+                c.setReadTimeout(15000);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setRequestProperty("User-Agent", "GRIMY-MOVIES-Updater");
                 int code = c.getResponseCode();
                 if (code != 200) throw new IOException("Release service returned HTTP " + code);
-
+                InputStream in = c.getInputStream();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] b = new byte[8192];
+                byte[] buf = new byte[4096];
                 int n;
-                try (InputStream in = c.getInputStream()) {
-                    while ((n = in.read(b)) != -1) out.write(b, 0, n);
-                }
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                in.close();
                 JSONObject release = new JSONObject(out.toString("UTF-8"));
                 String tag = release.optString("tag_name", "").replaceFirst("^[vV]", "");
-                String notes = release.optString("body", "No release notes were provided.");
+                String notes = sanitizeReleaseNotes(release.optString("body", ""), tag);
                 activity.getSharedPreferences(PREF, 0).edit().putString("release_notes", notes).apply();
 
                 JSONArray assets = release.optJSONArray("assets");
-                JSONObject apk = null;
+                String apkUrl = null;
+                long apkSize = 0;
+                String apkSha = "";
                 if (assets != null) {
                     for (int i = 0; i < assets.length(); i++) {
-                        JSONObject x = assets.getJSONObject(i);
-                        if (x.optString("name", "").toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                            apk = x;
+                        JSONObject a = assets.getJSONObject(i);
+                        String name = a.optString("name", "").toLowerCase(Locale.ROOT);
+                        if (name.endsWith(".apk")) {
+                            apkUrl = a.optString("browser_download_url", "");
+                            apkSize = a.optLong("size", 0);
                             break;
                         }
                     }
                 }
-                if (apk == null) throw new IOException("The latest release does not contain an APK asset.");
-
-                String url = apk.optString("browser_download_url", "");
-                String digest = apk.optString("digest", "");
-                long size = apk.optLong("size", 0L);
-
-                if (!url.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/"))
+                if (apkUrl == null || apkUrl.isEmpty())
+                    throw new IOException("The latest release does not contain an APK asset.");
+                if (!apkUrl.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/"))
                     throw new IOException("The release APK URL is not a trusted GRIMY MOVIES release.");
 
-                String sha256 = "";
-                if (digest.matches("(?i)^sha256:[0-9a-f]{64}$")) {
-                    sha256 = digest.substring(7);
-                }
-
-                int remote = versionCode(tag);
-                int local = localVersionCode();
-                if (remote <= local) {
-                    if (manual) post(() -> listener.onMessage(
-                            "GRIMY MOVIES is up to date (version " + localVersionName() + ")."));
-                    return;
-                }
-
+                String current = currentVersion();
                 final String v = tag;
                 final String body = notes;
-                final String apkUrl = url;
-                final String apkSha = sha256;
-                final long apkSize = size;
+                final String url = apkUrl;
+                final long size = apkSize;
+                final String sha = apkSha;
                 final boolean mandatory = body.toLowerCase(Locale.ROOT).contains("[mandatory]")
                         || body.toLowerCase(Locale.ROOT).contains("critical security");
 
-                post(() -> {
-                    showUpdateNotification(v, apkUrl, body, apkSize, apkSha, mandatory);
-                    openUpdateScreen(v, apkUrl, body, apkSize, apkSha, mandatory);
-                    // Keep legacy callback for any old UI wiring
-                    listener.onUpdateAvailable(v, body, () -> openUpdateScreen(v, apkUrl, body, apkSize, apkSha, mandatory));
+                main.post(() -> {
+                    checking = false;
+                    if (isNewer(v, current)) {
+                        showUpdateNotification(v, url, body, size, sha, mandatory);
+                        openUpdateScreen(v, url, body, size, sha, mandatory);
+                    } else if (userInitiated) {
+                        listener.onMessage("You're on the latest version (" + current + ").");
+                    }
                 });
             } catch (Exception e) {
-                if (manual) post(() -> listener.onMessage("Could not check for updates: " + e.getMessage()));
-            } finally {
-                if (c != null) c.disconnect();
+                main.post(() -> {
+                    checking = false;
+                    if (userInitiated) listener.onMessage("Could not check for updates. Try again later.");
+                });
             }
-        }).start();
+        }, "grimy-update-check").start();
     }
 
     public void openUpdateScreen(String version, String apkUrl, String notes,
-                                 long sizeBytes, String sha256, boolean mandatory) {
+                                 long apkSize, String apkSha, boolean mandatory) {
         Intent intent = new Intent(activity, UpdateActivity.class);
         intent.putExtra(UpdateActivity.EXTRA_VERSION, version);
         intent.putExtra(UpdateActivity.EXTRA_APK_URL, apkUrl);
         intent.putExtra(UpdateActivity.EXTRA_NOTES, notes);
-        intent.putExtra(UpdateActivity.EXTRA_SIZE, sizeBytes);
-        intent.putExtra(UpdateActivity.EXTRA_SHA256, sha256 == null ? "" : sha256);
+        intent.putExtra(UpdateActivity.EXTRA_SIZE, apkSize);
+        intent.putExtra(UpdateActivity.EXTRA_SHA256, apkSha);
         intent.putExtra(UpdateActivity.EXTRA_MANDATORY, mandatory);
         activity.startActivity(intent);
     }
 
     private void showUpdateNotification(String version, String apkUrl, String notes,
-                                        long sizeBytes, String sha256, boolean mandatory) {
+                                        long apkSize, String apkSha, boolean mandatory) {
         try {
-            NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationManager nm = (NotificationManager) activity.getSystemService(Activity.NOTIFICATION_SERVICE);
             if (nm == null) return;
+            String channelId = "grimy_updates";
             if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new NotificationChannel(
-                        "nova_updates", "GRIMY MOVIES updates", NotificationManager.IMPORTANCE_DEFAULT));
+                NotificationChannel channel = new NotificationChannel(
+                        channelId, "App updates", NotificationManager.IMPORTANCE_DEFAULT);
+                channel.setDescription("New GRIMY MOVIES versions");
+                nm.createNotificationChannel(channel);
             }
-
             Intent open = new Intent(activity, UpdateActivity.class);
-            open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
             open.putExtra(UpdateActivity.EXTRA_VERSION, version);
             open.putExtra(UpdateActivity.EXTRA_APK_URL, apkUrl);
             open.putExtra(UpdateActivity.EXTRA_NOTES, notes);
-            open.putExtra(UpdateActivity.EXTRA_SIZE, sizeBytes);
-            open.putExtra(UpdateActivity.EXTRA_SHA256, sha256 == null ? "" : sha256);
+            open.putExtra(UpdateActivity.EXTRA_SIZE, apkSize);
+            open.putExtra(UpdateActivity.EXTRA_SHA256, apkSha);
             open.putExtra(UpdateActivity.EXTRA_MANDATORY, mandatory);
-
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(
-                    activity, 7702, open,
+                    activity, 44, open,
                     PendingIntent.FLAG_UPDATE_CURRENT
                             | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-
-            Notification.Builder b = Build.VERSION.SDK_INT >= 26
-                    ? new Notification.Builder(activity, "nova_updates")
-                    : new Notification.Builder(activity);
+            android.app.Notification.Builder b;
+            if (Build.VERSION.SDK_INT >= 26) b = new android.app.Notification.Builder(activity, channelId);
+            else b = new android.app.Notification.Builder(activity);
             b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("GRIMY MOVIES " + version + " is available")
-                    .setContentText("Tap to update inside the app")
-                    .setStyle(new Notification.BigTextStyle().bigText(
-                            "A new version is ready. Open GRIMY MOVIES to review what's new, download the verified APK and install it without leaving the app."))
-                    .setAutoCancel(true)
-                    .setContentIntent(pi);
-            if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_DEFAULT);
-            nm.notify(7702, b.build());
-        } catch (Exception ignored) {
-        }
+                    .setContentTitle("GRIMY MOVIES " + version + " available")
+                    .setContentText("A new version is ready. Open GRIMY MOVIES to review what's new and install.")
+                    .setContentIntent(pi)
+                    .setAutoCancel(true);
+            nm.notify(811, b.build());
+        } catch (Exception ignored) {}
     }
 
-    /** Install permission may have been granted after returning from Settings. */
     public void resumeInstall() {
-        // Download + install now live in UpdateActivity; nothing to resume here.
+        // UpdateActivity handles install resume when opened from notification.
     }
 
     public void showWhatsNewIfNeeded() {
-        String current = localVersionName();
-        android.content.SharedPreferences p = activity.getSharedPreferences(PREF, 0);
-        String seen = p.getString("seen_version", "");
-        if (seen.isEmpty()) {
-            p.edit().putString("seen_version", current).apply();
-            return;
-        }
-        if (current != null && !current.equals(seen)) {
-            p.edit().putString("seen_version", current).apply();
+        try {
+            String current = currentVersion();
+            android.content.SharedPreferences p = activity.getSharedPreferences(PREF, 0);
+            String shown = p.getString("whats_new_shown", "");
+            if (current.equals(shown)) return;
+            p.edit().putString("whats_new_shown", current).apply();
             new AlertDialog.Builder(activity).setTitle("What's New · " + current)
-                    .setMessage("Welcome to GRIMY MOVIES.\n\nExplore the updated experience and in-app updates.\n\n"
-                            + p.getString("release_notes", ""))
-                    .setPositiveButton("Continue", null).show();
-        }
+                    .setMessage("Welcome to GRIMY MOVIES " + current + ".\n\n"
+                            + sanitizeReleaseNotes(p.getString("release_notes", ""), current))
+                    .setPositiveButton("OK", null).show();
+        } catch (Exception ignored) {}
     }
 
-    private int localVersionCode() {
+    private String currentVersion() {
         try {
-            PackageInfo p = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
-            return (int) (Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode);
+            PackageInfo pi = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            return pi.versionName == null ? "0" : pi.versionName;
         } catch (Exception e) {
-            return 0;
+            return "0";
         }
     }
 
-    private String localVersionName() {
+    private static boolean isNewer(String remote, String local) {
         try {
-            return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
-        } catch (Exception e) {
-            return "unknown";
-        }
+            String[] a = remote.split("\\.");
+            String[] b = local.split("\\.");
+            int n = Math.max(a.length, b.length);
+            for (int i = 0; i < n; i++) {
+                int x = i < a.length ? Integer.parseInt(a[i].replaceAll("[^0-9]", "")) : 0;
+                int y = i < b.length ? Integer.parseInt(b[i].replaceAll("[^0-9]", "")) : 0;
+                if (x != y) return x > y;
+            }
+        } catch (Exception ignored) {}
+        return false;
     }
 
-    private int versionCode(String v) {
-        try {
-            String[] p = v.split("[.-]");
-            int major = Integer.parseInt(p[0]);
-            int minor = p.length > 1 ? Integer.parseInt(p[1]) : 0;
-            int patch = p.length > 2 ? Integer.parseInt(p[2]) : 0;
-            return major * 10000 + minor * 100 + patch;
-        } catch (Exception e) {
-            return -1;
+    /** Turn GitHub release markdown into short user-facing notes (no repo links). */
+    static String sanitizeReleaseNotes(String raw, String version) {
+        if (raw == null) raw = "";
+        String[] lines = raw.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        StringBuilder out = new StringBuilder();
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        for (String line : lines) {
+            String t = line.trim();
+            if (t.isEmpty()) continue;
+            String lower = t.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("full changelog")) continue;
+            if (lower.contains("github.com/")) continue;
+            if (lower.contains("sarahbanaah")) continue;
+            if (lower.contains("nova-home/compare")) continue;
+            t = t.replace("**", "").replace("__", "").replace("`", "");
+            while (t.startsWith("#")) t = t.substring(1).trim();
+            if (t.startsWith("- ") || t.startsWith("* ")) t = "• " + t.substring(2).trim();
+            if (t.isEmpty()) continue;
+            if (seen.add(t)) {
+                if (out.length() > 0) out.append('\n');
+                out.append(t);
+            }
         }
-    }
-
-    private void post(Runnable r) {
-        activity.runOnUiThread(() -> {
-            if (!activity.isFinishing()) r.run();
-        });
+        String cleaned = out.toString().trim();
+        if (cleaned.isEmpty()) {
+            return "GRIMY MOVIES " + (version == null ? "" : version).trim()
+                    + "\n\nBug fixes and improvements.\nIn-app updates keep installing without opening a browser.";
+        }
+        if (cleaned.length() > 500) cleaned = cleaned.substring(0, 497) + "...";
+        return cleaned;
     }
 }
