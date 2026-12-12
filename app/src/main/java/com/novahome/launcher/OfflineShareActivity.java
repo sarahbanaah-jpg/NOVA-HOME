@@ -248,7 +248,7 @@ public final class OfflineShareActivity extends Activity {
         try{client.stopAdvertising();client.stopDiscovery();client.stopAllEndpoints();}catch(Exception ignored){}
         endpointId="";send.setEnabled(false);setState("Nearby discovery stopped.");
     }
-    private String safeName(String name){return name==null?"nexora-file":name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]","_").trim().replaceAll("\\s+","_");}
+    private String safeName(String name){return name==null?"nexora-file":name.replaceAll("[^A-Za-z0-9._-]","_").trim().replaceAll("_+","_");}
     private void setState(String message){if(state!=null)state.setText(message);}
     private TextView label(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,android.graphics.Typeface.BOLD);return t;}
     private Button button(String value){Button b=new Button(this);b.setText(value);b.setTextColor(0xFF17120A);b.setTextSize(13);b.setAllCaps(false);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFE8C56A));return b;}
