@@ -5,8 +5,8 @@ NEXORA is a native Java Android application. Tapping its app icon opens NEXORA d
 ## App identity and upgrade compatibility
 - Public app name: NEXORA
 - Application ID: `com.novahome.launcher` (preserved for in-place updates)
-- Version: 3.1.0
-- Version code: 30100
+- Version: 4.1.0
+- Version code: 40100
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -146,3 +146,13 @@ An in-place update requires the same package ID **and the exact signing certific
 - Groups and statuses are protected by row-level security; group membership checks are performed by a private-schema helper that validates the signed-in user.
 - Remaining 4.0 scope: FCM instant push, WebRTC voice/video calls (TURN relay required), GRIMI AI 2.0 upgrades, and final security, Community/Admin, Drive/Drop and physical-device interoperability testing.
 - Do not treat this development branch as a published release. CI branch builds are test artifacts only.
+
+
+## NEXORA 4.1 push notifications and administrator
+- Firebase Authentication is required to open the app. Email/password sign-in, account creation and password reset are provided by LoginActivity.
+- Firebase Cloud Messaging registers signed-in Android devices in Firestore under their owning Firebase UID.
+- The Notification Admin menu is shown only for `leonelsquare7@gmail.com`; the callable backend independently validates the verified Firebase ID token before sending.
+- Broadcasts support all registered devices or up to 500 selected Firebase user IDs. Delivery counts and history are stored in `admin_notifications`.
+- Official releases can trigger an announcement through the HTTPS `announceRelease` function after GitHub creates the release. Set Firebase secret `RELEASE_WEBHOOK_SECRET` and GitHub repository secret `NEXORA_RELEASE_WEBHOOK_SECRET` to the same high-entropy value.
+- Enable Email/Password and email verification in Firebase Authentication. Deploy Functions and Firestore rules to project `nova-6744d` using an authorized Firebase CLI account. See the Firebase Console and Functions deployment requirements before release.
+- The existing in-app updater implementation is not modified. Signing-certificate comparison remains mandatory.
