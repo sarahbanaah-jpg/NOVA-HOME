@@ -47,6 +47,10 @@ public final class GrimyShareActivity extends Activity {
         root.addView(label("Send photos, music, videos and documents to anyone, anywhere.", 14, 0xFFC4C0CC, false),
                 params(-1, -2, 0, 12));
 
+        TextView offline = button("⚡  OFFLINE SHARE · NEARBY DEVICES");
+        root.addView(offline, params(-1, 52, 0, 16));
+        offline.setOnClickListener(v -> startActivity(new Intent(this, OfflineShareActivity.class)));
+
         TextView sendTitle = label("SEND A FILE", 13, 0xFFE8C56A, true);
         root.addView(sendTitle, params(-1, -2, 0, 26));
         selected = label("No file selected", 14, 0xFFECEAF2, false);

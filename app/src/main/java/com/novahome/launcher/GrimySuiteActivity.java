@@ -15,6 +15,8 @@ import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -29,13 +31,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 /** GRIMY MOVIES 3.0: authenticated social, cloud, local music, notifications and GRIMI hub. */
 public final class GrimySuiteActivity extends Activity {
     private static final String BASE="https://grdiscsxmmhlyoaxjnko.supabase.co";
     private static final String KEY="sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
     private static final int BG=0xFF080812, PANEL=0xFF171725, GOLD=0xFFE8C56A, MUTED=0xFFB9B4C4;
-    private static final int PICK_UPLOAD=5101, SAVE_DOWNLOAD=5102, REQUEST_AUDIO=5103;
+    private static final int PICK_UPLOAD=5101, SAVE_DOWNLOAD=5102, REQUEST_AUDIO=5103, PICK_STATUS_MEDIA=5104;
     private SharedPreferences prefs;
     private String token="", uid="", email="", username="";
     private LinearLayout root, body;
@@ -44,16 +50,35 @@ public final class GrimySuiteActivity extends Activity {
     private Uri selectedCloudUri;
     private String selectedCloudName="";
     private String selectedCloudPath="";
+    private LinearLayout statusListContainer;
     private String chatUserId="", chatUsername="";
     private final List<Uri> musicUris=new ArrayList<>();
     private final List<String> musicNames=new ArrayList<>();
     private boolean busy=false;
+    private final Handler chatHandler=new Handler(Looper.getMainLooper());
+    private Runnable chatPoll;
 
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         prefs=getSharedPreferences("grimy_suite",MODE_PRIVATE);
         token=prefs.getString("access_token","");uid=prefs.getString("user_id","");email=prefs.getString("email","");username=prefs.getString("username","");
         if(!token.isEmpty()&&!uid.isEmpty()) dashboard(); else authScreen();
+    }
+
+    private void scheduleNotificationSync(){
+        try{
+            SharedPreferences notificationState=getSharedPreferences("nexora_notification_state",MODE_PRIVATE);
+            if(notificationState.getString("last_notified_at","").isEmpty()){
+                java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS+00:00",Locale.US);
+                iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                notificationState.edit().putString("last_notified_at",iso.format(new java.util.Date())).apply();
+            }
+            PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
+                    GrimyNotificationWorker.class,15,TimeUnit.MINUTES).build();
+            WorkManager manager=WorkManager.getInstance(getApplicationContext());
+            manager.enqueueUniquePeriodicWork(
+                    "nexora_notification_sync",ExistingPeriodicWorkPolicy.KEEP,request);
+        }catch(Exception ignored){}
     }
 
     private void authScreen(){
@@ -110,16 +135,19 @@ public final class GrimySuiteActivity extends Activity {
     }
 
     private void dashboard(){
-        shell("GRIMY SUITE","One account for chat, cloud, music and GRIMI.");
+        scheduleNotificationSync();
+        shell("NEXORA SOCIAL","Your people, conversations, files and AI in one place.");
         TextView who=label("Signed in as @"+(username.isEmpty()?email:username),13,GOLD,true);body.addView(who,lp(-1,-2,0,18));
         addTile("GRIMY CONNECT","Find people and send friend requests.",()->connectPage());
         addTile("GRIMY CHAT","Send private messages to accepted contacts.",()->chatPage());
+        addTile("GRIMY GROUPS","Create public groups and chat with members.",()->groupsPage());
+        addTile("GRIMY STATUS","Share a short update that expires after 24 hours.",()->statusPage());
         addTile("GRIMY CLOUD","Back up and retrieve your files privately.",()->cloudPage());
         addTile("GRIMY MUSIC","Browse and play music stored on this phone.",()->musicPage());
-        addTile("GRIMY NOTIFICATIONS","View account and message notifications.",()->notificationsPage());
+        addTile("GRIMY NOTIFICATIONS","Inbox plus background sync when Android schedules it (about every 15 minutes).",()->notificationsPage());
         addTile("GRIMI INTELLIGENCE","Open your GRIMI AI assistant.",()->startActivity(new Intent(this,GrimiAiActivity.class)));
         TextView logout=button("SIGN OUT");body.addView(logout,lp(-1,48,18,0));
-        logout.setOnClickListener(v->{prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
+        logout.setOnClickListener(v->{WorkManager.getInstance(getApplicationContext()).cancelUniqueWork("nexora_notification_sync");getSharedPreferences("nexora_notification_state",MODE_PRIVATE).edit().clear().apply();prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
     }
 
     private void connectPage(){
@@ -187,14 +215,20 @@ public final class GrimySuiteActivity extends Activity {
         TextView send=button("SEND MESSAGE");body.addView(send,lp(-1,48,8,0));
         Runnable refresh=()->new Thread(()->{try{
             String filter="or=(and(sender_id.eq."+uid+",recipient_id.eq."+chatUserId+"),and(sender_id.eq."+chatUserId+",recipient_id.eq."+uid+"))";
-            JSONArray rows=apiArray("/rest/v1/grimy_messages?"+filter+"&select=sender_id,body,created_at&order=created_at.asc&limit=100",null);
-            runOnUiThread(()->{messages.removeAllViews();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);String prefix=m.optString("sender_id").equals(uid)?"You: ":"@"+chatUsername+": ";TextView t=label(prefix+m.optString("body"),13,Color.WHITE,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));messages.addView(t);}scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+            JSONArray rows=apiArray("/rest/v1/grimy_messages?"+filter+"&select=sender_id,body,created_at,read_at&order=created_at.asc&limit=100",null);
+            JSONObject readPatch=new JSONObject();readPatch.put("read_at",utcNow());
+            api("/rest/v1/grimy_messages?sender_id=eq."+chatUserId+"&recipient_id=eq."+uid+"&read_at=is.null","PATCH",readPatch,"return=minimal");
+            runOnUiThread(()->{messages.removeAllViews();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);boolean mine=m.optString("sender_id").equals(uid);String prefix=mine?"You: ":"@"+chatUsername+": ";
+                    String seen=mine&&!m.optString("read_at").isEmpty()?" · Seen":"";
+                    TextView t=label(prefix+m.optString("body")+seen,13,Color.WHITE,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));messages.addView(t);}scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
         }catch(Exception e){runOnUiThread(()->say("Could not load messages: "+safe(e.getMessage())));}}).start();
         send.setOnClickListener(v->{String text=composer.getText().toString().trim();if(text.isEmpty())return;new Thread(()->{try{
             JSONObject m=new JSONObject();m.put("sender_id",uid);m.put("recipient_id",chatUserId);m.put("body",text);
             api("/rest/v1/grimy_messages","POST",m,"return=minimal");runOnUiThread(()->composer.setText(""));refresh.run();
         }catch(Exception e){runOnUiThread(()->say("Message failed: "+safe(e.getMessage())));}}).start();});
         TextView refreshButton=button("REFRESH");body.addView(refreshButton,lp(-1,42,8,0));refreshButton.setOnClickListener(v->refresh.run());refresh.run();
+        chatPoll=()->{refresh.run();chatHandler.postDelayed(chatPoll,10000);};
+        chatHandler.postDelayed(chatPoll,10000);
     }
 
     private void cloudPage(){
@@ -207,7 +241,14 @@ public final class GrimySuiteActivity extends Activity {
             JSONObject body=new JSONObject();body.put("prefix",uid+"/");body.put("limit",100);body.put("offset",0);body.put("sortBy",new JSONObject().put("column","name").put("order","asc"));
             JSONArray files=apiArray("/storage/v1/object/list/grimy-cloud",body);
             runOnUiThread(()->{listing.setText(files.length()==0?"No files backed up yet.":files.length()+" cloud files");for(int i=0;i<files.length();i++){JSONObject f=files.optJSONObject(i);String name=f.optString("name");if(name.isEmpty())continue;String path=uid+"/"+name;
-                TextView item=button("↓  "+name);bodyViewAdd(item);item.setOnClickListener(v2->{selectedCloudName=name;selectedCloudPath=path;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.setType("*/*");save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(save,SAVE_DOWNLOAD);});}});
+                TextView item=button("↓  "+name);bodyViewAdd(item);item.setOnClickListener(v2->{selectedCloudName=name;selectedCloudPath=path;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.setType("*/*");save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(save,SAVE_DOWNLOAD);});
+                item.setOnLongClickListener(v2->{
+                    new AlertDialog.Builder(this).setMessage("Delete "+name+" from your private Drive?")
+                        .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(dialog,which)->new Thread(()->{
+                            try{api("/storage/v1/object/grimy-cloud/"+encodeStoragePath(path),"DELETE",null,null);runOnUiThread(()->say("File deleted from Drive."));}
+                            catch(Exception e){runOnUiThread(()->say("Delete failed: "+safe(e.getMessage())));}
+                        }).start()).show();return true;
+                });}});
         }catch(Exception e){runOnUiThread(()->listing.setText("Could not list cloud files: "+safe(e.getMessage())));}}).start());
     }
 
@@ -217,6 +258,7 @@ public final class GrimySuiteActivity extends Activity {
         super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
         if(request==PICK_UPLOAD){Uri uri=data.getData();new Thread(()->uploadCloud(uri)).start();}
         else if(request==SAVE_DOWNLOAD){Uri dest=data.getData();new Thread(()->downloadCloud(selectedCloudPath,dest)).start();}
+        else if(request==PICK_STATUS_MEDIA){Uri uri=data.getData();new Thread(()->uploadStatusMedia(uri)).start();}
     }
     private void uploadCloud(Uri uri){
         try{
@@ -273,6 +315,222 @@ public final class GrimySuiteActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->list.setText("Could not load notifications: "+safe(e.getMessage())));}}).start();
     }
 
+    private void groupsPage(){
+        shell("GRIMY GROUPS","Discover public groups, join a conversation, or create your own.");
+        TextView create=button("CREATE GROUP");body.addView(create,lp(-1,48,8,0));
+        TextView listing=label("Loading groups…",13,Color.WHITE,false);body.addView(listing,lp(-1,-2,12,0));
+        create.setOnClickListener(v->{
+            LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);
+            EditText name=field("Group name");EditText description=field("Description (optional)");
+            CheckBox privateGroup=new CheckBox(this);privateGroup.setText("Private · invite-only");privateGroup.setTextColor(Color.WHITE);
+            fields.addView(name,lp(-1,50,6,0));fields.addView(description,lp(-1,50,8,0));fields.addView(privateGroup,lp(-1,48,6,0));
+            new AlertDialog.Builder(this).setTitle("Create a group").setView(fields)
+                .setNegativeButton("CANCEL",null).setPositiveButton("CREATE",(d,w)->new Thread(()->{
+                    try{
+                        String n=name.getText().toString().trim(), desc=description.getText().toString().trim();
+                        if(n.length()<2||n.length()>60)throw new Exception("Group name must be 2–60 characters.");
+                        JSONObject g=new JSONObject();g.put("owner_id",uid);g.put("name",n);g.put("description",desc);g.put("visibility",privateGroup.isChecked()?"private":"public");
+                        JSONArray created=apiArray("/rest/v1/grimy_groups?select=id",g);
+                        if(created.length()==0)throw new Exception("Group was not created.");
+                        String id=created.getJSONObject(0).getString("id");
+                        JSONObject member=new JSONObject();member.put("group_id",id);member.put("user_id",uid);member.put("role","owner");
+                        api("/rest/v1/grimy_group_members","POST",member,"return=minimal");
+                        runOnUiThread(()->{say("Group created.");groupDetail(id,n);});
+                    }catch(Exception e){runOnUiThread(()->say("Could not create group: "+safe(e.getMessage())));}
+                }).start()).show();
+        });
+        new Thread(()->{try{
+            JSONArray groups=apiArray("/rest/v1/grimy_groups?select=id,name,description,visibility,owner_id&order=created_at.desc&limit=100",null);
+            runOnUiThread(()->{
+                listing.setText(groups.length()==0?"No groups yet. Create the first public group.":"Available groups");
+                for(int i=0;i<groups.length();i++){
+                    JSONObject g=groups.optJSONObject(i);String id=g.optString("id"),name=g.optString("name");
+                    String desc=g.optString("description");String owner=g.optString("owner_id");String visibility=g.optString("visibility","public");
+                    TextView item=label(name+"\n"+desc+"\n"+(owner.equals(uid)?"Your group":visibility.equals("private")?"Private group":"Public group"),14,Color.WHITE,true);
+                    item.setPadding(dp(14),dp(12),dp(14),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,8,0));
+                    item.setOnClickListener(v->new Thread(()->{
+                        try{
+                            JSONArray mine=apiArray("/rest/v1/grimy_group_members?group_id=eq."+id+"&user_id=eq."+uid+"&select=group_id",null);
+                            if(mine.length()==0){
+                                JSONObject join=new JSONObject();join.put("group_id",id);join.put("user_id",uid);join.put("role","member");
+                                api("/rest/v1/grimy_group_members","POST",join,"return=minimal");
+                            }
+                            runOnUiThread(()->groupDetail(id,name));
+                        }catch(Exception e){runOnUiThread(()->say("Could not join group: "+safe(e.getMessage())));}
+                    }).start());
+                }
+            });
+        }catch(Exception e){runOnUiThread(()->listing.setText("Could not load groups: "+safe(e.getMessage())));}}).start();
+    }
+
+    private void groupDetail(String groupId,String groupName){
+        shell(groupName,"Group chat · only approved group members can read or post.");
+        LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);
+        ScrollView scroll=new ScrollView(this);scroll.addView(messages);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView invite=button("INVITE AN ACCEPTED CONTACT");body.addView(invite,lp(-1,44,6,0));
+        invite.setOnClickListener(v->{
+            EditText handle=field("Friend username");
+            new AlertDialog.Builder(this).setTitle("Invite to group").setView(handle)
+                .setNegativeButton("CANCEL",null).setPositiveButton("INVITE",(d,w)->new Thread(()->{
+                    try{
+                        String q=URLEncoder.encode(handle.getText().toString().trim(),"UTF-8");
+                        JSONArray found=apiArray("/rest/v1/grimy_profiles?username=eq."+q+"&select=id,username",null);
+                        if(found.length()==0)throw new Exception("Username not found.");
+                        String inviteId=found.getJSONObject(0).getString("id");
+                        JSONArray friendship=apiArray("/rest/v1/grimy_friendships?status=eq.accepted&or=(and(requester_id.eq."+uid+",addressee_id.eq."+inviteId+"),and(requester_id.eq."+inviteId+",addressee_id.eq."+uid+"))&select=id",null);
+                        if(friendship.length()==0)throw new Exception("Only accepted contacts can be invited.");
+                        JSONObject member=new JSONObject();member.put("group_id",groupId);member.put("user_id",inviteId);member.put("role","member");
+                        api("/rest/v1/grimy_group_members","POST",member,"return=minimal");
+                        runOnUiThread(()->say("Contact invited to "+groupName+"."));
+                    }catch(Exception e){runOnUiThread(()->say("Invite failed: "+safe(e.getMessage())));}
+                }).start()).show();
+        });
+        EditText composer=field("Write to the group");body.addView(composer,lp(-1,52,8,0));
+        TextView send=button("SEND TO GROUP");body.addView(send,lp(-1,48,8,0));
+        TextView refreshButton=button("REFRESH");body.addView(refreshButton,lp(-1,42,8,0));
+        Runnable refresh=()->new Thread(()->{try{
+            JSONArray rows=apiArray("/rest/v1/grimy_group_messages?group_id=eq."+groupId+"&select=sender_id,body,created_at&order=created_at.asc&limit=150",null);
+            runOnUiThread(()->{
+                messages.removeAllViews();
+                for(int i=0;i<rows.length();i++){
+                    JSONObject m=rows.optJSONObject(i);String sender=m.optString("sender_id");
+                    String who=sender.equals(uid)?"You":sender.substring(0,Math.min(8,sender.length()));
+                    TextView line=label(who+": "+m.optString("body"),13,Color.WHITE,false);
+                    line.setPadding(dp(10),dp(9),dp(10),dp(9));line.setBackground(panel());messages.addView(line,lp(-1,-2,4,0));
+                }
+                if(rows.length()==0)messages.addView(label("No messages yet. Start the conversation.",13,MUTED,false));
+                scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+            });
+        }catch(Exception e){runOnUiThread(()->say("Could not refresh group: "+safe(e.getMessage())));}}).start();
+        send.setOnClickListener(v->{
+            String value=composer.getText().toString().trim();if(value.isEmpty())return;
+            new Thread(()->{try{
+                JSONObject m=new JSONObject();m.put("group_id",groupId);m.put("sender_id",uid);m.put("body",value);
+                api("/rest/v1/grimy_group_messages","POST",m,"return=minimal");
+                runOnUiThread(()->composer.setText(""));refresh.run();
+            }catch(Exception e){runOnUiThread(()->say("Message failed: "+safe(e.getMessage())));}}).start();
+        });
+        refreshButton.setOnClickListener(v->refresh.run());refresh.run();
+    }
+
+    private void statusPage(){
+        shell("GRIMY STATUS","Post a short text update. Statuses expire automatically after 24 hours.");
+        EditText content=field("What's happening? (up to 700 characters)");
+        content.setSingleLine(false);content.setMinLines(3);content.setGravity(Gravity.TOP);
+        body.addView(content,lp(-1,100,8,0));
+        TextView publish=button("PUBLISH STATUS");body.addView(publish,lp(-1,48,8,0));
+        TextView media=button("ADD PHOTO OR VIDEO STATUS");body.addView(media,lp(-1,46,8,0));
+        media.setOnClickListener(v->{
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.setType("*/*");
+            pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+            pick.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(pick,PICK_STATUS_MEDIA);
+        });
+        LinearLayout statusList=new LinearLayout(this);statusList.setOrientation(1);statusListContainer=statusList;body.addView(statusList,lp(-1,-2,14,0));
+        publish.setOnClickListener(v->{
+            String text=content.getText().toString().trim();
+            if(text.isEmpty()||text.length()>700){say("Write a status of 1–700 characters.");return;}
+            new Thread(()->{try{
+                JSONObject s=new JSONObject();s.put("user_id",uid);s.put("content",text);s.put("media_type","text");
+                api("/rest/v1/grimy_statuses","POST",s,"return=minimal");
+                runOnUiThread(()->{content.setText("");say("Status published for 24 hours.");});
+                loadStatuses(statusList);
+            }catch(Exception e){runOnUiThread(()->say("Could not publish status: "+safe(e.getMessage())));}
+            }).start();
+        });
+        loadStatuses(statusList);
+    }
+
+    private void loadStatuses(LinearLayout statusList){
+        new Thread(()->{try{
+            JSONArray rows=apiArray("/rest/v1/grimy_statuses?select=id,user_id,content,media_path,media_type,created_at,expires_at&order=created_at.desc&limit=100",null);
+            runOnUiThread(()->{
+                statusList.removeAllViews();
+                statusList.addView(label(rows.length()==0?"No active statuses from you or your contacts yet.":"Active statuses",13,MUTED,false));
+
+                for(int i=0;i<rows.length();i++){
+                    JSONObject row=rows.optJSONObject(i);String owner=row.optString("user_id");
+                    String who=owner.equals(uid)?"Your update":"Contact "+owner.substring(0,Math.min(8,owner.length()));
+                    String mediaType=row.optString("media_type","text");
+                    String mediaLabel=mediaType.equals("image")?"📷 PHOTO":mediaType.equals("video")?"▶ VIDEO":"";
+                    TextView item=label(who+(mediaLabel.isEmpty()?"":" · "+mediaLabel)+"\n"+row.optString("content")+"\nExpires: "+row.optString("expires_at"),13,Color.WHITE,false);
+                    item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());statusList.addView(item,lp(-1,-2,7,0));
+                    String mediaPath=row.optString("media_path","");
+                    if(!mediaPath.isEmpty())item.setOnClickListener(v->new Thread(()->openStatusMedia(mediaPath,mediaType)).start());
+                    if(owner.equals(uid)){
+                        item.setOnLongClickListener(v->{
+                            new AlertDialog.Builder(this).setMessage("Delete this status?")
+                                .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{
+                                    try{
+                                        if(!mediaPath.isEmpty()){
+                                            StringBuilder pth=new StringBuilder();
+                                            for(String part:mediaPath.split("/")){if(pth.length()>0)pth.append("/");pth.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));}
+                                            api("/storage/v1/object/nexora-statuses/"+pth.toString(),"DELETE",null,null);
+                                        }
+                                        api("/rest/v1/grimy_statuses?id=eq."+row.optString("id"),"DELETE",null,"return=minimal");
+                                        runOnUiThread(()->{item.setVisibility(View.GONE);say("Status deleted.");});
+                                    }
+                                    catch(Exception e){runOnUiThread(()->say("Delete failed: "+safe(e.getMessage())));}
+                                }).start()).show();return true;
+                        });
+                    }
+                }
+            });
+        }catch(Exception e){runOnUiThread(()->statusList.addView(label("Could not load statuses: "+safe(e.getMessage()),13,Color.WHITE,false)));}}).start();
+    }
+
+    private void uploadStatusMedia(Uri uri){
+        try{
+            String mime=getContentResolver().getType(uri);
+            if(mime==null||(!mime.startsWith("image/")&&!mime.startsWith("video/")))throw new Exception("Choose an image or video.");
+            String name="status-"+UUID.randomUUID();long size=-1;
+            try(Cursor cur=getContentResolver().query(uri,null,null,null,null)){
+                if(cur!=null&&cur.moveToFirst()){
+                    int ix=cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(ix>=0)name=cur.getString(ix);
+                    int sx=cur.getColumnIndex(android.provider.OpenableColumns.SIZE);if(sx>=0)size=cur.getLong(sx);
+                }
+            }
+            if(size>50L*1024L*1024L)throw new Exception("Status media must be 50 MB or smaller.");
+            String safeName=name.replaceAll("[^A-Za-z0-9._-]","_");String path=uid+"/"+System.currentTimeMillis()+"-"+safeName;
+            HttpURLConnection upload=(HttpURLConnection)new URL(BASE+"/storage/v1/object/nexora-statuses/"+path).openConnection();
+            upload.setRequestMethod("POST");upload.setDoOutput(true);upload.setConnectTimeout(20000);upload.setReadTimeout(120000);
+            upload.setRequestProperty("apikey",KEY);upload.setRequestProperty("Authorization","Bearer "+token);
+            upload.setRequestProperty("Content-Type",mime);upload.setRequestProperty("x-upsert","false");
+            try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=upload.getOutputStream()){
+                byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            }
+            int code=upload.getResponseCode();String response=read(upload,code);upload.disconnect();
+            if(code<200||code>=300)throw new Exception(response);
+            JSONObject statusRow=new JSONObject();statusRow.put("user_id",uid);statusRow.put("media_path",path);
+            statusRow.put("media_type",mime.startsWith("video/")?"video":"image");
+            api("/rest/v1/grimy_statuses","POST",statusRow,"return=minimal");
+            runOnUiThread(()->{say("Status media shared for 24 hours.");if(statusListContainer!=null)loadStatuses(statusListContainer);});
+        }catch(Exception e){runOnUiThread(()->say("Status upload failed: "+safe(e.getMessage())));}
+    }
+
+    private String encodeStoragePath(String path)throws Exception{
+        StringBuilder encoded=new StringBuilder();
+        for(String part:path.split("/")){
+            if(encoded.length()>0)encoded.append("/");
+            encoded.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));
+        }
+        return encoded.toString();
+    }
+
+    private void openStatusMedia(String path,String type){
+        try{
+            JSONObject options=new JSONObject();options.put("expiresIn",600);
+            String encoded=encodeStoragePath(path);
+            JSONObject signed=api("/storage/v1/object/sign/nexora-statuses/"+encoded,"POST",options,null);
+            String value=signed.optString("signedURL",signed.optString("signedUrl",""));
+            if(value.isEmpty())throw new Exception("Could not create a secure media link.");
+            String url=value.startsWith("http")?value:BASE+(value.startsWith("/storage/v1/")?value:"/storage/v1"+(value.startsWith("/")?value:"/"+value));
+            Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+            view.setDataAndType(Uri.parse(url),type.equals("video")?"video/*":"image/*");
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(view);
+        }catch(Exception e){runOnUiThread(()->say("Could not open status media: "+safe(e.getMessage())));}
+    }
+
     private JSONObject socialAction(String action,String id)throws Exception{
         JSONObject payload=new JSONObject();payload.put("action",action);payload.put("id",id);
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+"/functions/v1/grimy-social").openConnection();
@@ -296,15 +554,16 @@ public final class GrimySuiteActivity extends Activity {
     }
     private JSONArray apiArray(String path,JSONObject payload)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
-        try{c.setRequestMethod(payload==null?"GET":"POST");c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+(token.isEmpty()?KEY:token));c.setRequestProperty("Content-Type","application/json");if(payload!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(payload.toString().getBytes("UTF-8"));}}
+        try{c.setRequestMethod(payload==null?"GET":"POST");c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+(token.isEmpty()?KEY:token));c.setRequestProperty("Content-Type","application/json");if(payload!=null){if(path.startsWith("/rest/v1/"))c.setRequestProperty("Prefer","return=representation");c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(payload.toString().getBytes("UTF-8"));}}
             int code=c.getResponseCode();String raw=read(c,code);if(code<200||code>=300)throw new IOException(raw.isEmpty()?"HTTP "+code:raw);return new JSONArray(raw);
         }finally{c.disconnect();}
     }
     private String read(HttpURLConnection c,int code)throws Exception{InputStream in=code>=400?c.getErrorStream():c.getInputStream();if(in==null)return "";ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream x=in){byte[] a=new byte[4096];int n;while((n=x.read(a))!=-1)b.write(a,0,n);}return b.toString("UTF-8");}
 
     private void shell(String title,String subtitle){
+        if(chatPoll!=null){chatHandler.removeCallbacks(chatPoll);chatPoll=null;}
         root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(20),dp(18),dp(16));root.setBackgroundColor(BG);setContentView(root);
-        TextView back=label("‹  GRIMY SUITE",14,GOLD,true);root.addView(back,lp(-1,42,0,4));back.setOnClickListener(v->dashboard());
+        TextView back=label("‹  NEXORA",14,GOLD,true);root.addView(back,lp(-1,42,0,4));back.setOnClickListener(v->dashboard());
         root.addView(label(title,22,Color.WHITE,true));root.addView(label(subtitle,12,MUTED,false),lp(-1,-2,5,14));
         ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     }
@@ -322,5 +581,7 @@ public final class GrimySuiteActivity extends Activity {
     private String safe(String s){return s==null?"Unknown error":s;}
     private void busy(boolean b,String message){if(status!=null)status.setText(message);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==REQUEST_AUDIO){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)musicPage();else say("Audio permission is required to scan local music.");}}
-    @Override protected void onDestroy(){if(player!=null){player.release();player=null;}super.onDestroy();}
+    @Override protected void onPause(){super.onPause();if(chatPoll!=null)chatHandler.removeCallbacks(chatPoll);}
+    @Override protected void onResume(){super.onResume();if(chatPoll!=null)chatHandler.postDelayed(chatPoll,10000);}
+    @Override protected void onDestroy(){chatHandler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}super.onDestroy();}
 }

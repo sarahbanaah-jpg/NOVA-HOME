@@ -61,7 +61,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("GRIMY MOVIES", 20, XMAS_GOLD, true);
+        TextView pageTitle = text("NEXORA", 20, XMAS_GOLD, true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -77,17 +77,17 @@ public class LauncherActivity extends Activity {
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
 
-        TextView welcome = text("🎄  MERRY CHRISTMAS  🎄", 22, XMAS_GOLD, true);
+        TextView welcome = text("WELCOME TO NEXORA", 22, XMAS_GOLD, true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
 
-        TextView intro = text("A premium winter night · pick your moment", 13, MUTED, false);
+        TextView intro = text("Your digital world. One home.", 13, MUTED, false);
         intro.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v3.0.0 · GRIMI AI", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v4.0.0 · NEXORA", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -235,9 +235,9 @@ public class LauncherActivity extends Activity {
                 "GRIMY Control Center",
                 "GRIMY SHARE",
                 "GRIMY SUITE",
-                "About GRIMY MOVIES"
+                "About NEXORA"
         };
-        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
+        new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
             else if (which == 1) showComingSoon();
             else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
@@ -247,8 +247,8 @@ public class LauncherActivity extends Activity {
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
             else if (which == 8) new AlertDialog.Builder(this)
-                    .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 3.0.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
+                    .setTitle("NEXORA")
+                    .setMessage("NEXORA 4.0.0\n\nYour digital world in one app.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
