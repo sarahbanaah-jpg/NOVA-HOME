@@ -453,7 +453,15 @@ public final class GrimySuiteActivity extends Activity {
                         item.setOnLongClickListener(v->{
                             new AlertDialog.Builder(this).setMessage("Delete this status?")
                                 .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{
-                                    try{api("/rest/v1/grimy_statuses?id=eq."+row.optString("id"),"DELETE",null,"return=minimal");runOnUiThread(()->{item.setVisibility(View.GONE);say("Status deleted.");});}
+                                    try{
+                                        if(!mediaPath.isEmpty()){
+                                            StringBuilder pth=new StringBuilder();
+                                            for(String part:mediaPath.split("/")){if(pth.length()>0)pth.append("/");pth.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));}
+                                            api("/storage/v1/object/nexora-statuses/"+pth.toString(),"DELETE",null,null);
+                                        }
+                                        api("/rest/v1/grimy_statuses?id=eq."+row.optString("id"),"DELETE",null,"return=minimal");
+                                        runOnUiThread(()->{item.setVisibility(View.GONE);say("Status deleted.");});
+                                    }
                                     catch(Exception e){runOnUiThread(()->say("Delete failed: "+safe(e.getMessage())));}
                                 }).start()).show();return true;
                         });
