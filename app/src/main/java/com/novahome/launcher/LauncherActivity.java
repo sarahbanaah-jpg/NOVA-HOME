@@ -41,29 +41,6 @@ public class LauncherActivity extends Activity {
             return;
         }
         initializeMainApp();
-        handleNotificationIntent(getIntent());
-    }
-
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleNotificationIntent(intent);
-    }
-
-    private void handleNotificationIntent(Intent intent) {
-        if (intent == null) return;
-        String target = intent.getStringExtra("target");
-        if (target == null) target = intent.getStringExtra("notification_target");
-        if (target == null) return;
-        if ("updates".equalsIgnoreCase(target)) {
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                if (updateManager != null) updateManager.check(true);
-            }, 500);
-        } else {
-            showModeChooser();
-        }
-        intent.removeExtra("target");
-        intent.removeExtra("notification_target");
     }
 
     private void initializeMainApp() {
