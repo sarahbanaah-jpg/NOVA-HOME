@@ -10,6 +10,11 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.firestore.FirebaseFirestore;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.*;
 
 public class LauncherActivity extends Activity {
@@ -30,10 +35,16 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         initializeMainApp();
     }
 
     private void initializeMainApp() {
+        registerPushToken();
         UpdateWorkScheduler.schedule(getApplicationContext());
         try { DeviceCommunityActivity.registerIfDue(getApplicationContext()); } catch (Exception ignored) {}
         buildShell();
@@ -50,6 +61,10 @@ public class LauncherActivity extends Activity {
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
+    }
+
+    private void registerPushToken() {
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(token));
     }
 
     private void buildShell() {
