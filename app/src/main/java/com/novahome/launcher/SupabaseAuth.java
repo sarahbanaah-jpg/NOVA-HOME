@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 
 import org.json.JSONObject;
@@ -28,6 +30,7 @@ public final class SupabaseAuth {
     private static final String SESSION = "encrypted_session";
     private static final String KEY_ALIAS = "nexora_supabase_session_key";
     private static final ExecutorService IO = Executors.newCachedThreadPool();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private SupabaseAuth() {}
 
@@ -43,19 +46,19 @@ public final class SupabaseAuth {
             catch (Exception e) { error = friendly(e); }
             final JSONObject value = result;
             final String problem = error;
-            if (callback != null) callback.onComplete(value, problem);
+            if (callback != null) MAIN.post(() -> callback.onComplete(value, problem));
         });
     }
 
     public interface Work { JSONObject execute() throws Exception; }
 
-    public static JSONObject signUp(String email, String password) throws Exception {
+    public static JSONObject signUp(String email, String password, Context context) throws Exception {
         JSONObject body = new JSONObject();
         body.put("email", email);
         body.put("password", password);
         JSONObject response = request("/auth/v1/signup", "POST", body, null);
         JSONObject session = response.optJSONObject("session");
-        if (session != null && session.has("access_token")) saveSessionFromResponse(null, response);
+        if (session != null && session.has("access_token")) saveSessionFromResponse(context, response);
         return response;
     }
 
