@@ -87,7 +87,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.9.0 · GRIMI AI", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v3.0.0 · GRIMI AI", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -116,6 +116,12 @@ public class LauncherActivity extends Activity {
         sp.topMargin = dp(12);
         modeChooser.addView(share, sp);
         share.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
+
+        TextView suite = action("✦  GRIMY SUITE");
+        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(50));
+        suiteParams.topMargin = dp(12);
+        modeChooser.addView(suite, suiteParams);
+        suite.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -228,6 +234,7 @@ public class LauncherActivity extends Activity {
                 "Device Community",
                 "GRIMY Control Center",
                 "GRIMY SHARE",
+                "GRIMY SUITE",
                 "About GRIMY MOVIES"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
@@ -238,9 +245,10 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
-            else if (which == 7) new AlertDialog.Builder(this)
+            else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
+            else if (which == 8) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.9.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
+                    .setMessage("GRIMY MOVIES 3.0.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }

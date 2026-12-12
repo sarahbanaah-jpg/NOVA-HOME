@@ -20,7 +20,7 @@
     <application
         android:hardwareAccelerated="true"
         android:allowBackup="false"
-        android:label="GRIMY MOVIES"
+        android:label="NOVA HOME"
         android:icon="@drawable/grimy_movies_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
@@ -40,6 +40,11 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
         </activity>
         <activity
             android:name=".UpdateActivity"
@@ -47,7 +52,7 @@
             android:theme="@style/AppTheme"/>
         <activity android:name=".DeviceCommunityActivity" android:exported="false" />
         <activity android:name=".GrimyFeaturesActivity" android:exported="false" />
-        <activity android:name=".GrimyShareActivity" android:exported="false" />
+        <activity android:name=".GrimyShareActivity" android:exported="false" />\n        <activity android:name=".GrimySuiteActivity" android:exported="false" />
         <activity
             android:name=".GrimiAiActivity"
             android:exported="false"

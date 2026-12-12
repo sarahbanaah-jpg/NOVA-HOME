@@ -111,3 +111,18 @@ An in-place update requires the same package ID **and the exact signing certific
 - Watch Movies remains Coming Soon.
 - Existing in-app update system and its UI are unchanged.
 - Version code: 20807.
+
+
+## GRIMY MOVIES 3.0.0 — GRIMY Suite
+
+- GRIMY CONNECT: Supabase email/password sign-in, public usernames, exact-username discovery, friend requests and acceptance.
+- GRIMY CHAT: authenticated one-to-one text messages for accepted contacts. A manual refresh is available; this build does not claim realtime typing/presence or push delivery.
+- GRIMY CLOUD: private per-account Supabase Storage with upload/list/download for common media and documents, up to 100 MB per file.
+- GRIMY MUSIC: local Android MediaStore music browsing and playback. It does not stream licensed online catalogues.
+- GRIMY NOTIFICATIONS: in-app account/message notification inbox; new messages create a database notification. Android push notifications are not included in this release.
+- GRIMI INTELLIGENCE: entry point to the existing GRIMI AI assistant.
+- Database tables are protected with RLS. Profiles are visible only to signed-in users; messages require an accepted friendship; cloud objects are scoped to the authenticated user's UUID folder. Service-role credentials remain server-side.
+- The Supabase social Edge Function validates the caller's JWT before accepting a friend request or marking a notification read.
+- Account creation may require email confirmation depending on the Supabase Auth project's confirmation setting.
+- Nearby/offline peer-to-peer sharing and QR transfer remain in GRIMY SHARE follow-up work; long-distance GRIMY SHARE continues to use expiring codes.
+- App label: NOVA HOME (the in-app GRIMY MOVIES branding remains). The app retains its launcher icon and is offered both as a normal app and as a selectable Android Home launcher.\n- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
