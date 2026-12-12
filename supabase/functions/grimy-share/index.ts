@@ -33,7 +33,8 @@ async function storage(path: string, action: "upload" | "download", seconds = 60
   if (!signed) throw new Error("Storage did not return a signed URL");
   if (signed.startsWith("http")) return signed;
   if (signed.startsWith("/storage/v1/")) return PROJECT_URL + signed;
-  if (signed.startsWith("/object/")) return PROJECT_URL + "/storage/v1" + signed;\n  return PROJECT_URL + "/storage/v1/" + signed.replace(/^\\/+/, "");
+  if (signed.startsWith("/object/")) return PROJECT_URL + "/storage/v1" + signed;
+  return PROJECT_URL + "/storage/v1/" + signed.replace(/^\/+/, "");
 }
 async function rest(path: string, init: RequestInit = {}) {
   const response = await fetch(`${PROJECT_URL}/rest/v1/${path}`, {
