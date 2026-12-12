@@ -228,6 +228,7 @@ public class LauncherActivity extends Activity {
                 "Device Community",
                 "GRIMY Control Center",
                 "GRIMY SHARE",
+                "GRIMY SUITE",
                 "About GRIMY MOVIES"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
