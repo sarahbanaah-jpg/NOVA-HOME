@@ -78,7 +78,8 @@ create table if not exists public.grimy_notifications (
 create index if not exists grimy_notifications_user_created_idx on public.grimy_notifications(user_id, created_at desc);
 alter table public.grimy_notifications enable row level security;
 revoke all on public.grimy_notifications from anon;
-grant select, update on public.grimy_notifications to authenticated;
+grant select on public.grimy_notifications to authenticated;
+grant update(read_at) on public.grimy_notifications to authenticated;
 drop policy if exists "Users read their notifications" on public.grimy_notifications;
 create policy "Users read their notifications" on public.grimy_notifications for select to authenticated using ((select auth.uid()) = user_id);
 drop policy if exists "Users mark their notifications read" on public.grimy_notifications;
