@@ -69,7 +69,7 @@ public final class GrimySuiteActivity extends Activity {
         try{
             SharedPreferences notificationState=getSharedPreferences("nexora_notification_state",MODE_PRIVATE);
             if(notificationState.getString("last_notified_at","").isEmpty()){
-                java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US);
+                java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS+00:00",Locale.US);
                 iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
                 notificationState.edit().putString("last_notified_at",iso.format(new java.util.Date())).apply();
             }
