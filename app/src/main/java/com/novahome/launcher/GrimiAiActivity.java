@@ -143,8 +143,17 @@ public class GrimiAiActivity extends Activity {
         input.setText("");
         ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(), 0);
         addMessage("user", prompt);
-        history.put(new JSONObject() {{ put("role", "user"); put("content", prompt); }});
+        remember("user", prompt);
         sendRequest();
+    }
+
+    private void remember(String role, String content) {
+        try {
+            JSONObject message = new JSONObject();
+            message.put("role", role);
+            message.put("content", content);
+            history.put(message);
+        } catch (Exception ignored) {}
     }
 
     private void sendRequest() {
@@ -181,7 +190,7 @@ public class GrimiAiActivity extends Activity {
                 String answer = response.getString("answer");
                 runOnUiThread(() -> {
                     addMessage("assistant", answer);
-                    history.put(new JSONObject() {{ put("role", "assistant"); put("content", answer); }});
+                    remember("assistant", answer);
                     quota.setText("Remaining today · this device: " + response.optInt("device_remaining") +
                             " · everyone: " + response.optInt("global_remaining"));
                     status.setText("Ready when you are");
