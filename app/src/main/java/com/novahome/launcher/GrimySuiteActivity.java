@@ -29,6 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 /** GRIMY MOVIES 3.0: authenticated social, cloud, local music, notifications and GRIMI hub. */
 public final class GrimySuiteActivity extends Activity {
@@ -54,6 +58,15 @@ public final class GrimySuiteActivity extends Activity {
         prefs=getSharedPreferences("grimy_suite",MODE_PRIVATE);
         token=prefs.getString("access_token","");uid=prefs.getString("user_id","");email=prefs.getString("email","");username=prefs.getString("username","");
         if(!token.isEmpty()&&!uid.isEmpty()) dashboard(); else authScreen();
+    }
+
+    private void scheduleNotificationSync(){
+        try{
+            PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
+                    GrimyNotificationWorker.class,15,TimeUnit.MINUTES).build();
+            WorkManager.getInstance(getApplicationContext()).enqueueUniquePeriodicWork(
+                    "nexora_notification_sync",ExistingPeriodicWorkPolicy.KEEP,request);
+        }catch(Exception ignored){}
     }
 
     private void authScreen(){
@@ -110,6 +123,7 @@ public final class GrimySuiteActivity extends Activity {
     }
 
     private void dashboard(){
+        scheduleNotificationSync();
         shell("NEXORA SOCIAL","Your people, conversations, files and AI in one place.");
         TextView who=label("Signed in as @"+(username.isEmpty()?email:username),13,GOLD,true);body.addView(who,lp(-1,-2,0,18));
         addTile("GRIMY CONNECT","Find people and send friend requests.",()->connectPage());
@@ -118,10 +132,10 @@ public final class GrimySuiteActivity extends Activity {
         addTile("GRIMY STATUS","Share a short update that expires after 24 hours.",()->statusPage());
         addTile("GRIMY CLOUD","Back up and retrieve your files privately.",()->cloudPage());
         addTile("GRIMY MUSIC","Browse and play music stored on this phone.",()->musicPage());
-        addTile("GRIMY NOTIFICATIONS","View account and message notifications.",()->notificationsPage());
+        addTile("GRIMY NOTIFICATIONS","Inbox plus background sync when Android schedules it (about every 15 minutes).",()->notificationsPage());
         addTile("GRIMI INTELLIGENCE","Open your GRIMI AI assistant.",()->startActivity(new Intent(this,GrimiAiActivity.class)));
         TextView logout=button("SIGN OUT");body.addView(logout,lp(-1,48,18,0));
-        logout.setOnClickListener(v->{prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
+        logout.setOnClickListener(v->{WorkManager.getInstance(getApplicationContext()).cancelUniqueWork("nexora_notification_sync");prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
     }
 
     private void connectPage(){
