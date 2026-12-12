@@ -156,8 +156,10 @@ public class LoginActivity extends Activity {
 
     private void signIn() {
         if (busy || !valid(true)) return;
+        final String enteredEmail = email();
+        final String enteredPassword = password();
         setBusy(true, "Signing in securely…");
-        SupabaseAuth.run(() -> SupabaseAuth.signIn(email(), password(), this), (result, error) -> {
+        SupabaseAuth.run(() -> SupabaseAuth.signIn(enteredEmail, enteredPassword, this), (result, error) -> {
             if (isFinishing() || isDestroyed()) return;
             if (error != null) setBusy(false, error);
             else openApp();
@@ -166,8 +168,10 @@ public class LoginActivity extends Activity {
 
     private void createAccount() {
         if (busy || !valid(true)) return;
+        final String enteredEmail = email();
+        final String enteredPassword = password();
         setBusy(true, "Creating your account…");
-        SupabaseAuth.run(() -> SupabaseAuth.signUp(email(), password(), this), (result, error) -> {
+        SupabaseAuth.run(() -> SupabaseAuth.signUp(enteredEmail, enteredPassword, this), (result, error) -> {
             if (isFinishing() || isDestroyed()) return;
             if (error != null) setBusy(false, error);
             else if (result != null && result.has("access_token")) openApp();
@@ -177,8 +181,9 @@ public class LoginActivity extends Activity {
 
     private void resetPassword() {
         if (busy || !valid(false)) return;
+        final String enteredEmail = email();
         setBusy(true, "Sending password reset email…");
-        SupabaseAuth.run(() -> SupabaseAuth.resetPassword(email()), (result, error) -> {
+        SupabaseAuth.run(() -> SupabaseAuth.resetPassword(enteredEmail), (result, error) -> {
             if (isFinishing() || isDestroyed()) return;
             setBusy(false, error == null
                     ? "If an account exists for this email, a password reset email has been sent."
