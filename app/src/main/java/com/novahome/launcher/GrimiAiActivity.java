@@ -112,6 +112,13 @@ public class GrimiAiActivity extends Activity {
         newChat.setContentDescription("New chat");
         header.addView(newChat, new LinearLayout.LayoutParams(dp(42), dp(44)));
         newChat.setOnClickListener(v -> startNewChat(true));
+
+        TextView deviceInfo = label("ID", 11, MUTED, true);
+        deviceInfo.setGravity(Gravity.CENTER);
+        deviceInfo.setContentDescription("Copy this device ID");
+        header.addView(deviceInfo, new LinearLayout.LayoutParams(dp(34), dp(44)));
+        deviceInfo.setOnClickListener(v -> showDeviceId());
+
         root.addView(header);
 
         View divider = new View(this);
@@ -567,6 +574,19 @@ public class GrimiAiActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         }).start();
+    }
+
+    private void showDeviceId() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("This device's GRIMI ID")
+                .setMessage(deviceId + "\n\nThis ID identifies your GRIMI installation. Share it only when requesting support or your one-time bonus.")
+                .setPositiveButton("Copy ID", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("GRIMI device ID", deviceId));
+                    Toast.makeText(this, "Device ID copied", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void startVoice() {
