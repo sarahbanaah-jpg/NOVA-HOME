@@ -125,4 +125,4 @@ An in-place update requires the same package ID **and the exact signing certific
 - The Supabase social Edge Function validates the caller's JWT before accepting a friend request or marking a notification read.
 - Account creation may require email confirmation depending on the Supabase Auth project's confirmation setting.
 - Nearby/offline peer-to-peer sharing and QR transfer remain in GRIMY SHARE follow-up work; long-distance GRIMY SHARE continues to use expiring codes.
-- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
+- App label: NOVA HOME (the in-app GRIMY MOVIES branding remains). The app retains its launcher icon and is offered both as a normal app and as a selectable Android Home launcher.\n- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
