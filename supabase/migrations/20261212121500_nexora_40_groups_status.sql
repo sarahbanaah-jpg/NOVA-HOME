@@ -63,6 +63,7 @@ as $$
     where m.group_id = target_group and m.user_id = (select auth.uid())
   );
 $$;
+grant usage on schema private to authenticated;
 revoke all on function private.is_grimy_group_member(uuid) from public, anon;
 grant execute on function private.is_grimy_group_member(uuid) to authenticated;
 
