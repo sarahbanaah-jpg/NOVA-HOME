@@ -239,7 +239,8 @@ public class LauncherActivity extends Activity {
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
             else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
-            else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));\n            else if (which == 8) new AlertDialog.Builder(this)
+            else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
+            else if (which == 8) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
                     .setMessage("GRIMY MOVIES 3.0.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
