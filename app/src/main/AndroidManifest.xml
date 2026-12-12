@@ -41,6 +41,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/nova_file_paths"/>
         </provider>
+        <activity android:name=".LoginActivity" android:exported="false" />
+        <activity android:name=".NotificationAdminActivity" android:exported="false" />
+        <service android:name=".NexoraMessagingService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
         <activity
             android:name=".LauncherActivity"
             android:exported="true">
