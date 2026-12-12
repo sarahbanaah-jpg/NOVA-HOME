@@ -269,7 +269,7 @@ public final class GrimySuiteActivity extends Activity {
         TextView list=label("Loading notifications…",13,Color.WHITE,false);body.addView(list);
         new Thread(()->{try{
             JSONArray a=apiArray("/rest/v1/grimy_notifications?user_id=eq."+uid+"&select=id,title,body,created_at,read_at&order=created_at.desc&limit=50",null);
-            runOnUiThread(()->{list.setText(a.length()==0?"You're all caught up.":"");for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);String id=n.optString("id");TextView item=label(n.optString("title")+"\n"+n.optString("body")+"\n"+n.optString("created_at"),13,Color.WHITE,false);item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,7,0));item.setOnClickListener(v->new Thread(()->{try{JSONObject p=new JSONObject();p.put("read_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).format(new java.util.Date()));socialAction("mark_notification_read",id);runOnUiThread(()->item.setAlpha(.55f));}catch(Exception ignored){}}).start());}});
+            runOnUiThread(()->{list.setText(a.length()==0?"You're all caught up.":"");for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);String id=n.optString("id");TextView item=label(n.optString("title")+"\n"+n.optString("body")+"\n"+n.optString("created_at"),13,Color.WHITE,false);item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,7,0));item.setOnClickListener(v->new Thread(()->{try{socialAction("mark_notification_read",id);runOnUiThread(()->item.setAlpha(.55f));}catch(Exception ignored){}}).start());}});
         }catch(Exception e){runOnUiThread(()->list.setText("Could not load notifications: "+safe(e.getMessage())));}}).start();
     }
 
@@ -318,7 +318,7 @@ public final class GrimySuiteActivity extends Activity {
     private LinearLayout.LayoutParams lp(int w,int h,int top,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.topMargin=dp(top);p.bottomMargin=dp(bottom);return p;}
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private void say(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    private String utcNow(){java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSXXX",Locale.US);f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));return f.format(new java.util.Date());}
+    private String utcNow(){java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSZ",Locale.US);f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));return f.format(new java.util.Date());}
     private String safe(String s){return s==null?"Unknown error":s;}
     private void busy(boolean b,String message){if(status!=null)status.setText(message);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==REQUEST_AUDIO){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)musicPage();else say("Audio permission is required to scan local music.");}}
