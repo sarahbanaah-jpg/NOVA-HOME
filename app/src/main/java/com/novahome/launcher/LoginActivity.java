@@ -7,32 +7,25 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import com.google.firebase.auth.FirebaseAuth;
+import org.json.JSONObject;
 
 public class LoginActivity extends Activity {
     private static final int BG = 0xFF080A12;
     private static final int GOLD = 0xFFE8C56A;
-    private FirebaseAuth auth;
-    private EditText emailField;
-    private EditText passwordField;
-    private TextView status;
-    private TextView signIn;
-    private TextView createAccount;
+    private EditText emailField, passwordField;
+    private TextView status, signIn, createAccount, reset;
     private boolean busy;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        auth = FirebaseAuth.getInstance();
-        if (auth.getCurrentUser() != null) {
+        if (SupabaseAuth.hasSession(this)) {
             openApp();
             return;
         }
@@ -88,7 +81,7 @@ public class LoginActivity extends Activity {
         page.addView(createAccount, ca);
         createAccount.setOnClickListener(v -> createAccount());
 
-        TextView reset = label("Forgot password?", 14, GOLD, true);
+        reset = label("Forgot password?", 14, GOLD, true);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(0, dp(18), 0, dp(12));
         reset.setClickable(true);
@@ -144,82 +137,16 @@ public class LoginActivity extends Activity {
         return view;
     }
 
-    private void signIn() {
-        String email = email();
-        String password = password();
-        if (!valid(email, password)) return;
-        setBusy(true, "Signing in…");
-        auth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) {
-                        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
-                        if (user != null && "leonelsquare7@gmail.com".equalsIgnoreCase(user.getEmail())) {
-                            user.reload().addOnCompleteListener(reload -> {
-                                com.google.firebase.auth.FirebaseUser refreshed = auth.getCurrentUser();
-                                if (refreshed != null && refreshed.isEmailVerified()) openApp();
-                                else {
-                                    if (refreshed != null) refreshed.sendEmailVerification();
-                                    auth.signOut();
-                                    setBusy(false, "Verify leonelsquare7@gmail.com using the email link, then sign in again to access admin tools.");
-                                }
-                            });
-                        } else openApp();
-                    } else setBusy(false, message(task.getException(), "Sign-in failed. Check your email and password."));
-                });
-    }
+    private String email() { return emailField.getText().toString().trim(); }
+    private String password() { return passwordField.getText().toString(); }
 
-    private void createAccount() {
-        String email = email();
-        String password = password();
-        if (!valid(email, password)) return;
-        setBusy(true, "Creating your account…");
-        auth.createUserWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) {
-                        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
-                        if (user != null) user.sendEmailVerification()
-                                .addOnCompleteListener(verify -> {
-                                    auth.signOut();
-                                    setBusy(false, verify.isSuccessful()
-                                            ? "Account created. Verify your email from the link we sent, then sign in."
-                                            : "Account created, but verification email could not be sent. Try signing in and resend it.");
-                                });
-                        else setBusy(false, "Account created. Please sign in.");
-                    } else setBusy(false, message(task.getException(), "Account creation failed. Please try again."));
-                });
-    }
-
-    private void resetPassword() {
-        String email = email();
-        if (email.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            emailField.setError("Enter a valid email address first");
-            emailField.requestFocus();
-            return;
-        }
-        setBusy(true, "Sending password reset email…");
-        auth.sendPasswordResetEmail(email)
-                .addOnCompleteListener(this, task -> {
-                    setBusy(false, task.isSuccessful()
-                            ? "If an account exists for this address, a reset email has been sent."
-                            : message(task.getException(), "Could not send the reset email."));
-                });
-    }
-
-    private String email() {
-        return emailField.getText().toString().trim();
-    }
-
-    private String password() {
-        return passwordField.getText().toString();
-    }
-
-    private boolean valid(String email, String password) {
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+    private boolean valid(boolean requirePassword) {
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email()).matches()) {
             emailField.setError("Enter a valid email address");
             emailField.requestFocus();
             return false;
         }
-        if (password.length() < 6) {
+        if (requirePassword && password().length() < 6) {
             passwordField.setError("Password must contain at least 6 characters");
             passwordField.requestFocus();
             return false;
@@ -227,24 +154,46 @@ public class LoginActivity extends Activity {
         return true;
     }
 
-    private String message(Exception error, String fallback) {
-        if (error == null || error.getMessage() == null) return fallback;
-        String raw = error.getMessage();
-        if (raw.contains("network")) return "Network error. Check your internet connection.";
-        if (raw.contains("already in use")) return "An account already uses this email. Try signing in.";
-        if (raw.contains("no user record")) return "No account was found for this email.";
-        if (raw.contains("password is invalid") || raw.contains("invalid credential")) return "Email or password is incorrect.";
-        if (raw.contains("weak-password")) return "Choose a stronger password with at least 6 characters.";
-        return fallback;
+    private void signIn() {
+        if (busy || !valid(true)) return;
+        setBusy(true, "Signing in securely…");
+        SupabaseAuth.run(() -> SupabaseAuth.signIn(email(), password(), this), (result, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (error != null) setBusy(false, error);
+            else openApp();
+        });
+    }
+
+    private void createAccount() {
+        if (busy || !valid(true)) return;
+        setBusy(true, "Creating your account…");
+        SupabaseAuth.run(() -> SupabaseAuth.signUp(email(), password()), (result, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (error != null) setBusy(false, error);
+            else if (result != null && result.has("access_token")) openApp();
+            else setBusy(false, "Account created. Check your inbox for the Supabase verification email, then sign in.");
+        });
+    }
+
+    private void resetPassword() {
+        if (busy || !valid(false)) return;
+        setBusy(true, "Sending password reset email…");
+        SupabaseAuth.run(() -> SupabaseAuth.resetPassword(email()), (result, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            setBusy(false, error == null
+                    ? "If an account exists for this email, a password reset email has been sent."
+                    : error);
+        });
     }
 
     private void setBusy(boolean value, String message) {
         busy = value;
-        if (status != null) status.setText(message == null ? "" : message);
-        if (signIn != null) signIn.setEnabled(!value);
-        if (createAccount != null) createAccount.setEnabled(!value);
-        if (signIn != null) signIn.setAlpha(value ? 0.55f : 1f);
-        if (createAccount != null) createAccount.setAlpha(value ? 0.55f : 1f);
+        status.setText(message == null ? "" : message);
+        signIn.setEnabled(!value);
+        createAccount.setEnabled(!value);
+        reset.setEnabled(!value);
+        signIn.setAlpha(value ? 0.55f : 1f);
+        createAccount.setAlpha(value ? 0.55f : 1f);
     }
 
     private void openApp() {
