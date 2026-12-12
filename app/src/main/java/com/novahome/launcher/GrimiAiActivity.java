@@ -2,6 +2,9 @@ package com.novahome.launcher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -12,14 +15,11 @@ import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
-import android.speech.tts.UtteranceProgressListener;
-import java.util.Locale;
+import android.text.Html;
+import android.text.Spanned;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
 import android.widget.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,142 +31,313 @@ import java.util.*;
 public class GrimiAiActivity extends Activity {
     private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
     private static final String SUPABASE_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
-    private static final int BG = 0xFF080A12, PANEL = 0xFF151827, ACCENT = 0xFFB58CFF, GOLD = 0xFFE8C56A;
+    private static final int BG = 0xFF101114;
+    private static final int SURFACE = 0xFF1D1F24;
+    private static final int USER_BUBBLE = 0xFF292B32;
+    private static final int TEXT = 0xFFF2F2F5;
+    private static final int MUTED = 0xFF9A9DA7;
+    private static final int ACCENT = 0xFFC5A8FF;
+
     private LinearLayout messages;
+    private ScrollView scroll;
     private EditText input;
     private TextView status, quota;
-    private Button send, mic;
+    private ImageButton send, mic;
     private final JSONArray history = new JSONArray();
     private SpeechRecognizer recognizer;
-    private TextToSpeech tts;
-    private boolean ttsReady = false;
     private String deviceId;
+    private boolean requestInProgress = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
         SharedPreferences prefs = getSharedPreferences("grimi_ai", MODE_PRIVATE);
         deviceId = prefs.getString("device_id", null);
         if (deviceId == null) {
             deviceId = UUID.randomUUID().toString();
             prefs.edit().putString("device_id", deviceId).apply();
         }
-        tts = new TextToSpeech(this, result -> {
-            if (result == TextToSpeech.SUCCESS) {
-                int languageResult = tts.setLanguage(Locale.US);
-                if (languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
-                    selectMaleEnglishVoice();
-                    // A slightly slower, lower delivery is less clipped and less synthetic.
-                    tts.setSpeechRate(0.94f);
-                    tts.setPitch(0.96f);
-                    ttsReady = true;
-                }
-            }
-        });
         buildUi();
-        addMessage("assistant", "Hello! I'm GRIMI AI. Ask me anything, or tap the microphone to speak.");
+        addMessage("assistant", "Hey, I'm GRIMI. What would you like to work on?");
     }
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
         root.setBackgroundColor(BG);
+        root.setPadding(dp(16), dp(8), dp(16), dp(8));
         setContentView(root);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = label("‹", 34, Color.WHITE, true);
+        header.setPadding(0, dp(4), 0, dp(12));
+        TextView back = label("‹", 34, TEXT, false);
+        back.setGravity(Gravity.CENTER);
         header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(48)));
         back.setOnClickListener(v -> finish());
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        TextView avatar = label("✦", 19, BG, true);
+        avatar.setGravity(Gravity.CENTER);
+        GradientDrawable avatarBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFE2D2FF, 0xFF9C78E8});
+        avatarBg.setShape(GradientDrawable.OVAL);
+        avatar.setBackground(avatarBg);
+        identity.addView(avatar, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = label("GRIMI AI", 21, GOLD, true);
-        TextView sub = label("YOUR NOVA HOME ASSISTANT", 10, 0xFFB6B8C8, false);
-        titles.addView(title); titles.addView(sub);
-        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+        titles.setPadding(dp(10), 0, 0, 0);
+        titles.addView(label("GRIMI", 17, TEXT, true));
+        titles.addView(label("AI ASSISTANT", 9, MUTED, true));
+        identity.addView(titles);
+        header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView newChat = label("＋", 24, TEXT, false);
+        newChat.setGravity(Gravity.CENTER);
+        header.addView(newChat, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        newChat.setOnClickListener(v -> {
+            messages.removeAllViews();
+            while (history.length() > 0) history.remove(0);
+            addMessage("assistant", "New chat. What can I help you with?");
+            status.setText("Ready");
+        });
         root.addView(header);
 
-        TextView orb = label("✦", 40, ACCENT, true);
-        orb.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams orbP = new LinearLayout.LayoutParams(-1, dp(68));
-        orbP.topMargin = dp(8);
-        root.addView(orb, orbP);
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF282A30);
+        root.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
 
-        status = label("Ready when you are", 12, 0xFFB6B8C8, false);
-        status.setGravity(Gravity.CENTER);
-        root.addView(status);
-        quota = label("Daily shared limits: 10 per device · 100 total", 10, 0xFF85899B, false);
-        quota.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(-1, -2);
-        qp.topMargin = dp(4);
-        root.addView(quota, qp);
-
-        ScrollView scroll = new ScrollView(this);
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         messages = new LinearLayout(this);
         messages.setOrientation(LinearLayout.VERTICAL);
-        messages.setPadding(0, dp(12), 0, dp(12));
-        scroll.addView(messages);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
-        sp.topMargin = dp(10);
-        root.addView(scroll, sp);
+        messages.setPadding(0, dp(18), 0, dp(20));
+        scroll.addView(messages, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        status = label("Ready", 11, MUTED, false);
+        status.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusP = new LinearLayout.LayoutParams(-1, -2);
+        statusP.bottomMargin = dp(7);
+        root.addView(status, statusP);
+
+        quota = label("Daily usage limits apply", 10, 0xFF777B85, false);
+        quota.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams quotaP = new LinearLayout.LayoutParams(-1, -2);
+        quotaP.bottomMargin = dp(8);
+        root.addView(quota, quotaP);
 
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
+        composer.setPadding(dp(8), dp(5), dp(6), dp(5));
+        GradientDrawable composerBg = new GradientDrawable();
+        composerBg.setColor(SURFACE);
+        composerBg.setCornerRadius(dp(26));
+        composer.setBackground(composerBg);
+
+        mic = new ImageButton(this);
+        mic.setImageResource(android.R.drawable.ic_btn_speak_now);
+        mic.setColorFilter(0xFFB9BBC4);
+        mic.setBackgroundColor(Color.TRANSPARENT);
+        mic.setContentDescription("Voice input");
+        composer.addView(mic, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        mic.setOnClickListener(v -> startVoice());
+
         input = new EditText(this);
         input.setSingleLine(false);
-        input.setMaxLines(3);
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(0xFF85899B);
-        input.setHint("Message GRIMI AI…");
+        input.setMaxLines(4);
+        input.setMinLines(1);
+        input.setTextColor(TEXT);
+        input.setHintTextColor(0xFF898D97);
+        input.setHint("Ask GRIMI anything");
         input.setTextSize(15);
-        input.setPadding(dp(14), dp(10), dp(14), dp(10));
-        GradientDrawable field = new GradientDrawable();
-        field.setColor(PANEL); field.setCornerRadius(dp(18));
-        input.setBackground(field);
-        composer.addView(input, new LinearLayout.LayoutParams(0, dp(52), 1));
+        input.setBackgroundColor(Color.TRANSPARENT);
+        input.setPadding(dp(8), dp(8), dp(5), dp(8));
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+        composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
 
-        mic = new Button(this);
-        mic.setText("🎙");
-        composer.addView(mic, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        mic.setOnClickListener(v -> startVoice());
-        send = new Button(this);
-        send.setText("➤");
-        composer.addView(send, new LinearLayout.LayoutParams(dp(54), dp(52)));
+        send = new ImageButton(this);
+        send.setImageResource(android.R.drawable.ic_menu_send);
+        send.setColorFilter(Color.WHITE);
+        GradientDrawable sendBg = new GradientDrawable();
+        sendBg.setColor(0xFF8F70D5);
+        sendBg.setShape(GradientDrawable.OVAL);
+        send.setBackground(sendBg);
+        send.setContentDescription("Send message");
+        composer.addView(send, new LinearLayout.LayoutParams(dp(42), dp(42)));
         send.setOnClickListener(v -> submit());
         root.addView(composer);
+
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                submit();
+                return true;
+            }
+            return false;
+        });
     }
 
     private void addMessage(String role, String content) {
-        LinearLayout messageBlock = new LinearLayout(this);
-        messageBlock.setOrientation(LinearLayout.VERTICAL);
-        TextView bubble = label((role.equals("assistant") ? "GRIMI  " : "YOU  ") + content, 14,
-                role.equals("assistant") ? 0xFFF2F1F8 : Color.WHITE, false);
-        bubble.setPadding(dp(14), dp(12), dp(14), dp(12));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(role.equals("assistant") ? PANEL : 0xFF28203C);
-        bg.setCornerRadius(dp(16));
-        bubble.setBackground(bg);
-        messageBlock.addView(bubble, new LinearLayout.LayoutParams(-1, -2));
-        if (role.equals("assistant")) {
-            Button speakButton = new Button(this);
-            speakButton.setText("▶ Speak");
-            speakButton.setOnClickListener(v -> speakAnswer(content, speakButton));
-            LinearLayout.LayoutParams speakParams = new LinearLayout.LayoutParams(-2, dp(44));
-            speakParams.gravity = Gravity.END;
-            messageBlock.addView(speakButton, speakParams);
+        boolean assistant = role.equals("assistant");
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+
+        if (!assistant) {
+            TextView bubble = label(content, 15, TEXT, false);
+            bubble.setGravity(Gravity.START);
+            bubble.setPadding(dp(15), dp(11), dp(15), dp(11));
+            GradientDrawable bubbleBg = new GradientDrawable();
+            bubbleBg.setColor(USER_BUBBLE);
+            bubbleBg.setCornerRadius(dp(20));
+            bubble.setBackground(bubbleBg);
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.END);
+            line.addView(bubble, new LinearLayout.LayoutParams(-2, -2));
+            block.addView(line);
+        } else {
+            LinearLayout assistantHeader = new LinearLayout(this);
+            assistantHeader.setGravity(Gravity.CENTER_VERTICAL);
+            TextView mark = label("✦", 16, ACCENT, true);
+            assistantHeader.addView(mark, new LinearLayout.LayoutParams(dp(26), dp(28)));
+            assistantHeader.addView(label("GRIMI", 12, 0xFFD6C5FA, true));
+            block.addView(assistantHeader);
+
+            TextView answer = new TextView(this);
+            answer.setText(renderMarkdown(cleanAnswer(content)));
+            answer.setTextColor(TEXT);
+            answer.setTextSize(15.5f);
+            answer.setLineSpacing(dp(4), 1.0f);
+            answer.setLinkTextColor(ACCENT);
+            answer.setTextIsSelectable(true);
+            answer.setPadding(dp(2), dp(5), dp(2), dp(5));
+            block.addView(answer, new LinearLayout.LayoutParams(-1, -2));
+
+            TextView copy = label("Copy", 12, MUTED, true);
+            copy.setPadding(dp(4), dp(7), dp(12), dp(7));
+            copy.setOnClickListener(v -> {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("GRIMI answer", cleanAnswer(content)));
+                Toast.makeText(this, "Answer copied", Toast.LENGTH_SHORT).show();
+            });
+            block.addView(copy);
         }
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.bottomMargin = dp(9);
-        messages.addView(messageBlock, p);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = assistant ? dp(22) : dp(16);
+        block.setLayoutParams(params);
+        messages.addView(block);
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    // Remove accidental model-emitted horizontal rules before the first sentence or between sections.
+    private String cleanAnswer(String raw) {
+        if (raw == null) return "";
+        StringBuilder out = new StringBuilder();
+        String[] lines = raw.replace("\r", "").split("\n");
+        for (String original : lines) {
+            String line = original.trim();
+            if (line.matches("[-—–_*]{3,}")) continue;
+            line = line.replaceFirst("^[-—–]{3,}\\s*(?=[A-Za-z0-9])", "");
+            if (line.matches("[|\\s:=-]{3,}")) continue;
+            if (out.length() > 0) out.append('\n');
+            out.append(line);
+        }
+        return out.toString().trim();
+    }
+
+    // A small native Markdown renderer keeps headings, lists, code and emphasis readable without a web view.
+    private Spanned renderMarkdown(String markdown) {
+        StringBuilder html = new StringBuilder();
+        boolean inCode = false, inUl = false, inOl = false, inQuote = false;
+        String[] lines = markdown.split("\n");
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.startsWith("```")) {
+                if (inUl) { html.append("</ul>"); inUl = false; }
+                if (inOl) { html.append("</ol>"); inOl = false; }
+                if (inQuote) { html.append("</blockquote>"); inQuote = false; }
+                html.append(inCode ? "</code></pre>" : "<pre><code>");
+                inCode = !inCode;
+                continue;
+            }
+            if (inCode) {
+                html.append(escapeHtml(raw)).append("<br>");
+                continue;
+            }
+            if (line.isEmpty()) {
+                if (inUl) { html.append("</ul>"); inUl = false; }
+                if (inOl) { html.append("</ol>"); inOl = false; }
+                if (inQuote) { html.append("</blockquote>"); inQuote = false; }
+                html.append("<br>");
+                continue;
+            }
+            if (line.matches("[-—–_*]{3,}") || line.matches("\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?")) continue;
+            if (line.startsWith("|")) {
+                String[] cells = line.split("\\|");
+                StringBuilder row = new StringBuilder();
+                for (String cell : cells) {
+                    String value = cell.trim();
+                    if (!value.isEmpty() && !value.matches(":?-{2,}:?")) {
+                        if (row.length() > 0) row.append("  ·  ");
+                        row.append(escapeHtml(value));
+                    }
+                }
+                if (row.length() > 0) html.append("<p>").append(row).append("</p>");
+                continue;
+            }
+            if (inUl && !line.matches("^[-*+]\\s+.*")) { html.append("</ul>"); inUl = false; }
+            if (inOl && !line.matches("^\\d+[.)]\\s+.*")) { html.append("</ol>"); inOl = false; }
+            if (line.startsWith(">")) {
+                if (!inQuote) { html.append("<blockquote>"); inQuote = true; }
+                html.append(inlineMarkdown(escapeHtml(line.substring(1).trim()))).append("<br>");
+                continue;
+            } else if (inQuote) { html.append("</blockquote>"); inQuote = false; }
+            if (line.matches("^#{1,6}\\s+.*")) {
+                int level = 0; while (level < line.length() && line.charAt(level) == '#') level++;
+                String text = inlineMarkdown(escapeHtml(line.substring(level).trim()));
+                html.append("<h").append(Math.min(level + 1, 6)).append(">").append(text)
+                        .append("</h").append(Math.min(level + 1, 6)).append(">");
+            } else if (line.matches("^[-*+]\\s+.*")) {
+                if (!inUl) { html.append("<ul>"); inUl = true; }
+                html.append("<li>").append(inlineMarkdown(escapeHtml(line.replaceFirst("^[-*+]\\s+", "")))).append("</li>");
+            } else if (line.matches("^\\d+[.)]\\s+.*")) {
+                if (!inOl) { html.append("<ol>"); inOl = true; }
+                html.append("<li>").append(inlineMarkdown(escapeHtml(line.replaceFirst("^\\d+[.)]\\s+", "")))).append("</li>");
+            } else {
+                html.append("<p>").append(inlineMarkdown(escapeHtml(line))).append("</p>");
+            }
+        }
+        if (inUl) html.append("</ul>");
+        if (inOl) html.append("</ol>");
+        if (inQuote) html.append("</blockquote>");
+        if (inCode) html.append("</code></pre>");
+        if (android.os.Build.VERSION.SDK_INT >= 24)
+            return Html.fromHtml(html.toString(), Html.FROM_HTML_MODE_COMPACT);
+        return Html.fromHtml(html.toString());
+    }
+
+    private String inlineMarkdown(String text) {
+        return text.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>")
+                .replaceAll("(?<!\\*)\\*([^*]+)\\*(?!\\*)", "<i>$1</i>")
+                .replaceAll("`([^`]+)`", "<tt>$1</tt>");
+    }
+
+    private String escapeHtml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private void submit() {
+        if (requestInProgress) return;
         String prompt = input.getText().toString().trim();
         if (prompt.isEmpty()) return;
         input.setText("");
-        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(), 0);
+        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(input.getWindowToken(), 0);
         addMessage("user", prompt);
         remember("user", prompt);
         sendRequest();
@@ -182,7 +353,9 @@ public class GrimiAiActivity extends Activity {
     }
 
     private void sendRequest() {
-        send.setEnabled(false); mic.setEnabled(false);
+        requestInProgress = true;
+        send.setEnabled(false);
+        mic.setEnabled(false);
         status.setText("GRIMI is thinking…");
         new Thread(() -> {
             HttpURLConnection connection = null;
@@ -208,80 +381,36 @@ public class GrimiAiActivity extends Activity {
                 InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
                 StringBuilder raw = new StringBuilder();
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
-                    String line; while ((line = reader.readLine()) != null) raw.append(line);
+                    String line;
+                    while ((line = reader.readLine()) != null) raw.append(line);
                 }
                 JSONObject response = new JSONObject(raw.toString());
-                if (code < 200 || code >= 300) throw new IOException(response.optString("error", "Request failed (" + code + ")"));
+                if (code < 200 || code >= 300)
+                    throw new IOException(response.optString("error", "Request failed (" + code + ")"));
                 String answer = response.getString("answer");
                 runOnUiThread(() -> {
                     addMessage("assistant", answer);
                     remember("assistant", answer);
-                    quota.setText("Remaining today · this device: " + response.optInt("device_remaining") +
-                            " · everyone: " + response.optInt("global_remaining"));
-                    status.setText("Ready when you are");
-                    send.setEnabled(true); mic.setEnabled(true);
+                    quota.setText("Remaining today · this device: " + response.optInt("device_remaining")
+                            + " · everyone: " + response.optInt("global_remaining"));
+                    status.setText("Ready");
+                    requestInProgress = false;
+                    send.setEnabled(true);
+                    mic.setEnabled(true);
                 });
             } catch (Exception e) {
                 String error = e.getMessage() == null ? "Could not reach GRIMI AI." : e.getMessage();
                 runOnUiThread(() -> {
                     addMessage("assistant", error);
                     status.setText("Connection unavailable");
-                    send.setEnabled(true); mic.setEnabled(true);
+                    requestInProgress = false;
+                    send.setEnabled(true);
+                    mic.setEnabled(true);
                 });
-            } finally { if (connection != null) connection.disconnect(); }
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
         }).start();
-    }
-
-
-    private void speakAnswer(String answer, Button button) {
-        if (!ttsReady || tts == null) {
-            Toast.makeText(this, "Text-to-Speech is not ready. Check your phone's speech settings.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (tts.isSpeaking()) {
-            tts.stop();
-            button.setText("▶ Speak");
-            return;
-        }
-        button.setText("■ Stop");
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String utteranceId) {}
-            @Override public void onDone(String utteranceId) {
-                runOnUiThread(() -> button.setText("▶ Speak"));
-            }
-            @Override public void onError(String utteranceId) {
-                runOnUiThread(() -> button.setText("▶ Speak"));
-            }
-        });
-        int result = tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "grimi_reply");
-        if (result == TextToSpeech.ERROR) {
-            button.setText("▶ Speak");
-            Toast.makeText(this, "Could not play this answer.", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void selectMaleEnglishVoice() {
-        if (tts == null || android.os.Build.VERSION.SDK_INT < 21) return;
-        try {
-            Set<Voice> voices = tts.getVoices();
-            if (voices == null) return;
-            Voice selected = null;
-            int selectedScore = -1;
-            for (Voice voice : voices) {
-                if (!voice.getLocale().getLanguage().equals("en")) continue;
-                String name = voice.getName().toLowerCase(Locale.ROOT);
-                int score = 0;
-                if (name.contains("male") || name.contains("david") || name.contains("daniel")
-                        || name.contains("aaron") || name.contains("fred") || name.contains("guy")
-                        || name.contains("mark")) score += 10;
-                if (name.contains("network")) score += 2;
-                if (name.contains("female")) score -= 20;
-                if (score > selectedScore) { selected = voice; selectedScore = score; }
-            }
-            if (selected != null && selectedScore > 0) tts.setVoice(selected);
-        } catch (Exception ignored) {
-            // Keep the device's default English voice when voice metadata is unavailable.
-        }
     }
 
     private void startVoice() {
@@ -300,11 +429,14 @@ public class GrimiAiActivity extends Activity {
             public void onBeginningOfSpeech() {}
             public void onRmsChanged(float r) {}
             public void onBufferReceived(byte[] b) {}
-            public void onEndOfSpeech() { status.setText("Processing your voice…"); }
-            public void onError(int e) { status.setText("Ready when you are"); }
+            public void onEndOfSpeech() { status.setText("Processing voice…"); }
+            public void onError(int e) { status.setText("Ready"); }
             public void onResults(Bundle results) {
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (matches != null && !matches.isEmpty()) { input.setText(matches.get(0)); submit(); }
+                if (matches != null && !matches.isEmpty()) {
+                    input.setText(matches.get(0));
+                    submit();
+                } else status.setText("Ready");
             }
             public void onPartialResults(Bundle p) {}
             public void onEvent(int t, Bundle p) {}
@@ -316,15 +448,20 @@ public class GrimiAiActivity extends Activity {
     }
 
     private TextView label(String value, float size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
         if (bold) t.setTypeface(null, Typeface.BOLD);
         return t;
     }
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
 
     @Override protected void onDestroy() {
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
-        if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
     }
 }
