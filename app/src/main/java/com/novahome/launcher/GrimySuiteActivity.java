@@ -241,7 +241,14 @@ public final class GrimySuiteActivity extends Activity {
             JSONObject body=new JSONObject();body.put("prefix",uid+"/");body.put("limit",100);body.put("offset",0);body.put("sortBy",new JSONObject().put("column","name").put("order","asc"));
             JSONArray files=apiArray("/storage/v1/object/list/grimy-cloud",body);
             runOnUiThread(()->{listing.setText(files.length()==0?"No files backed up yet.":files.length()+" cloud files");for(int i=0;i<files.length();i++){JSONObject f=files.optJSONObject(i);String name=f.optString("name");if(name.isEmpty())continue;String path=uid+"/"+name;
-                TextView item=button("↓  "+name);bodyViewAdd(item);item.setOnClickListener(v2->{selectedCloudName=name;selectedCloudPath=path;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.setType("*/*");save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(save,SAVE_DOWNLOAD);});}});
+                TextView item=button("↓  "+name);bodyViewAdd(item);item.setOnClickListener(v2->{selectedCloudName=name;selectedCloudPath=path;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.setType("*/*");save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(save,SAVE_DOWNLOAD);});
+                item.setOnLongClickListener(v2->{
+                    new AlertDialog.Builder(this).setMessage("Delete "+name+" from your private Drive?")
+                        .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(dialog,which)->new Thread(()->{
+                            try{api("/storage/v1/object/grimy-cloud/"+encodeStoragePath(path),"DELETE",null,null);runOnUiThread(()->say("File deleted from Drive."));}
+                            catch(Exception e){runOnUiThread(()->say("Delete failed: "+safe(e.getMessage())));}
+                        }).start()).show();return true;
+                });}});
         }catch(Exception e){runOnUiThread(()->listing.setText("Could not list cloud files: "+safe(e.getMessage())));}}).start());
     }
 
@@ -500,10 +507,19 @@ public final class GrimySuiteActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->say("Status upload failed: "+safe(e.getMessage())));}
     }
 
+    private String encodeStoragePath(String path)throws Exception{
+        StringBuilder encoded=new StringBuilder();
+        for(String part:path.split("/")){
+            if(encoded.length()>0)encoded.append("/");
+            encoded.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));
+        }
+        return encoded.toString();
+    }
+
     private void openStatusMedia(String path,String type){
         try{
             JSONObject options=new JSONObject();options.put("expiresIn",600);
-            StringBuilder encodedPath=new StringBuilder();for(String part:path.split("/")){if(encodedPath.length()>0)encodedPath.append("/");encodedPath.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));}String encoded=encodedPath.toString();
+            String encoded=encodeStoragePath(path);
             JSONObject signed=api("/storage/v1/object/sign/nexora-statuses/"+encoded,"POST",options,null);
             String value=signed.optString("signedURL",signed.optString("signedUrl",""));
             if(value.isEmpty())throw new Exception("Could not create a secure media link.");
