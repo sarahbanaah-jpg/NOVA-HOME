@@ -10,7 +10,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.LinearLayout;\nimport android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -262,7 +262,7 @@ public final class LoginActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setPadding(dp(22), dp(8), dp(22), 0);
         wrap.addView(first, new LinearLayout.LayoutParams(-1, dp(56)));
-        wrap.addView(second, params(-1, dp(56), 0, 10, 0));
+        wrap.addView(second, params(-1, 56, 0, 10, 0));
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Create a new password")
                 .setView(wrap).setNegativeButton("CANCEL", null).setPositiveButton("UPDATE PASSWORD", null).create();
         dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
