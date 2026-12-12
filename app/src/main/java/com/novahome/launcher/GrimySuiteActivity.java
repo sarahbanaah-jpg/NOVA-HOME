@@ -317,7 +317,7 @@ public final class GrimySuiteActivity extends Activity {
 
     private void groupsPage(){
         shell("GRIMY GROUPS","Discover public groups, join a conversation, or create your own.");
-        TextView create=button("CREATE PUBLIC GROUP");body.addView(create,lp(-1,48,8,0));
+        TextView create=button("CREATE GROUP");body.addView(create,lp(-1,48,8,0));
         TextView listing=label("Loading groups…",13,Color.WHITE,false);body.addView(listing,lp(-1,-2,12,0));
         create.setOnClickListener(v->{
             LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);
@@ -345,8 +345,8 @@ public final class GrimySuiteActivity extends Activity {
                 listing.setText(groups.length()==0?"No groups yet. Create the first public group.":"Available groups");
                 for(int i=0;i<groups.length();i++){
                     JSONObject g=groups.optJSONObject(i);String id=g.optString("id"),name=g.optString("name");
-                    String desc=g.optString("description");String owner=g.optString("owner_id");
-                    TextView item=label(name+"\n"+desc+"\n"+(owner.equals(uid)?"Your group":"Public group"),14,Color.WHITE,true);
+                    String desc=g.optString("description");String owner=g.optString("owner_id");String visibility=g.optString("visibility","public");
+                    TextView item=label(name+"\n"+desc+"\n"+(owner.equals(uid)?"Your group":visibility.equals("private")?"Private group":"Public group"),14,Color.WHITE,true);
                     item.setPadding(dp(14),dp(12),dp(14),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,8,0));
                     item.setOnClickListener(v->new Thread(()->{
                         try{
