@@ -28,7 +28,8 @@ create table if not exists public.grimy_friendships (
 );
 alter table public.grimy_friendships enable row level security;
 revoke all on public.grimy_friendships from anon;
-grant select, insert, update on public.grimy_friendships to authenticated;
+grant select, insert on public.grimy_friendships to authenticated;
+grant update(status) on public.grimy_friendships to authenticated;
 drop policy if exists "Participants can view friendship requests" on public.grimy_friendships;
 create policy "Participants can view friendship requests" on public.grimy_friendships for select to authenticated using ((select auth.uid()) in (requester_id, addressee_id));
 drop policy if exists "Users can send their own requests" on public.grimy_friendships;
@@ -48,11 +49,20 @@ create table if not exists public.grimy_messages (
 create index if not exists grimy_messages_pair_created_idx on public.grimy_messages(sender_id, recipient_id, created_at desc);
 alter table public.grimy_messages enable row level security;
 revoke all on public.grimy_messages from anon;
-grant select, insert, update on public.grimy_messages to authenticated;
+grant select, insert on public.grimy_messages to authenticated;
+grant update(read_at) on public.grimy_messages to authenticated;
 drop policy if exists "Chat participants can read messages" on public.grimy_messages;
 create policy "Chat participants can read messages" on public.grimy_messages for select to authenticated using ((select auth.uid()) in (sender_id, recipient_id));
 drop policy if exists "Users send messages as themselves" on public.grimy_messages;
-create policy "Users send messages as themselves" on public.grimy_messages for insert to authenticated with check ((select auth.uid()) = sender_id);
+create policy "Users send messages as themselves" on public.grimy_messages for insert to authenticated with check (
+  (select auth.uid()) = sender_id
+  and exists (
+    select 1 from public.grimy_friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = sender_id and f.addressee_id = recipient_id)
+        or (f.requester_id = recipient_id and f.addressee_id = sender_id))
+  )
+);
 drop policy if exists "Recipients mark messages read" on public.grimy_messages;
 create policy "Recipients mark messages read" on public.grimy_messages for update to authenticated using ((select auth.uid()) = recipient_id) with check ((select auth.uid()) = recipient_id);
 
