@@ -117,7 +117,11 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(share, sp);
         share.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
 
-        TextView suite = action("✦  GRIMY SUITE");\n        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(50));\n        suiteParams.topMargin = dp(12);\n        modeChooser.addView(suite, suiteParams);\n        suite.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
+        TextView suite = action("✦  GRIMY SUITE");
+        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(50));
+        suiteParams.topMargin = dp(12);
+        modeChooser.addView(suite, suiteParams);
+        suite.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
