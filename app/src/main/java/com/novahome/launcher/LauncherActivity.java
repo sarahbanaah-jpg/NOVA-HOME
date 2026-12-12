@@ -10,6 +10,7 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.HashMap;
@@ -274,7 +275,7 @@ public class LauncherActivity extends Activity {
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
             else if (which == 8) new AlertDialog.Builder(this).setTitle("NEXORA")
-                    .setMessage("NEXORA 4.1.0\n\nYour digital world in one app.\nIn-app updates remain available.")
+                    .setMessage("NEXORA 4.2.0\n\nYour digital world in one app.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
             else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
             else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
