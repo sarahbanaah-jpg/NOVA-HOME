@@ -22,12 +22,8 @@ public class LauncherActivity extends Activity {
     private View movieCustomView;
     private WebChromeClient.CustomViewCallback movieCustomViewCallback;
     private int orientationBeforeMovieFullscreen = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-    private static final String MOVIE_URL = "https://freemovieboxhd.com/movie/7899596263451514496?type=movie";
-    private static final String AI_SITE_URL = "https://www.nuancelabs.ai/";
-    private static final String AI_ACCESS_KEY = "2120212";
-    private static final String AI_WHATSAPP_URL = "https://wa.me/254702678294?text=Hello%2C%20I%20would%20like%20to%20request%20the%20GRIMY%20MOVIES%20AI%20access%20key.";
-    private boolean aiAccessGranted = false;
-    private String currentBrowserUrl = "";
+    
+    
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -90,7 +86,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.8.0 · Orbit", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v2.8.6 · GRIMI AI", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -100,13 +96,7 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
         mp.topMargin = dp(28);
         modeChooser.addView(movies, mp);
-        movies.setOnClickListener(v -> openMovieMode());
-
-        TextView ai = action("✨  AI CHAT");
-        LinearLayout.LayoutParams aip = new LinearLayout.LayoutParams(-1, dp(58));
-        aip.topMargin = dp(12);
-        modeChooser.addView(ai, aip);
-        ai.setOnClickListener(v -> requestAiAccess());
+        movies.setOnClickListener(v -> showComingSoon());
 
         TextView grimi = primaryAction("✦  GRIMI AI ASSISTANT");
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(58));
@@ -114,23 +104,11 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(grimi, gp);
         grimi.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
 
-        TextView orbit = primaryAction("◈  ORBIT ASSISTANT");
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, dp(58));
-        op.topMargin = dp(12);
-        modeChooser.addView(orbit, op);
-        orbit.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
-
         TextView updates = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
         up.topMargin = dp(12);
         modeChooser.addView(updates, up);
         updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
-
-        TextView community = action("❄️  DEVICE COMMUNITY");
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(54));
-        cp.topMargin = dp(10);
-        modeChooser.addView(community, cp);
-        community.setOnClickListener(v -> startActivity(new Intent(this, DeviceCommunityActivity.class)));
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -223,66 +201,33 @@ public class LauncherActivity extends Activity {
     }
 
     private void openMovieMode() {
-        if (modeChooser != null) modeChooser.setVisibility(View.GONE);
-        movieWebView.setVisibility(View.VISIBLE);
-        movieWebView.loadUrl(MOVIE_URL);
+        showComingSoon();
     }
 
-    private void requestAiAccess() {
-        final EditText input = new EditText(this);
-        input.setHint("Access key");
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(MUTED);
-        input.setBackgroundColor(0xFF151321);
-        input.setPadding(dp(16), dp(12), dp(16), dp(12));
+    private void showComingSoon() {
         new AlertDialog.Builder(this)
-                .setTitle("AI Chat access")
-                .setMessage("Enter your access key, or request one on WhatsApp.")
-                .setView(input)
-                .setPositiveButton("Open AI", (d, w) -> {
-                    String key = input.getText() == null ? "" : input.getText().toString().trim();
-                    if (AI_ACCESS_KEY.equals(key) || aiAccessGranted) {
-                        aiAccessGranted = true;
-                        if (modeChooser != null) modeChooser.setVisibility(View.GONE);
-                        movieWebView.setVisibility(View.VISIBLE);
-                        movieWebView.loadUrl(AI_SITE_URL);
-                    } else {
-                        toast("Incorrect key.");
-                    }
-                })
-                .setNeutralButton("Request key", (d, w) -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(AI_WHATSAPP_URL)));
-                    } catch (Exception e) {
-                        toast("Could not open WhatsApp.");
-                    }
-                })
-                .setNegativeButton("Cancel", null)
+                .setTitle("Watch Movies")
+                .setMessage("Coming Soon\n\nWe are preparing the movie experience. GRIMI AI Assistant remains available in the meantime.")
+                .setPositiveButton("OK", null)
                 .show();
     }
 
     private void showMenu() {
         String[] items = {
-                "Home / choose section",
-                "Watch movies",
-                "AI Chat",
-                "GRIMI AI assistant",
-                "Orbit assistant",
+                "Home",
+                "Watch Movies · Coming Soon",
+                "GRIMI AI Assistant",
                 "Check for app updates",
-                "Device Community",
                 "About GRIMY MOVIES"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
-            else if (which == 1) openMovieMode();
-            else if (which == 2) requestAiAccess();
-            else if (which == 3) startActivity(new Intent(this, GrimiAiActivity.class));
-            else if (which == 4) startActivity(new Intent(this, OrbitActivity.class));
-            else if (which == 5 && updateManager != null) updateManager.check(true);
-            else if (which == 6) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 7) new AlertDialog.Builder(this)
+            else if (which == 1) showComingSoon();
+            else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
+            else if (which == 3 && updateManager != null) updateManager.check(true);
+            else if (which == 4) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.8.0\n\nMovies, AI Chat, and Orbit assistant.\nIn-app updates download without opening a browser.")
+                    .setMessage("GRIMY MOVIES 2.8.6\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
