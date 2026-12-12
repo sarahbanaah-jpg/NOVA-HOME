@@ -10,7 +10,6 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.HashMap;
@@ -35,11 +34,8 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
-            startActivity(new Intent(this, LoginActivity.class));
-            finish();
-            return;
-        }
+        // App access is open. Supabase authentication is optional and is only
+        // requested inside GRIMY CONNECT for account-based social/cloud features.
         initializeMainApp();
     }
 
