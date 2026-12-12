@@ -111,6 +111,12 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(updates, up);
         updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
+        TextView share = action("↗  GRIMY SHARE");
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(50));
+        sp.topMargin = dp(12);
+        modeChooser.addView(share, sp);
+        share.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
+
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
         movieWebView = new WebView(this);
@@ -220,6 +226,8 @@ public class LauncherActivity extends Activity {
                 "GRIMI AI Assistant",
                 "Check for app updates",
                 "Device Community",
+                "GRIMY Control Center",
+                "GRIMY SHARE",
                 "About GRIMY MOVIES"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
@@ -228,9 +236,11 @@ public class LauncherActivity extends Activity {
             else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
             else if (which == 3 && updateManager != null) updateManager.check(true);
             else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 5) new AlertDialog.Builder(this)
+            else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
+            else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
+            else if (which == 7) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.8.7\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
+                    .setMessage("GRIMY MOVIES 2.9.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
