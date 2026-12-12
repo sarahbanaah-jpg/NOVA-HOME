@@ -10,6 +10,11 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.firestore.FirebaseFirestore;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.*;
 
 public class LauncherActivity extends Activity {
@@ -30,10 +35,16 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         initializeMainApp();
     }
 
     private void initializeMainApp() {
+        registerPushToken();
         UpdateWorkScheduler.schedule(getApplicationContext());
         try { DeviceCommunityActivity.registerIfDue(getApplicationContext()); } catch (Exception ignored) {}
         buildShell();
@@ -49,7 +60,27 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
+        handleNotificationTarget(getIntent());
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
+    }
+
+    private void registerPushToken() {
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(token));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotificationTarget(intent);
+    }
+
+    private void handleNotificationTarget(Intent intent) {
+        if (intent == null) return;
+        String target = intent.getStringExtra("target");
+        if (target == null) target = intent.getStringExtra("notification_target");
+        if ("updates".equalsIgnoreCase(target) && updateManager != null) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(true), 350);
+        }
     }
 
     private void buildShell() {
@@ -61,7 +92,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("GRIMY MOVIES", 20, XMAS_GOLD, true);
+        TextView pageTitle = text("NEXORA", 20, XMAS_GOLD, true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -77,17 +108,17 @@ public class LauncherActivity extends Activity {
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
 
-        TextView welcome = text("🎄  MERRY CHRISTMAS  🎄", 22, XMAS_GOLD, true);
+        TextView welcome = text("WELCOME TO NEXORA", 22, XMAS_GOLD, true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
 
-        TextView intro = text("A premium winter night · pick your moment", 13, MUTED, false);
+        TextView intro = text("Your digital world. One home.", 13, MUTED, false);
         intro.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v3.0.0 · GRIMI AI", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v4.0.0 · NEXORA", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -226,18 +257,18 @@ public class LauncherActivity extends Activity {
     }
 
     private void showMenu() {
-        String[] items = {
-                "Home",
-                "Watch Movies · Coming Soon",
-                "GRIMI AI Assistant",
-                "Check for app updates",
-                "Device Community",
-                "GRIMY Control Center",
-                "GRIMY SHARE",
-                "GRIMY SUITE",
-                "About GRIMY MOVIES"
+        boolean isAdmin = FirebaseAuth.getInstance().getCurrentUser() != null
+                && "leonelsquare7@gmail.com".equalsIgnoreCase(FirebaseAuth.getInstance().getCurrentUser().getEmail());
+        String[] items = isAdmin ? new String[] {
+                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "About NEXORA", "Notification Admin", "Sign out"
+        } : new String[] {
+                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "About NEXORA", "Sign out"
         };
-        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
+        new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
             else if (which == 1) showComingSoon();
             else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
@@ -246,13 +277,17 @@ public class LauncherActivity extends Activity {
             else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
-            else if (which == 8) new AlertDialog.Builder(this)
-                    .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 3.0.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
+            else if (which == 8) new AlertDialog.Builder(this).setTitle("NEXORA")
+                    .setMessage("NEXORA 4.1.0\n\nYour digital world in one app.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
+            else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
+                FirebaseAuth.getInstance().signOut();
+                startActivity(new Intent(this, LoginActivity.class));
+                finish();
+            }
         }).show();
     }
-
     private LinearLayout vertical() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);

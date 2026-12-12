@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == "leonelsquare7@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+    match /users/{uid}/devices/{deviceId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    match /admin_notifications/{notificationId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
