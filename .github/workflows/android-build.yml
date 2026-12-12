@@ -20,6 +20,11 @@ on:
 permissions:
   contents: write
   actions: read
+
+# Avoid parallel duplicate APK builds when several related files are committed.
+concurrency:
+  group: nexora-android-${{ github.ref }}
+  cancel-in-progress: true
 env:
   NOVA_KEYSTORE_BASE64: ${{ secrets.NOVA_KEYSTORE_BASE64 }}
   NOVA_KEYSTORE_PASSWORD: ${{ secrets.NOVA_KEYSTORE_PASSWORD }}
