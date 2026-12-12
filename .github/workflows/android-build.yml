@@ -60,25 +60,32 @@ jobs:
           echo "Building GRIMY MOVIES $VERSION_NAME (versionCode $VERSION_CODE)"
       - name: Compare signing certificate with the currently published app
         if: env.NOVA_KEYSTORE_BASE64 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p audit
-          curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: GRIMY-MOVIES-CI" \
-            https://api.github.com/repos/sarahbanaah-jpg/NOVA-HOME/releases/tags/v2.7.2 -o audit/previous-release.json
-          APK_URL=$(python3 -c 'import json; d=json.load(open("audit/previous-release.json")); print(next((a["browser_download_url"] for a in d.get("assets",[]) if a.get("name","").lower().endswith(".apk")), ""))')
-          test -n "$APK_URL"
-          curl -fLsS "$APK_URL" -o audit/previous-grimy-movies.apk
-          OLD_CERT=$(keytool -printcert -jarfile audit/previous-grimy-movies.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
+          PREVIOUS_TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          test -n "$PREVIOUS_TAG"
+          if [ "$PREVIOUS_TAG" = "v${{ steps.version.outputs.version_name }}" ]; then
+            echo "::error::The current version tag already exists as the latest release; refusing to overwrite or self-compare."
+            exit 1
+          fi
+          echo "Comparing against latest published release: $PREVIOUS_TAG"
+          gh release download "$PREVIOUS_TAG" --repo "$GITHUB_REPOSITORY" --pattern "app-release.apk" --dir audit
+          test -s audit/app-release.apk
+          OLD_CERT=$(keytool -printcert -jarfile audit/app-release.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
           NEW_CERT=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')
           test -n "$OLD_CERT"
           test -n "$NEW_CERT"
           if [ "$OLD_CERT" != "$NEW_CERT" ]; then
             echo "::error::Signing certificate mismatch. Refusing to publish an APK that cannot update the existing installation."
-            echo "Previous certificate: $OLD_CERT" | tee audit/signing-comparison.txt
+            echo "Previous release: $PREVIOUS_TAG" | tee audit/signing-comparison.txt
+            echo "Previous certificate: $OLD_CERT" | tee -a audit/signing-comparison.txt
             echo "New certificate: $NEW_CERT" | tee -a audit/signing-comparison.txt
             exit 1
           fi
-          echo "CERTIFICATE_MATCH: new APK uses the same SHA-256 signing certificate as GRIMY MOVIES v2.7.2." | tee audit/signing-comparison.txt
+          echo "CERTIFICATE_MATCH: new APK uses the same SHA-256 signing certificate as $PREVIOUS_TAG." | tee audit/signing-comparison.txt
           echo "SHA256: $NEW_CERT" >> audit/signing-comparison.txt
       - name: Upload signing comparison report
         if: always() && env.NOVA_KEYSTORE_BASE64 != ''
