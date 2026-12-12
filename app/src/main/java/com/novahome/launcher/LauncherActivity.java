@@ -10,7 +10,6 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.HashMap;
@@ -35,7 +34,7 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+        if (!SupabaseAuth.hasSession(this)) {
             startActivity(new Intent(this, LoginActivity.class));
             finish();
             return;
@@ -257,8 +256,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void showMenu() {
-        boolean isAdmin = FirebaseAuth.getInstance().getCurrentUser() != null
-                && "leonelsquare7@gmail.com".equalsIgnoreCase(FirebaseAuth.getInstance().getCurrentUser().getEmail());
+        boolean isAdmin = SupabaseAuth.isAdmin(this);
         String[] items = isAdmin ? new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
@@ -282,7 +280,7 @@ public class LauncherActivity extends Activity {
                     .setPositiveButton("OK", null).show();
             else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
             else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
-                FirebaseAuth.getInstance().signOut();
+                SupabaseAuth.signOut(this);
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();
             }
