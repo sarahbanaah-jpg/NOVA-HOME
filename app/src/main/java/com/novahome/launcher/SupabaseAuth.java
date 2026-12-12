@@ -57,8 +57,7 @@ public final class SupabaseAuth {
         body.put("email", email);
         body.put("password", password);
         JSONObject response = request("/auth/v1/signup", "POST", body, null);
-        JSONObject session = response.optJSONObject("session");
-        if (session != null && session.has("access_token")) saveSessionFromResponse(context, response);
+        if (response.has("access_token")) saveSessionFromResponse(context, response);
         return response;
     }
 
