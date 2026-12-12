@@ -60,11 +60,27 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
+        handleNotificationTarget(getIntent());
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
     }
 
     private void registerPushToken() {
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(token));
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotificationTarget(intent);
+    }
+
+    private void handleNotificationTarget(Intent intent) {
+        if (intent == null) return;
+        String target = intent.getStringExtra("target");
+        if (target == null) target = intent.getStringExtra("notification_target");
+        if ("updates".equalsIgnoreCase(target) && updateManager != null) {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(true), 350);
+        }
     }
 
     private void buildShell() {
