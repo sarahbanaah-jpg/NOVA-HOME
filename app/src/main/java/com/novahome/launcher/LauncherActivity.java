@@ -64,7 +64,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void registerPushToken() {
-        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(token));
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(getApplicationContext(), token));
     }
 
     @Override protected void onNewIntent(Intent intent) {
