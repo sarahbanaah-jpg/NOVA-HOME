@@ -1,4 +1,6 @@
 -- NEXORA 4.0: groups, group chat, and expiring status foundation.
+create schema if not exists private;
+
 create table if not exists public.grimy_groups (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
@@ -9,25 +11,6 @@ create table if not exists public.grimy_groups (
   updated_at timestamptz not null default now()
 );
 create index if not exists grimy_groups_created_idx on public.grimy_groups(created_at desc);
-alter table public.grimy_groups enable row level security;
-revoke all on public.grimy_groups from anon;
-grant select, insert, update, delete on public.grimy_groups to authenticated;
-drop policy if exists "Users can discover public and joined groups" on public.grimy_groups;
-create policy "Users can discover public and joined groups" on public.grimy_groups
-for select to authenticated using (
-  visibility = 'public'
-  or owner_id = (select auth.uid())
-  or exists (select 1 from public.grimy_group_members m where m.group_id = id and m.user_id = (select auth.uid()))
-);
-drop policy if exists "Users create groups as owner" on public.grimy_groups;
-create policy "Users create groups as owner" on public.grimy_groups
-for insert to authenticated with check (owner_id = (select auth.uid()));
-drop policy if exists "Owners update groups" on public.grimy_groups;
-create policy "Owners update groups" on public.grimy_groups
-for update to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
-drop policy if exists "Owners delete groups" on public.grimy_groups;
-create policy "Owners delete groups" on public.grimy_groups
-for delete to authenticated using (owner_id = (select auth.uid()));
 
 create table if not exists public.grimy_group_members (
   group_id uuid not null references public.grimy_groups(id) on delete cascade,
@@ -37,31 +20,6 @@ create table if not exists public.grimy_group_members (
   primary key (group_id,user_id)
 );
 create index if not exists grimy_group_members_user_idx on public.grimy_group_members(user_id,joined_at desc);
-alter table public.grimy_group_members enable row level security;
-revoke all on public.grimy_group_members from anon;
-grant select, insert, delete on public.grimy_group_members to authenticated;
-drop policy if exists "Members see their group roster" on public.grimy_group_members;
-create policy "Members see their group roster" on public.grimy_group_members
-for select to authenticated using (
-  user_id = (select auth.uid())
-  or exists (select 1 from public.grimy_group_members mine where mine.group_id = group_id and mine.user_id = (select auth.uid()))
-);
-drop policy if exists "Owners add group members and users join public groups" on public.grimy_group_members;
-create policy "Owners add group members and users join public groups" on public.grimy_group_members
-for insert to authenticated with check (
-  user_id = (select auth.uid()) and exists (
-    select 1 from public.grimy_groups g where g.id = group_id and g.visibility = 'public'
-  )
-  or exists (
-    select 1 from public.grimy_groups g where g.id = group_id and g.owner_id = (select auth.uid())
-  )
-);
-drop policy if exists "Users leave groups and owners remove members" on public.grimy_group_members;
-create policy "Users leave groups and owners remove members" on public.grimy_group_members
-for delete to authenticated using (
-  user_id = (select auth.uid())
-  or exists (select 1 from public.grimy_groups g where g.id = group_id and g.owner_id = (select auth.uid()))
-);
 
 create table if not exists public.grimy_group_messages (
   id uuid primary key default gen_random_uuid(),
@@ -71,21 +29,6 @@ create table if not exists public.grimy_group_messages (
   created_at timestamptz not null default now()
 );
 create index if not exists grimy_group_messages_group_created_idx on public.grimy_group_messages(group_id,created_at desc);
-alter table public.grimy_group_messages enable row level security;
-revoke all on public.grimy_group_messages from anon;
-grant select, insert on public.grimy_group_messages to authenticated;
-drop policy if exists "Group members read group messages" on public.grimy_group_messages;
-create policy "Group members read group messages" on public.grimy_group_messages
-for select to authenticated using (exists (
-  select 1 from public.grimy_group_members m where m.group_id = grimy_group_messages.group_id and m.user_id = (select auth.uid())
-));
-drop policy if exists "Group members send messages as themselves" on public.grimy_group_messages;
-create policy "Group members send messages as themselves" on public.grimy_group_messages
-for insert to authenticated with check (
-  sender_id = (select auth.uid()) and exists (
-    select 1 from public.grimy_group_members m where m.group_id = grimy_group_messages.group_id and m.user_id = (select auth.uid())
-  )
-);
 
 create table if not exists public.grimy_statuses (
   id uuid primary key default gen_random_uuid(),
@@ -99,9 +42,77 @@ create table if not exists public.grimy_statuses (
 );
 create index if not exists grimy_statuses_expiry_idx on public.grimy_statuses(expires_at desc);
 create index if not exists grimy_statuses_user_expiry_idx on public.grimy_statuses(user_id,expires_at desc);
+
+alter table public.grimy_groups enable row level security;
+alter table public.grimy_group_members enable row level security;
+alter table public.grimy_group_messages enable row level security;
 alter table public.grimy_statuses enable row level security;
-revoke all on public.grimy_statuses from anon;
+revoke all on public.grimy_groups, public.grimy_group_members, public.grimy_group_messages, public.grimy_statuses from anon;
+grant select, insert, update, delete on public.grimy_groups to authenticated;
+grant select, insert, delete on public.grimy_group_members to authenticated;
+grant select, insert on public.grimy_group_messages to authenticated;
 grant select, insert, delete on public.grimy_statuses to authenticated;
+
+-- SECURITY DEFINER is confined to the private schema, checks auth.uid(), and is
+-- not executable by PUBLIC/anon. This avoids recursive RLS on group membership.
+create or replace function private.is_grimy_group_member(target_group uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.grimy_group_members m
+    where m.group_id = target_group and m.user_id = (select auth.uid())
+  );
+$$;
+revoke all on function private.is_grimy_group_member(uuid) from public, anon;
+grant execute on function private.is_grimy_group_member(uuid) to authenticated;
+
+drop policy if exists "Users can discover public and joined groups" on public.grimy_groups;
+create policy "Users can discover public and joined groups" on public.grimy_groups
+for select to authenticated using (
+  visibility = 'public' or owner_id = (select auth.uid())
+  or (select private.is_grimy_group_member(id))
+);
+drop policy if exists "Users create groups as owner" on public.grimy_groups;
+create policy "Users create groups as owner" on public.grimy_groups
+for insert to authenticated with check (owner_id = (select auth.uid()));
+drop policy if exists "Owners update groups" on public.grimy_groups;
+create policy "Owners update groups" on public.grimy_groups
+for update to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
+drop policy if exists "Owners delete groups" on public.grimy_groups;
+create policy "Owners delete groups" on public.grimy_groups
+for delete to authenticated using (owner_id = (select auth.uid()));
+
+drop policy if exists "Members see their group roster" on public.grimy_group_members;
+create policy "Members see their group roster" on public.grimy_group_members
+for select to authenticated using (
+  user_id = (select auth.uid()) or (select private.is_grimy_group_member(group_id))
+);
+drop policy if exists "Owners add group members and users join public groups" on public.grimy_group_members;
+create policy "Owners add group members and users join public groups" on public.grimy_group_members
+for insert to authenticated with check (
+  (user_id = (select auth.uid()) and role = 'member' and exists (
+    select 1 from public.grimy_groups g where g.id = group_id and g.visibility = 'public'
+  ))
+  or exists (
+    select 1 from public.grimy_groups g where g.id = group_id and g.owner_id = (select auth.uid())
+  )
+);
+drop policy if exists "Users leave groups and owners remove members" on public.grimy_group_members;
+create policy "Users leave groups and owners remove members" on public.grimy_group_members
+for delete to authenticated using (
+  user_id = (select auth.uid())
+  or exists (select 1 from public.grimy_groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+);
+
+drop policy if exists "Group members read group messages" on public.grimy_group_messages;
+create policy "Group members read group messages" on public.grimy_group_messages
+for select to authenticated using ((select private.is_grimy_group_member(group_id)));
+drop policy if exists "Group members send messages as themselves" on public.grimy_group_messages;
+create policy "Group members send messages as themselves" on public.grimy_group_messages
+for insert to authenticated with check (
+  sender_id = (select auth.uid()) and (select private.is_grimy_group_member(group_id))
+);
+
 drop policy if exists "Users see own and accepted friends active statuses" on public.grimy_statuses;
 create policy "Users see own and accepted friends active statuses" on public.grimy_statuses
 for select to authenticated using (
@@ -117,7 +128,11 @@ for select to authenticated using (
 );
 drop policy if exists "Users publish their own statuses" on public.grimy_statuses;
 create policy "Users publish their own statuses" on public.grimy_statuses
-for insert to authenticated with check (user_id = (select auth.uid()) and expires_at <= now() + interval '24 hours 5 minutes' and expires_at > now());
+for insert to authenticated with check (
+  user_id = (select auth.uid())
+  and expires_at <= now() + interval '24 hours 5 minutes'
+  and expires_at > now()
+);
 drop policy if exists "Users delete their own statuses" on public.grimy_statuses;
 create policy "Users delete their own statuses" on public.grimy_statuses
 for delete to authenticated using (user_id = (select auth.uid()));
