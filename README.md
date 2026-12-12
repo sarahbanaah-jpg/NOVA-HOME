@@ -102,3 +102,12 @@ An in-place update requires the same package ID **and the exact signing certific
 - **Required deployment step:** add `GROQ_API_KEY` in Supabase Dashboard → Edge Functions → Secrets. Do not add the key to GitHub Actions, Java source, HTML, JavaScript, or an APK. The function returns a setup message until the secret is configured.
 - **Capability boundary:** this initial release provides AI chat, voice input, and spoken responses. It does not silently make calls, send SMS, read notifications, toggle protected settings, or run as an always-listening wake-word service. Those require separate Android APIs, runtime permissions, and explicit user confirmation.
 - Device quotas currently use a persistent app-installation UUID; reinstalling or clearing app data can create a new device identity. The shared 100-request daily cap remains server-enforced.
+
+
+## GRIMY MOVIES 2.8.7 — GRIMI AI and Device Community owner tools
+- Improves GRIMI AI handling of quota exhaustion, server errors, empty responses and malformed replies; avoids UI callbacks after the screen is destroyed.
+- Restores the private Device Community owner dashboard with server-verified owner access, device search/refresh and device-record removal.
+- Adds owner-action audit records. Device registration stores app-generated installation IDs and basic device/app diagnostics, not IMEI or precise location.
+- Watch Movies remains Coming Soon.
+- Existing in-app update system and its UI are unchanged.
+- Version code: 20807.
