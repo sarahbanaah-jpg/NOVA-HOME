@@ -1,12 +1,12 @@
-# GRIMY MOVIES
+# NEXORA
 
-GRIMY MOVIES is a native Java Android app that provides two separate in-app website experiences: Movies and an access-key protected AI Chat section.
+NEXORA is a native Java Android application. Tapping its app icon opens NEXORA directly; it does not replace or register as the device's Android Home screen.
 
 ## App identity and upgrade compatibility
-- Public app name: GRIMY MOVIES
-- Application ID: `com.novahome.launcher` (unchanged so existing NOVA FILES installations can receive an in-place update)
-- Version: 2.7.4
-- Version code: 20704
+- Public app name: NEXORA
+- Application ID: `com.novahome.launcher` (preserved for in-place updates)
+- Version: 3.1.0
+- Version code: 30100
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -125,4 +125,12 @@ An in-place update requires the same package ID **and the exact signing certific
 - The Supabase social Edge Function validates the caller's JWT before accepting a friend request or marking a notification read.
 - Account creation may require email confirmation depending on the Supabase Auth project's confirmation setting.
 - Nearby/offline peer-to-peer sharing and QR transfer remain in GRIMY SHARE follow-up work; long-distance GRIMY SHARE continues to use expiring codes.
-- App label: NOVA HOME (the in-app GRIMY MOVIES branding remains). The app retains its launcher icon and is offered both as a normal app and as a selectable Android Home launcher.\n- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
+- App label: NEXORA. The app is a normal Android application and is not registered as a selectable Android Home launcher.\n- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
+
+
+## NEXORA 3.1.0 — app identity and launch behaviour
+- Renames the installed app label to NEXORA.
+- Opens as a normal Android app from the app icon; removes the Android HOME intent filter so it cannot take over the device home screen.
+- Preserves the existing application ID, release signing configuration, and in-app updater implementation.
+- Fixes the stray literal newline text in the activity declaration in AndroidManifest.xml.
+- Version: 3.1.0 / versionCode 30100.
