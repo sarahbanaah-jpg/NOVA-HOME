@@ -167,6 +167,7 @@ public final class OfflineShareActivity extends Activity {
                 if(in==null)throw new IOException("Incoming file could not be opened.");
                 byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
                 payload.close();
+                try{getContentResolver().delete(source,null,null);}catch(Exception ignored){}
                 runOnUiThread(()->{
                     pendingReceived=target;pendingReceivedName=safeName(name);save.setVisibility(View.VISIBLE);
                     setState("Received "+pendingReceivedName+". Tap SAVE RECEIVED FILE to choose where to store it.");
