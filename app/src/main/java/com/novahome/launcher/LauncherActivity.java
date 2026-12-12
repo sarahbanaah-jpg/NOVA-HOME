@@ -17,6 +17,7 @@ public class LauncherActivity extends Activity {
     private static final int XMAS_RED = 0xFFC43B4A, XMAS_GREEN = 0xFF1F6B4A, XMAS_GOLD = 0xFFE8C56A;
     private UpdateManager updateManager;
     private WebView movieWebView;
+    private String currentBrowserUrl = "";
     private ProgressBar movieProgress;
     private LinearLayout root, modeChooser;
     private View movieCustomView;
