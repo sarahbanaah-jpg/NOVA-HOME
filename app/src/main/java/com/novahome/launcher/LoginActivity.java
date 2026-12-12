@@ -250,9 +250,17 @@ public final class LoginActivity extends Activity {
 
     private void resendCode(String type, String address) {
         JSONObject body = new JSONObject();
-        try { body.put("type", type); body.put("email", address); }
-        catch (Exception ignored) {}
-        runRequest("Requesting another code…", () -> request("/auth/v1/resend", "POST", body, null),
+        String path;
+        try {
+            body.put("email", address);
+            if ("recovery".equals(type)) {
+                path = "/auth/v1/recover";
+            } else {
+                body.put("type", "signup");
+                path = "/auth/v1/resend";
+            }
+        } catch (Exception ignored) { return; }
+        runRequest("Requesting another code…", () -> request(path, "POST", body, null),
                 result -> setStatus("A new code request was accepted. Check inbox and spam."));
     }
 
