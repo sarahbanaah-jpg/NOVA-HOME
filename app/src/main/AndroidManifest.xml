@@ -33,6 +33,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/nova_file_paths"/>
         </provider>
+        <activity android:name=".LoginActivity" android:exported="false" />
         <activity
             android:name=".LauncherActivity"
             android:exported="true">
