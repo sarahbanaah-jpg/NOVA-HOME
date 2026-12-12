@@ -134,3 +134,12 @@ An in-place update requires the same package ID **and the exact signing certific
 - Preserves the existing application ID, release signing configuration, and in-app updater implementation.
 - Fixes the stray literal newline text in the activity declaration in AndroidManifest.xml.
 - Version: 3.1.0 / versionCode 30100.
+
+
+## NEXORA 4.0.0 — coordinated feature release (in development)
+- Retains the existing application ID, original release-signing configuration and in-app updater.
+- App identity is NEXORA and the app remains a normal Android application, not a replacement Home screen.
+- Adds the first native social foundations: public/private group records, member-only group conversations, notification creation for group messages, and text statuses that expire after 24 hours.
+- Groups and statuses are protected by row-level security; group membership checks are performed by a private-schema helper that validates the signed-in user.
+- Additional 4.0 scope remains under implementation and validation: full notifications/push, voice and video calls, media status, Drive, Drop and offline peer sharing, GRIMI AI 2.0, security, Community/Admin improvements and chat upgrades.
+- Do not treat this development branch as a published release. CI branch builds are test artifacts only.
