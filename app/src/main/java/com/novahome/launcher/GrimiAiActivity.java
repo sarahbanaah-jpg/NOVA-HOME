@@ -47,6 +47,9 @@ public class GrimiAiActivity extends Activity {
     private SpeechRecognizer recognizer;
     private String deviceId;
     private boolean requestInProgress = false;
+    private SharedPreferences chatPrefs;
+    private JSONArray conversations = new JSONArray();
+    private String currentChatId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -59,8 +62,10 @@ public class GrimiAiActivity extends Activity {
             deviceId = UUID.randomUUID().toString();
             prefs.edit().putString("device_id", deviceId).apply();
         }
+        chatPrefs = getSharedPreferences("grimi_chats", MODE_PRIVATE);
+        loadConversations();
         buildUi();
-        addMessage("assistant", "Hey, I'm GRIMI. What would you like to work on?");
+        if (!restoreCurrentConversation()) startNewChat(false);
     }
 
     private void buildUi() {
@@ -96,15 +101,17 @@ public class GrimiAiActivity extends Activity {
         identity.addView(titles);
         header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
 
+        TextView historyButton = label("☷", 23, TEXT, false);
+        historyButton.setGravity(Gravity.CENTER);
+        historyButton.setContentDescription("Chat history");
+        header.addView(historyButton, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        historyButton.setOnClickListener(v -> showConversationPicker());
+
         TextView newChat = label("＋", 24, TEXT, false);
         newChat.setGravity(Gravity.CENTER);
+        newChat.setContentDescription("New chat");
         header.addView(newChat, new LinearLayout.LayoutParams(dp(42), dp(44)));
-        newChat.setOnClickListener(v -> {
-            messages.removeAllViews();
-            while (history.length() > 0) history.remove(0);
-            addMessage("assistant", "New chat. What can I help you with?");
-            status.setText("Ready");
-        });
+        newChat.setOnClickListener(v -> startNewChat(true));
         root.addView(header);
 
         View divider = new View(this);
@@ -225,6 +232,15 @@ public class GrimiAiActivity extends Activity {
                 Toast.makeText(this, "Answer copied", Toast.LENGTH_SHORT).show();
             });
             block.addView(copy);
+            TextView regenerate = label("Regenerate", 12, MUTED, true);
+            regenerate.setPadding(dp(12), dp(7), dp(8), dp(7));
+            regenerate.setOnClickListener(v -> regenerateLastAnswer());
+            LinearLayout actions = new LinearLayout(this);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            actions.addView(copy);
+            actions.addView(regenerate);
+            block.removeView(copy);
+            block.addView(actions);
         }
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -349,7 +365,147 @@ public class GrimiAiActivity extends Activity {
             message.put("role", role);
             message.put("content", content);
             history.put(message);
+            persistCurrentConversation();
         } catch (Exception ignored) {}
+    }
+
+    private void loadConversations() {
+        try {
+            JSONArray saved = new JSONArray(chatPrefs.getString("conversations", "[]"));
+            conversations = saved;
+            currentChatId = chatPrefs.getString("current_chat_id", null);
+        } catch (Exception e) {
+            conversations = new JSONArray();
+            currentChatId = null;
+        }
+    }
+
+    private void persistCurrentConversation() {
+        try {
+            JSONObject current = findConversation(currentChatId);
+            if (current == null) {
+                current = new JSONObject();
+                current.put("id", currentChatId == null ? UUID.randomUUID().toString() : currentChatId);
+                currentChatId = current.getString("id");
+                current.put("title", "New chat");
+                conversations.put(current);
+            }
+            current.put("messages", new JSONArray(history.toString()));
+            for (int i = 0; i < history.length(); i++) {
+                JSONObject item = history.optJSONObject(i);
+                if (item != null && "user".equals(item.optString("role"))) {
+                    String title = item.optString("content", "New chat").replaceAll("\\s+", " ").trim();
+                    if (title.length() > 38) title = title.substring(0, 38) + "…";
+                    current.put("title", title);
+                    break;
+                }
+            }
+            while (conversations.length() > 30) conversations.remove(0);
+            chatPrefs.edit().putString("conversations", conversations.toString())
+                    .putString("current_chat_id", currentChatId).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private JSONObject findConversation(String id) {
+        if (id == null) return null;
+        for (int i = 0; i < conversations.length(); i++) {
+            JSONObject item = conversations.optJSONObject(i);
+            if (item != null && id.equals(item.optString("id"))) return item;
+        }
+        return null;
+    }
+
+    private boolean restoreCurrentConversation() {
+        JSONObject current = findConversation(currentChatId);
+        if (current == null) return false;
+        JSONArray saved = current.optJSONArray("messages");
+        if (saved == null || saved.length() == 0) return false;
+        for (int i = 0; i < saved.length(); i++) {
+            JSONObject item = saved.optJSONObject(i);
+            if (item == null) continue;
+            String role = item.optString("role", "");
+            String content = item.optString("content", "");
+            if (("user".equals(role) || "assistant".equals(role)) && !content.isEmpty()) {
+                history.put(item);
+                addMessage(role, content);
+            }
+        }
+        status.setText("Ready");
+        return true;
+    }
+
+    private void startNewChat(boolean showGreeting) {
+        if (history.length() > 0) persistCurrentConversation();
+        while (history.length() > 0) history.remove(0);
+        messages.removeAllViews();
+        currentChatId = UUID.randomUUID().toString();
+        try {
+            JSONObject item = new JSONObject();
+            item.put("id", currentChatId);
+            item.put("title", "New chat");
+            item.put("messages", new JSONArray());
+            conversations.put(item);
+            persistCurrentConversation();
+        } catch (Exception ignored) {}
+        if (showGreeting) addMessage("assistant", "New chat. What can I help you with?");
+        status.setText("Ready");
+    }
+
+    private void showConversationPicker() {
+        if (conversations.length() == 0) {
+            Toast.makeText(this, "No saved conversations yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ArrayList<JSONObject> items = new ArrayList<>();
+        ArrayList<String> titles = new ArrayList<>();
+        for (int i = conversations.length() - 1; i >= 0; i--) {
+            JSONObject item = conversations.optJSONObject(i);
+            if (item == null) continue;
+            items.add(item);
+            titles.add(item.optString("title", "New chat"));
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Your conversations")
+                .setItems(titles.toArray(new String[0]), (dialog, which) -> {
+                    JSONObject selected = items.get(which);
+                    currentChatId = selected.optString("id", null);
+                    while (history.length() > 0) history.remove(0);
+                    messages.removeAllViews();
+                    JSONArray saved = selected.optJSONArray("messages");
+                    if (saved != null) {
+                        for (int i = 0; i < saved.length(); i++) {
+                            JSONObject item = saved.optJSONObject(i);
+                            if (item == null) continue;
+                            String role = item.optString("role", "");
+                            String content = item.optString("content", "");
+                            if (("user".equals(role) || "assistant".equals(role)) && !content.isEmpty()) {
+                                history.put(item);
+                                addMessage(role, content);
+                            }
+                        }
+                    }
+                    chatPrefs.edit().putString("current_chat_id", currentChatId).apply();
+                    status.setText("Ready");
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void regenerateLastAnswer() {
+        if (requestInProgress || history.length() < 2) return;
+        JSONObject last = history.optJSONObject(history.length() - 1);
+        if (last == null || !"assistant".equals(last.optString("role"))) {
+            Toast.makeText(this, "There is no answer to regenerate yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        history.remove(history.length() - 1);
+        persistCurrentConversation();
+        messages.removeAllViews();
+        for (int i = 0; i < history.length(); i++) {
+            JSONObject item = history.optJSONObject(i);
+            if (item != null) addMessage(item.optString("role"), item.optString("content"));
+        }
+        sendRequest();
     }
 
     private void sendRequest() {
