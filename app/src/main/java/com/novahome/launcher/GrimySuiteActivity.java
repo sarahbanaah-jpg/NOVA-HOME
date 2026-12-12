@@ -64,6 +64,12 @@ public final class GrimySuiteActivity extends Activity {
 
     private void scheduleNotificationSync(){
         try{
+            SharedPreferences notificationState=getSharedPreferences("nexora_notification_state",MODE_PRIVATE);
+            if(notificationState.getString("last_notified_at","").isEmpty()){
+                java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US);
+                iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                notificationState.edit().putString("last_notified_at",iso.format(new java.util.Date())).apply();
+            }
             PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
                     GrimyNotificationWorker.class,15,TimeUnit.MINUTES).build();
             WorkManager manager=WorkManager.getInstance(getApplicationContext());
@@ -140,7 +146,7 @@ public final class GrimySuiteActivity extends Activity {
         addTile("GRIMY NOTIFICATIONS","Inbox plus background sync when Android schedules it (about every 15 minutes).",()->notificationsPage());
         addTile("GRIMI INTELLIGENCE","Open your GRIMI AI assistant.",()->startActivity(new Intent(this,GrimiAiActivity.class)));
         TextView logout=button("SIGN OUT");body.addView(logout,lp(-1,48,18,0));
-        logout.setOnClickListener(v->{WorkManager.getInstance(getApplicationContext()).cancelUniqueWork("nexora_notification_sync");prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
+        logout.setOnClickListener(v->{WorkManager.getInstance(getApplicationContext()).cancelUniqueWork("nexora_notification_sync");WorkManager.getInstance(getApplicationContext()).cancelUniqueWork("nexora_notification_initial");getSharedPreferences("nexora_notification_state",MODE_PRIVATE).edit().clear().apply();prefs.edit().clear().apply();token="";uid="";username="";authScreen();});
     }
 
     private void connectPage(){
