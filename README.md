@@ -91,3 +91,14 @@ An in-place update requires the same package ID **and the exact signing certific
 - Uses a server-side Edge Function and the existing public.device_directory table. The service-role key remains server-side.
 - Keeps package ID, release signing configuration, in-app updater, movie/AI website flows and existing update UI unchanged.
 - Version code: 20704.
+
+
+## GRIMI AI — NOVA HOME assistant (feature branch)
+- Adds a native GRIMI AI screen to the existing home chooser and menu; movie browsing, Orbit, and the in-app updater remain in place.
+- Text chat uses the Groq Chat Completions API through the Supabase Edge Function `grimi-ai`; the Groq credential is never shipped in the APK or GitHub source.
+- Voice input uses Android's on-device/system speech-recognition intent and spoken replies use Android TextToSpeech. Microphone permission is requested only when the user taps the microphone.
+- Shared quota is enforced server-side in UTC: 10 requests per installation UUID per day and 100 requests total per day. The device identifier is hashed before storage. The daily global cap protects the shared Groq account even if clients are modified.
+- Supabase project: MEDIAHUB-PRO (`grdiscsxmmhlyoaxjnko`). Edge Function deployment: `grimi-ai`, version 2. Groq model: `openai/gpt-oss-20b`.
+- **Required deployment step:** add `GROQ_API_KEY` in Supabase Dashboard → Edge Functions → Secrets. Do not add the key to GitHub Actions, Java source, HTML, JavaScript, or an APK. The function returns a setup message until the secret is configured.
+- **Capability boundary:** this initial release provides AI chat, voice input, and spoken responses. It does not silently make calls, send SMS, read notifications, toggle protected settings, or run as an always-listening wake-word service. Those require separate Android APIs, runtime permissions, and explicit user confirmation.
+- Device quotas currently use a persistent app-installation UUID; reinstalling or clearing app data can create a new device identity. The shared 100-request daily cap remains server-enforced.

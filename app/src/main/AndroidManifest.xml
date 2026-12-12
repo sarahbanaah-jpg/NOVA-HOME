@@ -47,6 +47,10 @@
             android:theme="@style/AppTheme"/>
         <activity android:name=".DeviceCommunityActivity" android:exported="false" />
         <activity
+            android:name=".GrimiAiActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity
             android:name=".OrbitActivity"
             android:exported="false"
             android:theme="@style/AppTheme"
