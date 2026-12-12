@@ -83,7 +83,13 @@ public final class GrimySuiteActivity extends Activity {
                 }
                 token=access;uid=userId;email=mail;
                 prefs.edit().putString("access_token",token).putString("user_id",uid).putString("email",email).putString("refresh_token",data.optString("refresh_token","")).apply();
-                runOnUiThread(()->{busy(false,"Signed in.");if(!signup&&!username.isEmpty())dashboard();else profileSetup();});
+                if(!signup){
+                    JSONArray mine=apiArray("/rest/v1/grimy_profiles?id=eq."+userId+"&select=username",null);
+                    if(mine.length()>0) username=mine.optJSONObject(0).optString("username","");
+                }
+                final boolean hasProfile=!username.isEmpty();
+                if(hasProfile) prefs.edit().putString("username",username).apply();
+                runOnUiThread(()->{busy(false,"Signed in.");if(!signup&&hasProfile)dashboard();else profileSetup();});
             }catch(Exception e){runOnUiThread(()->busy(false,"Sign-in failed: "+safe(e.getMessage())));}
         }).start();
     }
@@ -312,6 +318,7 @@ public final class GrimySuiteActivity extends Activity {
     private LinearLayout.LayoutParams lp(int w,int h,int top,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.topMargin=dp(top);p.bottomMargin=dp(bottom);return p;}
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private void say(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private String utcNow(){java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSXXX",Locale.US);f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));return f.format(new java.util.Date());}
     private String safe(String s){return s==null?"Unknown error":s;}
     private void busy(boolean b,String message){if(status!=null)status.setText(message);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==REQUEST_AUDIO){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)musicPage();else say("Audio permission is required to scan local music.");}}
