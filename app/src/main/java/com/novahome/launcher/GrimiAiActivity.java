@@ -63,9 +63,30 @@ public class GrimiAiActivity extends Activity {
             prefs.edit().putString("device_id", deviceId).apply();
         }
         chatPrefs = getSharedPreferences("grimi_chats", MODE_PRIVATE);
-        loadConversations();
         buildUi();
-        if (!restoreCurrentConversation()) startNewChat(false);
+        addMessage("assistant", "Hey, I'm GRIMI. What would you like to work on?");
+        new Thread(() -> {
+            JSONArray savedConversations;
+            String savedChatId;
+            try {
+                savedConversations = new JSONArray(chatPrefs.getString("conversations", "[]"));
+                savedChatId = chatPrefs.getString("current_chat_id", null);
+            } catch (Exception e) {
+                savedConversations = new JSONArray();
+                savedChatId = null;
+            }
+            final JSONArray loaded = savedConversations;
+            final String loadedId = savedChatId;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                conversations = loaded;
+                currentChatId = loadedId;
+                if (restoreCurrentConversation()) return;
+                while (history.length() > 0) history.remove(0);
+                messages.removeAllViews();
+                startNewChat(false);
+            });
+        }, "grimi-history-loader").start();
     }
 
     private void buildUi() {
@@ -376,17 +397,6 @@ public class GrimiAiActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private void loadConversations() {
-        try {
-            JSONArray saved = new JSONArray(chatPrefs.getString("conversations", "[]"));
-            conversations = saved;
-            currentChatId = chatPrefs.getString("current_chat_id", null);
-        } catch (Exception e) {
-            conversations = new JSONArray();
-            currentChatId = null;
-        }
-    }
-
     private void persistCurrentConversation() {
         try {
             JSONObject current = findConversation(currentChatId);
@@ -397,7 +407,13 @@ public class GrimiAiActivity extends Activity {
                 current.put("title", "New chat");
                 conversations.put(current);
             }
-            current.put("messages", new JSONArray(history.toString()));
+            JSONArray savedMessages = new JSONArray();
+            int firstSaved = Math.max(0, history.length() - 30);
+            for (int i = firstSaved; i < history.length(); i++) {
+                JSONObject message = history.optJSONObject(i);
+                if (message != null) savedMessages.put(message);
+            }
+            current.put("messages", savedMessages);
             for (int i = 0; i < history.length(); i++) {
                 JSONObject item = history.optJSONObject(i);
                 if (item != null && "user".equals(item.optString("role"))) {
@@ -427,7 +443,8 @@ public class GrimiAiActivity extends Activity {
         if (current == null) return false;
         JSONArray saved = current.optJSONArray("messages");
         if (saved == null || saved.length() == 0) return false;
-        for (int i = 0; i < saved.length(); i++) {
+        int first = Math.max(0, saved.length() - 30);
+        for (int i = first; i < saved.length(); i++) {
             JSONObject item = saved.optJSONObject(i);
             if (item == null) continue;
             String role = item.optString("role", "");
