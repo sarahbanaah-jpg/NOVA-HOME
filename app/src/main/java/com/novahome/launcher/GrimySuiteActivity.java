@@ -457,7 +457,7 @@ public final class GrimySuiteActivity extends Activity {
     }
     private JSONArray apiArray(String path,JSONObject payload)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
-        try{c.setRequestMethod(payload==null?"GET":"POST");c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+(token.isEmpty()?KEY:token));c.setRequestProperty("Content-Type","application/json");if(payload!=null){c.setRequestProperty("Prefer","return=representation");c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(payload.toString().getBytes("UTF-8"));}}
+        try{c.setRequestMethod(payload==null?"GET":"POST");c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+(token.isEmpty()?KEY:token));c.setRequestProperty("Content-Type","application/json");if(payload!=null){if(path.startsWith("/rest/v1/"))c.setRequestProperty("Prefer","return=representation");c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(payload.toString().getBytes("UTF-8"));}}
             int code=c.getResponseCode();String raw=read(c,code);if(code<200||code>=300)throw new IOException(raw.isEmpty()?"HTTP "+code:raw);return new JSONArray(raw);
         }finally{c.disconnect();}
     }
