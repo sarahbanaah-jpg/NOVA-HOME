@@ -13,6 +13,9 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
+import android.speech.tts.UtteranceProgressListener;
+import java.util.Locale;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -49,7 +52,18 @@ public class GrimiAiActivity extends Activity {
             deviceId = UUID.randomUUID().toString();
             prefs.edit().putString("device_id", deviceId).apply();
         }
-        tts = new TextToSpeech(this, result -> ttsReady = result == TextToSpeech.SUCCESS);
+        tts = new TextToSpeech(this, result -> {
+            if (result == TextToSpeech.SUCCESS) {
+                int languageResult = tts.setLanguage(Locale.US);
+                if (languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    selectMaleEnglishVoice();
+                    // A slightly slower, lower delivery is less clipped and less synthetic.
+                    tts.setSpeechRate(0.94f);
+                    tts.setPitch(0.96f);
+                    ttsReady = true;
+                }
+            }
+        });
         buildUi();
         addMessage("assistant", "Hello! I'm GRIMI AI. Ask me anything, or tap the microphone to speak.");
     }
@@ -125,6 +139,8 @@ public class GrimiAiActivity extends Activity {
     }
 
     private void addMessage(String role, String content) {
+        LinearLayout messageBlock = new LinearLayout(this);
+        messageBlock.setOrientation(LinearLayout.VERTICAL);
         TextView bubble = label((role.equals("assistant") ? "GRIMI  " : "YOU  ") + content, 14,
                 role.equals("assistant") ? 0xFFF2F1F8 : Color.WHITE, false);
         bubble.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -132,9 +148,18 @@ public class GrimiAiActivity extends Activity {
         bg.setColor(role.equals("assistant") ? PANEL : 0xFF28203C);
         bg.setCornerRadius(dp(16));
         bubble.setBackground(bg);
+        messageBlock.addView(bubble, new LinearLayout.LayoutParams(-1, -2));
+        if (role.equals("assistant")) {
+            Button speakButton = new Button(this);
+            speakButton.setText("▶ Speak");
+            speakButton.setOnClickListener(v -> speakAnswer(content, speakButton));
+            LinearLayout.LayoutParams speakParams = new LinearLayout.LayoutParams(-2, dp(44));
+            speakParams.gravity = Gravity.END;
+            messageBlock.addView(speakButton, speakParams);
+        }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.bottomMargin = dp(9);
-        messages.addView(bubble, p);
+        messages.addView(messageBlock, p);
     }
 
     private void submit() {
@@ -194,7 +219,6 @@ public class GrimiAiActivity extends Activity {
                     quota.setText("Remaining today · this device: " + response.optInt("device_remaining") +
                             " · everyone: " + response.optInt("global_remaining"));
                     status.setText("Ready when you are");
-                    if (ttsReady) tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "grimi_reply");
                     send.setEnabled(true); mic.setEnabled(true);
                 });
             } catch (Exception e) {
@@ -206,6 +230,58 @@ public class GrimiAiActivity extends Activity {
                 });
             } finally { if (connection != null) connection.disconnect(); }
         }).start();
+    }
+
+
+    private void speakAnswer(String answer, Button button) {
+        if (!ttsReady || tts == null) {
+            Toast.makeText(this, "Text-to-Speech is not ready. Check your phone's speech settings.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (tts.isSpeaking()) {
+            tts.stop();
+            button.setText("▶ Speak");
+            return;
+        }
+        button.setText("■ Stop");
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {}
+            @Override public void onDone(String utteranceId) {
+                runOnUiThread(() -> button.setText("▶ Speak"));
+            }
+            @Override public void onError(String utteranceId) {
+                runOnUiThread(() -> button.setText("▶ Speak"));
+            }
+        });
+        int result = tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "grimi_reply");
+        if (result == TextToSpeech.ERROR) {
+            button.setText("▶ Speak");
+            Toast.makeText(this, "Could not play this answer.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void selectMaleEnglishVoice() {
+        if (tts == null || android.os.Build.VERSION.SDK_INT < 21) return;
+        try {
+            Set<Voice> voices = tts.getVoices();
+            if (voices == null) return;
+            Voice selected = null;
+            int selectedScore = -1;
+            for (Voice voice : voices) {
+                if (!voice.getLocale().getLanguage().equals("en")) continue;
+                String name = voice.getName().toLowerCase(Locale.ROOT);
+                int score = 0;
+                if (name.contains("male") || name.contains("david") || name.contains("daniel")
+                        || name.contains("aaron") || name.contains("fred") || name.contains("guy")
+                        || name.contains("mark")) score += 10;
+                if (name.contains("network")) score += 2;
+                if (name.contains("female")) score -= 20;
+                if (score > selectedScore) { selected = voice; selectedScore = score; }
+            }
+            if (selected != null && selectedScore > 0) tts.setVoice(selected);
+        } catch (Exception ignored) {
+            // Keep the device's default English voice when voice metadata is unavailable.
+        }
     }
 
     private void startVoice() {
