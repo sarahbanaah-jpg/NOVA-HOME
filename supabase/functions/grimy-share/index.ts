@@ -7,7 +7,7 @@ const MAX_BYTES = 50 * 1024 * 1024;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
 
 function json(data: unknown, status = 200) { return new Response(JSON.stringify(data), { status, headers: cors }); }
-function cleanName(value: string) { return value.replace(/[\\/\\\\\\x00-\\x1f]/g, "_").slice(0, 120) || "shared-file"; }
+function cleanName(value: string) { return value.replaceAll("/", "_").replaceAll("\\\\", "_").replace(/[\\x00-\\x1f]/g, "_").slice(0, 120) || "shared-file"; }
 async function digest(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes)).map(x => x.toString(16).padStart(2, "0")).join("");
@@ -31,7 +31,7 @@ async function storage(path: string, action: "upload" | "download", seconds = 60
   if (!response.ok) throw new Error(body.message || body.error || "Storage signing failed");
   const signed = body.signedURL || body.signedUrl || body.url;
   if (!signed) throw new Error("Storage did not return a signed URL");
-  return signed.startsWith("http") ? signed : PROJECT_URL + (signed.startsWith("/") ? "" : "/storage/v1/") + signed;
+  if (signed.startsWith("http")) return signed;\n  if (signed.startsWith("/storage/v1/")) return PROJECT_URL + signed;\n  if (signed.startsWith("/object/")) return PROJECT_URL + "/storage/v1" + signed;\n  return PROJECT_URL + "/storage/v1/" + signed.replace(/^\\/+/, "");
 }
 async function rest(path: string, init: RequestInit = {}) {
   const response = await fetch(`${PROJECT_URL}/rest/v1/${path}`, {
