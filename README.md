@@ -124,7 +124,7 @@ An in-place update requires the same package ID **and the exact signing certific
 - Database tables are protected with RLS. Profiles are visible only to signed-in users; messages require an accepted friendship; cloud objects are scoped to the authenticated user's UUID folder. Service-role credentials remain server-side.
 - The Supabase social Edge Function validates the caller's JWT before accepting a friend request or marking a notification read.
 - Account creation may require email confirmation depending on the Supabase Auth project's confirmation setting.
-- Nearby/offline peer-to-peer sharing and QR transfer remain in GRIMY SHARE follow-up work; long-distance GRIMY SHARE continues to use expiring codes.
+- GRIMY SHARE supports expiring online share codes; the NEXORA 4.0 branch adds a separate Nearby offline transfer mode for NEXORA peers.
 - App label: NEXORA. The app is a normal Android application and is not registered as a selectable Android Home launcher.\n- Version: 3.0.0 / versionCode 30000. Package/application ID and release signing configuration are unchanged.
 
 
@@ -144,5 +144,5 @@ An in-place update requires the same package ID **and the exact signing certific
 - Adds long-press deletion for private Drive files.
 - Adds direct offline NEXORA-to-NEXORA file transfer through Google Nearby Connections (Bluetooth/Wi-Fi radios, authenticated connection-code confirmation, file metadata and save-to-location flow). Both devices must have Wi-Fi and Bluetooth enabled and the Nearby runtime permissions granted; this feature still needs real-device throughput/interoperability testing.
 - Groups and statuses are protected by row-level security; group membership checks are performed by a private-schema helper that validates the signed-in user.
-- Additional 4.0 scope remains under implementation and validation: full notifications/push, voice and video calls, media status, Drive, Drop and offline peer sharing, GRIMI AI 2.0, security, Community/Admin improvements and chat upgrades.
+- Remaining 4.0 scope: FCM instant push, WebRTC voice/video calls (TURN relay required), GRIMI AI 2.0 upgrades, and final security, Community/Admin, Drive/Drop and physical-device interoperability testing.
 - Do not treat this development branch as a published release. CI branch builds are test artifacts only.
