@@ -499,7 +499,7 @@ public final class GrimySuiteActivity extends Activity {
     private void openStatusMedia(String path,String type){
         try{
             JSONObject options=new JSONObject();options.put("expiresIn",600);
-            String encoded=java.net.URLEncoder.encode(path,"UTF-8").replace("+","%20");
+            StringBuilder encodedPath=new StringBuilder();for(String part:path.split("/")){if(encodedPath.length()>0)encodedPath.append("/");encodedPath.append(URLEncoder.encode(part,"UTF-8").replace("+","%20"));}String encoded=encodedPath.toString();
             JSONObject signed=api("/storage/v1/object/sign/nexora-statuses/"+encoded,"POST",options,null);
             String value=signed.optString("signedURL",signed.optString("signedUrl",""));
             if(value.isEmpty())throw new Exception("Could not create a secure media link.");
