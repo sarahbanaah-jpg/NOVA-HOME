@@ -167,7 +167,7 @@ public class LoginActivity extends Activity {
     private void createAccount() {
         if (busy || !valid(true)) return;
         setBusy(true, "Creating your account…");
-        SupabaseAuth.run(() -> SupabaseAuth.signUp(email(), password()), (result, error) -> {
+        SupabaseAuth.run(() -> SupabaseAuth.signUp(email(), password(), this), (result, error) -> {
             if (isFinishing() || isDestroyed()) return;
             if (error != null) setBusy(false, error);
             else if (result != null && result.has("access_token")) openApp();
