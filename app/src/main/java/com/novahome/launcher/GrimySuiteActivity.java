@@ -282,13 +282,14 @@ public final class GrimySuiteActivity extends Activity {
         create.setOnClickListener(v->{
             LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);
             EditText name=field("Group name");EditText description=field("Description (optional)");
-            fields.addView(name,lp(-1,50,6,0));fields.addView(description,lp(-1,50,8,0));
-            new AlertDialog.Builder(this).setTitle("Create a public group").setView(fields)
+            CheckBox privateGroup=new CheckBox(this);privateGroup.setText("Private · invite-only");privateGroup.setTextColor(Color.WHITE);
+            fields.addView(name,lp(-1,50,6,0));fields.addView(description,lp(-1,50,8,0));fields.addView(privateGroup,lp(-1,48,6,0));
+            new AlertDialog.Builder(this).setTitle("Create a group").setView(fields)
                 .setNegativeButton("CANCEL",null).setPositiveButton("CREATE",(d,w)->new Thread(()->{
                     try{
                         String n=name.getText().toString().trim(), desc=description.getText().toString().trim();
                         if(n.length()<2||n.length()>60)throw new Exception("Group name must be 2–60 characters.");
-                        JSONObject g=new JSONObject();g.put("owner_id",uid);g.put("name",n);g.put("description",desc);g.put("visibility","public");
+                        JSONObject g=new JSONObject();g.put("owner_id",uid);g.put("name",n);g.put("description",desc);g.put("visibility",privateGroup.isChecked()?"private":"public");
                         JSONArray created=apiArray("/rest/v1/grimy_groups?select=id",g);
                         if(created.length()==0)throw new Exception("Group was not created.");
                         String id=created.getJSONObject(0).getString("id");
@@ -326,6 +327,24 @@ public final class GrimySuiteActivity extends Activity {
         shell(groupName,"Group chat · only approved group members can read or post.");
         LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);
         ScrollView scroll=new ScrollView(this);scroll.addView(messages);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView invite=button("INVITE AN ACCEPTED CONTACT");body.addView(invite,lp(-1,44,6,0));
+        invite.setOnClickListener(v->{
+            EditText handle=field("Friend username");
+            new AlertDialog.Builder(this).setTitle("Invite to group").setView(handle)
+                .setNegativeButton("CANCEL",null).setPositiveButton("INVITE",(d,w)->new Thread(()->{
+                    try{
+                        String q=URLEncoder.encode(handle.getText().toString().trim(),"UTF-8");
+                        JSONArray found=apiArray("/rest/v1/grimy_profiles?username=eq."+q+"&select=id,username",null);
+                        if(found.length()==0)throw new Exception("Username not found.");
+                        String inviteId=found.getJSONObject(0).getString("id");
+                        JSONArray friendship=apiArray("/rest/v1/grimy_friendships?status=eq.accepted&or=(and(requester_id.eq."+uid+",addressee_id.eq."+inviteId+"),and(requester_id.eq."+inviteId+",addressee_id.eq."+uid+"))&select=id",null);
+                        if(friendship.length()==0)throw new Exception("Only accepted contacts can be invited.");
+                        JSONObject member=new JSONObject();member.put("group_id",groupId);member.put("user_id",inviteId);member.put("role","member");
+                        api("/rest/v1/grimy_group_members","POST",member,"return=minimal");
+                        runOnUiThread(()->say("Contact invited to "+groupName+"."));
+                    }catch(Exception e){runOnUiThread(()->say("Invite failed: "+safe(e.getMessage())));}
+                }).start()).show();
+        });
         EditText composer=field("Write to the group");body.addView(composer,lp(-1,52,8,0));
         TextView send=button("SEND TO GROUP");body.addView(send,lp(-1,48,8,0));
         TextView refreshButton=button("REFRESH");body.addView(refreshButton,lp(-1,42,8,0));
@@ -368,23 +387,25 @@ public final class GrimySuiteActivity extends Activity {
                 JSONObject s=new JSONObject();s.put("user_id",uid);s.put("content",text);s.put("media_type","text");
                 api("/rest/v1/grimy_statuses","POST",s,"return=minimal");
                 runOnUiThread(()->{content.setText("");say("Status published for 24 hours.");});
-                loadStatuses(list);
+                loadStatuses(statusList);
             }catch(Exception e){runOnUiThread(()->say("Could not publish status: "+safe(e.getMessage())));}
             }).start();
         });
-        loadStatuses(list);
+        loadStatuses(statusList);
     }
 
-    private void loadStatuses(TextView list){
+    private void loadStatuses(LinearLayout statusList){
         new Thread(()->{try{
             JSONArray rows=apiArray("/rest/v1/grimy_statuses?select=id,user_id,content,created_at,expires_at&order=created_at.desc&limit=100",null);
             runOnUiThread(()->{
-                list.setText(rows.length()==0?"No active statuses from you or your contacts yet.":"Active statuses");
+                statusList.removeAllViews();
+                statusList.addView(label(rows.length()==0?"No active statuses from you or your contacts yet.":"Active statuses",13,MUTED,false));
+
                 for(int i=0;i<rows.length();i++){
                     JSONObject row=rows.optJSONObject(i);String owner=row.optString("user_id");
                     String who=owner.equals(uid)?"Your update":"Contact "+owner.substring(0,Math.min(8,owner.length()));
                     TextView item=label(who+"\n"+row.optString("content")+"\nExpires: "+row.optString("expires_at"),13,Color.WHITE,false);
-                    item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,7,0));
+                    item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());statusList.addView(item,lp(-1,-2,7,0));
                     if(owner.equals(uid)){
                         item.setOnLongClickListener(v->{
                             new AlertDialog.Builder(this).setMessage("Delete this status?")
