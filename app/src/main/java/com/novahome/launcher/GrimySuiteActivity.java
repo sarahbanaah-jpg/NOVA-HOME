@@ -15,6 +15,8 @@ import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -54,6 +56,8 @@ public final class GrimySuiteActivity extends Activity {
     private final List<Uri> musicUris=new ArrayList<>();
     private final List<String> musicNames=new ArrayList<>();
     private boolean busy=false;
+    private final Handler chatHandler=new Handler(Looper.getMainLooper());
+    private Runnable chatPoll;
 
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
@@ -214,14 +218,20 @@ public final class GrimySuiteActivity extends Activity {
         TextView send=button("SEND MESSAGE");body.addView(send,lp(-1,48,8,0));
         Runnable refresh=()->new Thread(()->{try{
             String filter="or=(and(sender_id.eq."+uid+",recipient_id.eq."+chatUserId+"),and(sender_id.eq."+chatUserId+",recipient_id.eq."+uid+"))";
-            JSONArray rows=apiArray("/rest/v1/grimy_messages?"+filter+"&select=sender_id,body,created_at&order=created_at.asc&limit=100",null);
-            runOnUiThread(()->{messages.removeAllViews();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);String prefix=m.optString("sender_id").equals(uid)?"You: ":"@"+chatUsername+": ";TextView t=label(prefix+m.optString("body"),13,Color.WHITE,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));messages.addView(t);}scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+            JSONArray rows=apiArray("/rest/v1/grimy_messages?"+filter+"&select=sender_id,body,created_at,read_at&order=created_at.asc&limit=100",null);
+            JSONObject readPatch=new JSONObject();readPatch.put("read_at",utcNow());
+            api("/rest/v1/grimy_messages?sender_id=eq."+chatUserId+"&recipient_id=eq."+uid+"&read_at=is.null","PATCH",readPatch,"return=minimal");
+            runOnUiThread(()->{messages.removeAllViews();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);boolean mine=m.optString("sender_id").equals(uid);String prefix=mine?"You: ":"@"+chatUsername+": ";
+                    String seen=mine&&!m.optString("read_at").isEmpty()?" · Seen":"";
+                    TextView t=label(prefix+m.optString("body")+seen,13,Color.WHITE,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));messages.addView(t);}scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
         }catch(Exception e){runOnUiThread(()->say("Could not load messages: "+safe(e.getMessage())));}}).start();
         send.setOnClickListener(v->{String text=composer.getText().toString().trim();if(text.isEmpty())return;new Thread(()->{try{
             JSONObject m=new JSONObject();m.put("sender_id",uid);m.put("recipient_id",chatUserId);m.put("body",text);
             api("/rest/v1/grimy_messages","POST",m,"return=minimal");runOnUiThread(()->composer.setText(""));refresh.run();
         }catch(Exception e){runOnUiThread(()->say("Message failed: "+safe(e.getMessage())));}}).start();});
         TextView refreshButton=button("REFRESH");body.addView(refreshButton,lp(-1,42,8,0));refreshButton.setOnClickListener(v->refresh.run());refresh.run();
+        chatPoll=()->{refresh.run();chatHandler.postDelayed(chatPoll,10000);};
+        chatHandler.postDelayed(chatPoll,10000);
     }
 
     private void cloudPage(){
@@ -475,6 +485,7 @@ public final class GrimySuiteActivity extends Activity {
     private String read(HttpURLConnection c,int code)throws Exception{InputStream in=code>=400?c.getErrorStream():c.getInputStream();if(in==null)return "";ByteArrayOutputStream b=new ByteArrayOutputStream();try(InputStream x=in){byte[] a=new byte[4096];int n;while((n=x.read(a))!=-1)b.write(a,0,n);}return b.toString("UTF-8");}
 
     private void shell(String title,String subtitle){
+        if(chatPoll!=null){chatHandler.removeCallbacks(chatPoll);chatPoll=null;}
         root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(20),dp(18),dp(16));root.setBackgroundColor(BG);setContentView(root);
         TextView back=label("‹  NEXORA",14,GOLD,true);root.addView(back,lp(-1,42,0,4));back.setOnClickListener(v->dashboard());
         root.addView(label(title,22,Color.WHITE,true));root.addView(label(subtitle,12,MUTED,false),lp(-1,-2,5,14));
@@ -494,5 +505,7 @@ public final class GrimySuiteActivity extends Activity {
     private String safe(String s){return s==null?"Unknown error":s;}
     private void busy(boolean b,String message){if(status!=null)status.setText(message);}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==REQUEST_AUDIO){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)musicPage();else say("Audio permission is required to scan local music.");}}
-    @Override protected void onDestroy(){if(player!=null){player.release();player=null;}super.onDestroy();}
+    @Override protected void onPause(){super.onPause();if(chatPoll!=null)chatHandler.removeCallbacks(chatPoll);}
+    @Override protected void onResume(){super.onResume();if(chatPoll!=null)chatHandler.postDelayed(chatPoll,10000);}
+    @Override protected void onDestroy(){chatHandler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}super.onDestroy();}
 }
