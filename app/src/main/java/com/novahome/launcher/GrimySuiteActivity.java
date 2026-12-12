@@ -43,7 +43,7 @@ public final class GrimySuiteActivity extends Activity {
     private static final String BASE="https://grdiscsxmmhlyoaxjnko.supabase.co";
     private static final String KEY="sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
     private static final int BG=0xFF080812, PANEL=0xFF171725, GOLD=0xFFE8C56A, MUTED=0xFFB9B4C4;
-    private static final int PICK_UPLOAD=5101, SAVE_DOWNLOAD=5102, REQUEST_AUDIO=5103;
+    private static final int PICK_UPLOAD=5101, SAVE_DOWNLOAD=5102, REQUEST_AUDIO=5103, PICK_STATUS_MEDIA=5104;
     private SharedPreferences prefs;
     private String token="", uid="", email="", username="";
     private LinearLayout root, body;
@@ -52,6 +52,7 @@ public final class GrimySuiteActivity extends Activity {
     private Uri selectedCloudUri;
     private String selectedCloudName="";
     private String selectedCloudPath="";
+    private LinearLayout statusListContainer;
     private String chatUserId="", chatUsername="";
     private final List<Uri> musicUris=new ArrayList<>();
     private final List<String> musicNames=new ArrayList<>();
@@ -254,6 +255,7 @@ public final class GrimySuiteActivity extends Activity {
         super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null)return;
         if(request==PICK_UPLOAD){Uri uri=data.getData();new Thread(()->uploadCloud(uri)).start();}
         else if(request==SAVE_DOWNLOAD){Uri dest=data.getData();new Thread(()->downloadCloud(selectedCloudPath,dest)).start();}
+        else if(request==PICK_STATUS_MEDIA){Uri uri=data.getData();new Thread(()->uploadStatusMedia(uri)).start();}
     }
     private void uploadCloud(Uri uri){
         try{
@@ -414,7 +416,13 @@ public final class GrimySuiteActivity extends Activity {
         content.setSingleLine(false);content.setMinLines(3);content.setGravity(Gravity.TOP);
         body.addView(content,lp(-1,100,8,0));
         TextView publish=button("PUBLISH STATUS");body.addView(publish,lp(-1,48,8,0));
-        LinearLayout statusList=new LinearLayout(this);statusList.setOrientation(1);body.addView(statusList,lp(-1,-2,14,0));
+        TextView media=button("ADD PHOTO OR VIDEO STATUS");body.addView(media,lp(-1,46,8,0));
+        media.setOnClickListener(v->{
+            Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.setType("*/*");
+            pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+            pick.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(pick,PICK_STATUS_MEDIA);
+        });
+        LinearLayout statusList=new LinearLayout(this);statusList.setOrientation(1);statusListContainer=statusList;body.addView(statusList,lp(-1,-2,14,0));
         publish.setOnClickListener(v->{
             String text=content.getText().toString().trim();
             if(text.isEmpty()||text.length()>700){say("Write a status of 1–700 characters.");return;}
@@ -431,7 +439,7 @@ public final class GrimySuiteActivity extends Activity {
 
     private void loadStatuses(LinearLayout statusList){
         new Thread(()->{try{
-            JSONArray rows=apiArray("/rest/v1/grimy_statuses?select=id,user_id,content,created_at,expires_at&order=created_at.desc&limit=100",null);
+            JSONArray rows=apiArray("/rest/v1/grimy_statuses?select=id,user_id,content,media_path,media_type,created_at,expires_at&order=created_at.desc&limit=100",null);
             runOnUiThread(()->{
                 statusList.removeAllViews();
                 statusList.addView(label(rows.length()==0?"No active statuses from you or your contacts yet.":"Active statuses",13,MUTED,false));
@@ -439,8 +447,12 @@ public final class GrimySuiteActivity extends Activity {
                 for(int i=0;i<rows.length();i++){
                     JSONObject row=rows.optJSONObject(i);String owner=row.optString("user_id");
                     String who=owner.equals(uid)?"Your update":"Contact "+owner.substring(0,Math.min(8,owner.length()));
-                    TextView item=label(who+"\n"+row.optString("content")+"\nExpires: "+row.optString("expires_at"),13,Color.WHITE,false);
+                    String mediaType=row.optString("media_type","text");
+                    String mediaLabel=mediaType.equals("image")?"📷 PHOTO":mediaType.equals("video")?"▶ VIDEO":"";
+                    TextView item=label(who+(mediaLabel.isEmpty()?"":" · "+mediaLabel)+"\n"+row.optString("content")+"\nExpires: "+row.optString("expires_at"),13,Color.WHITE,false);
                     item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());statusList.addView(item,lp(-1,-2,7,0));
+                    String mediaPath=row.optString("media_path","");
+                    if(!mediaPath.isEmpty())item.setOnClickListener(v->new Thread(()->openStatusMedia(mediaPath,mediaType)).start());
                     if(owner.equals(uid)){
                         item.setOnLongClickListener(v->{
                             new AlertDialog.Builder(this).setMessage("Delete this status?")
@@ -453,6 +465,50 @@ public final class GrimySuiteActivity extends Activity {
                 }
             });
         }catch(Exception e){runOnUiThread(()->statusList.addView(label("Could not load statuses: "+safe(e.getMessage()),13,Color.WHITE,false)));}}).start();
+    }
+
+    private void uploadStatusMedia(Uri uri){
+        try{
+            String mime=getContentResolver().getType(uri);
+            if(mime==null||(!mime.startsWith("image/")&&!mime.startsWith("video/")))throw new Exception("Choose an image or video.");
+            String name="status-"+UUID.randomUUID();long size=-1;
+            try(Cursor cur=getContentResolver().query(uri,null,null,null,null)){
+                if(cur!=null&&cur.moveToFirst()){
+                    int ix=cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(ix>=0)name=cur.getString(ix);
+                    int sx=cur.getColumnIndex(android.provider.OpenableColumns.SIZE);if(sx>=0)size=cur.getLong(sx);
+                }
+            }
+            if(size>50L*1024L*1024L)throw new Exception("Status media must be 50 MB or smaller.");
+            String safeName=name.replaceAll("[^A-Za-z0-9._-]","_");String path=uid+"/"+System.currentTimeMillis()+"-"+safeName;
+            HttpURLConnection upload=(HttpURLConnection)new URL(BASE+"/storage/v1/object/nexora-statuses/"+path).openConnection();
+            upload.setRequestMethod("POST");upload.setDoOutput(true);upload.setConnectTimeout(20000);upload.setReadTimeout(120000);
+            upload.setRequestProperty("apikey",KEY);upload.setRequestProperty("Authorization","Bearer "+token);
+            upload.setRequestProperty("Content-Type",mime);upload.setRequestProperty("x-upsert","false");
+            try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=upload.getOutputStream()){
+                byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            }
+            int code=upload.getResponseCode();String response=read(upload,code);upload.disconnect();
+            if(code<200||code>=300)throw new Exception(response);
+            JSONObject statusRow=new JSONObject();statusRow.put("user_id",uid);statusRow.put("media_path",path);
+            statusRow.put("media_type",mime.startsWith("video/")?"video":"image");
+            api("/rest/v1/grimy_statuses","POST",statusRow,"return=minimal");
+            runOnUiThread(()->{say("Status media shared for 24 hours.");if(statusListContainer!=null)loadStatuses(statusListContainer);});
+        }catch(Exception e){runOnUiThread(()->say("Status upload failed: "+safe(e.getMessage())));}
+    }
+
+    private void openStatusMedia(String path,String type){
+        try{
+            JSONObject options=new JSONObject();options.put("expiresIn",600);
+            String encoded=java.net.URLEncoder.encode(path,"UTF-8").replace("+","%20");
+            JSONObject signed=api("/storage/v1/object/sign/nexora-statuses/"+encoded,"POST",options,null);
+            String value=signed.optString("signedURL",signed.optString("signedUrl",""));
+            if(value.isEmpty())throw new Exception("Could not create a secure media link.");
+            String url=value.startsWith("http")?value:BASE+(value.startsWith("/storage/v1/")?value:"/storage/v1"+(value.startsWith("/")?value:"/"+value));
+            Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+            view.setDataAndType(Uri.parse(url),type.equals("video")?"video/*":"image/*");
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(view);
+        }catch(Exception e){runOnUiThread(()->say("Could not open status media: "+safe(e.getMessage())));}
     }
 
     private JSONObject socialAction(String action,String id)throws Exception{
