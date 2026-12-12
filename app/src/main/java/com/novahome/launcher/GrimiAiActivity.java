@@ -555,7 +555,8 @@ public class GrimiAiActivity extends Activity {
                     addMessage("assistant", answer);
                     remember("assistant", answer);
                     quota.setText("Remaining today · this device: " + response.optInt("device_remaining")
-                            + " · everyone: " + response.optInt("global_remaining"));
+                            + " · everyone: " + response.optInt("global_remaining")
+                            + (response.optBoolean("bonus_available") ? " · one-time bonus ready" : ""));
                     status.setText("Ready");
                     requestInProgress = false;
                     send.setEnabled(true);
