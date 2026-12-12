@@ -83,7 +83,7 @@ public final class GrimySuiteActivity extends Activity {
                 }
                 token=access;uid=userId;email=mail;
                 prefs.edit().putString("access_token",token).putString("user_id",uid).putString("email",email).putString("refresh_token",data.optString("refresh_token","")).apply();
-                runOnUiThread(()->{busy(false,"Signed in.");profileSetup();});
+                runOnUiThread(()->{busy(false,"Signed in.");if(!signup&&!username.isEmpty())dashboard();else profileSetup();});
             }catch(Exception e){runOnUiThread(()->busy(false,"Sign-in failed: "+safe(e.getMessage())));}
         }).start();
     }
@@ -150,7 +150,7 @@ public final class GrimySuiteActivity extends Activity {
                     TextView accept=button("ACCEPT REQUEST  "+from.substring(0,Math.min(8,from.length())));
                     body.addView(accept,lp(-1,48,8,0));accept.setOnClickListener(v->new Thread(()->{try{
                         JSONObject patch=new JSONObject();patch.put("status","accepted");
-                        api("/rest/v1/grimy_friendships?id=eq."+id,"PATCH",patch,"return=minimal");
+                        socialAction("accept_friend_request",id);
                         runOnUiThread(()->{accept.setText("ACCEPTED");accept.setEnabled(false);});
                     }catch(Exception e){runOnUiThread(()->say("Could not accept: "+safe(e.getMessage())));}}).start());
                 }
@@ -263,10 +263,23 @@ public final class GrimySuiteActivity extends Activity {
         TextView list=label("Loading notifications…",13,Color.WHITE,false);body.addView(list);
         new Thread(()->{try{
             JSONArray a=apiArray("/rest/v1/grimy_notifications?user_id=eq."+uid+"&select=id,title,body,created_at,read_at&order=created_at.desc&limit=50",null);
-            runOnUiThread(()->{list.setText(a.length()==0?"You're all caught up.":"");for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);String id=n.optString("id");TextView item=label(n.optString("title")+"\n"+n.optString("body")+"\n"+n.optString("created_at"),13,Color.WHITE,false);item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,7,0));item.setOnClickListener(v->new Thread(()->{try{JSONObject p=new JSONObject();p.put("read_at",java.time.Instant.now().toString());api("/rest/v1/grimy_notifications?id=eq."+id,"PATCH",p,"return=minimal");runOnUiThread(()->item.setAlpha(.55f));}catch(Exception ignored){}}).start());}});
+            runOnUiThread(()->{list.setText(a.length()==0?"You're all caught up.":"");for(int i=0;i<a.length();i++){JSONObject n=a.optJSONObject(i);String id=n.optString("id");TextView item=label(n.optString("title")+"\n"+n.optString("body")+"\n"+n.optString("created_at"),13,Color.WHITE,false);item.setPadding(dp(12),dp(12),dp(12),dp(12));item.setBackground(panel());body.addView(item,lp(-1,-2,7,0));item.setOnClickListener(v->new Thread(()->{try{JSONObject p=new JSONObject();p.put("read_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).format(new java.util.Date()));socialAction("mark_notification_read",id);runOnUiThread(()->item.setAlpha(.55f));}catch(Exception ignored){}}).start());}});
         }catch(Exception e){runOnUiThread(()->list.setText("Could not load notifications: "+safe(e.getMessage())));}}).start();
     }
 
+    private JSONObject socialAction(String action,String id)throws Exception{
+        JSONObject payload=new JSONObject();payload.put("action",action);payload.put("id",id);
+        HttpURLConnection c=(HttpURLConnection)new URL(BASE+"/functions/v1/grimy-social").openConnection();
+        try{
+            c.setRequestMethod("POST");c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setDoOutput(true);
+            c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token);
+            c.setRequestProperty("Content-Type","application/json");
+            try(OutputStream out=c.getOutputStream()){out.write(payload.toString().getBytes("UTF-8"));}
+            int code=c.getResponseCode();String raw=read(c,code);
+            if(code<200||code>=300)throw new IOException(raw.isEmpty()?"HTTP "+code:raw);
+            return raw.isEmpty()?new JSONObject():new JSONObject(raw);
+        }finally{c.disconnect();}
+    }
     private JSONObject api(String path,String method,JSONObject payload,String prefer)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
         try{c.setRequestMethod(method);c.setConnectTimeout(18000);c.setReadTimeout(30000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+(token.isEmpty()?KEY:token));c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","application/json");if(prefer!=null)c.setRequestProperty("Prefer",prefer);
