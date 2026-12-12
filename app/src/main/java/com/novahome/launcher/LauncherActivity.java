@@ -10,6 +10,7 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
+import com.google.firebase.auth.FirebaseAuth;
 import java.util.*;
 
 public class LauncherActivity extends Activity {
@@ -30,6 +31,11 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         initializeMainApp();
     }
 
@@ -235,7 +241,8 @@ public class LauncherActivity extends Activity {
                 "GRIMY Control Center",
                 "GRIMY SHARE",
                 "GRIMY SUITE",
-                "About GRIMY MOVIES"
+                "About GRIMY MOVIES",
+                "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -250,6 +257,11 @@ public class LauncherActivity extends Activity {
                     .setTitle("GRIMY MOVIES")
                     .setMessage("GRIMY MOVIES 3.0.0\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
+            else if (which == 9) {
+                FirebaseAuth.getInstance().signOut();
+                startActivity(new Intent(this, LoginActivity.class));
+                finish();
+            }
         }).show();
     }
 
