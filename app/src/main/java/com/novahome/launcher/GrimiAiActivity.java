@@ -558,17 +558,46 @@ public class GrimiAiActivity extends Activity {
                     out.write(payload.toString().getBytes("UTF-8"));
                 }
                 int code = connection.getResponseCode();
-                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                InputStream stream = code >= 200 && code < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                if (stream == null) throw new IOException("GRIMI AI returned an empty server response (HTTP " + code + ").");
                 StringBuilder raw = new StringBuilder();
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
                     String line;
                     while ((line = reader.readLine()) != null) raw.append(line);
                 }
-                JSONObject response = new JSONObject(raw.toString());
-                if (code < 200 || code >= 300)
-                    throw new IOException(response.optString("error", "Request failed (" + code + ")"));
-                String answer = response.getString("answer");
+                JSONObject response;
+                try {
+                    response = new JSONObject(raw.toString());
+                } catch (Exception parseError) {
+                    throw new IOException("GRIMI AI returned an unreadable response (HTTP " + code + ").");
+                }
+
+                if (code < 200 || code >= 300) {
+                    String error = response.optString("error", "GRIMI AI request failed (HTTP " + code + ").");
+                    int deviceRemaining = response.optInt("device_remaining", -1);
+                    int globalRemaining = response.optInt("global_remaining", -1);
+                    boolean bonusAvailable = response.optBoolean("bonus_available", false);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        addMessage("assistant", error);
+                        if (deviceRemaining >= 0 && globalRemaining >= 0) {
+                            quota.setText("Remaining today · this device: " + deviceRemaining
+                                    + " · everyone: " + globalRemaining
+                                    + (bonusAvailable ? " · one-time bonus ready" : ""));
+                        }
+                        status.setText(code == 429 ? "Usage limit reached" : "AI service unavailable");
+                        requestInProgress = false;
+                        send.setEnabled(true);
+                        mic.setEnabled(true);
+                    });
+                    return;
+                }
+
+                String answer = response.optString("answer", "").trim();
+                if (answer.isEmpty()) throw new IOException("GRIMI AI returned an empty answer. Please try again.");
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     addMessage("assistant", answer);
                     remember("assistant", answer);
                     quota.setText("Remaining today · this device: " + response.optInt("device_remaining")
@@ -580,8 +609,9 @@ public class GrimiAiActivity extends Activity {
                     mic.setEnabled(true);
                 });
             } catch (Exception e) {
-                String error = e.getMessage() == null ? "Could not reach GRIMI AI." : e.getMessage();
+                String error = e.getMessage() == null ? "Could not reach GRIMI AI. Check your internet connection and try again." : e.getMessage();
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     addMessage("assistant", error);
                     status.setText("Connection unavailable");
                     requestInProgress = false;
