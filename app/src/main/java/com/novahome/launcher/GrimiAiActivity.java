@@ -75,6 +75,7 @@ public class GrimiAiActivity extends Activity {
     private String deviceId;
     private boolean requestInProgress;
     private boolean destroyed;
+    private boolean chatTouched;
 
     private static final class ChatMessage {
         final String role;
@@ -245,7 +246,26 @@ public class GrimiAiActivity extends Activity {
         io.execute(() -> {
             List<ChatMessage> loaded = new ArrayList<>();
             try {
-                JSONArray saved = new JSONArray(chatPrefs.getString(HISTORY_KEY, "[]"));
+                String rawHistory = chatPrefs.getString(HISTORY_KEY, null);
+                JSONArray saved;
+                if (rawHistory != null) {
+                    saved = new JSONArray(rawHistory);
+                } else {
+                    // Migrate the previous multi-conversation format without blocking the UI.
+                    JSONArray conversations = new JSONArray(
+                            chatPrefs.getString("conversations", "[]"));
+                    String selectedId = chatPrefs.getString("current_chat_id", null);
+                    saved = new JSONArray();
+                    for (int i = 0; i < conversations.length(); i++) {
+                        JSONObject conversation = conversations.optJSONObject(i);
+                        if (conversation != null && selectedId != null
+                                && selectedId.equals(conversation.optString("id"))) {
+                            JSONArray oldMessages = conversation.optJSONArray("messages");
+                            if (oldMessages != null) saved = oldMessages;
+                            break;
+                        }
+                    }
+                }
                 int start = Math.max(0, saved.length() - MAX_HISTORY);
                 for (int i = start; i < saved.length(); i++) {
                     JSONObject item = saved.optJSONObject(i);
@@ -260,7 +280,7 @@ public class GrimiAiActivity extends Activity {
                 loaded.clear();
             }
             main.post(() -> {
-                if (destroyed || isFinishing() || isDestroyed() || !history.isEmpty()) return;
+                if (destroyed || isFinishing() || isDestroyed() || chatTouched || !history.isEmpty()) return;
                 if (loaded.isEmpty()) return;
                 history.clear();
                 history.addAll(loaded);
@@ -332,6 +352,7 @@ public class GrimiAiActivity extends Activity {
             ((InputMethodManager) service).hideSoftInputFromWindow(input.getWindowToken(), 0);
         }
 
+        chatTouched = true;
         addToHistory("user", prompt);
         addMessage("user", prompt);
         sendRequest();
@@ -365,6 +386,7 @@ public class GrimiAiActivity extends Activity {
             Toast.makeText(this, "Wait for the current reply to finish.", Toast.LENGTH_SHORT).show();
             return;
         }
+        chatTouched = true;
         history.clear();
         messages.removeAllViews();
         addMessage("assistant", "New chat. What would you like to work on?");
