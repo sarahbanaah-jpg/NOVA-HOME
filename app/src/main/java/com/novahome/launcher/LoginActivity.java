@@ -151,8 +151,20 @@ public class LoginActivity extends Activity {
         setBusy(true, "Signing in…");
         auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) openApp();
-                    else setBusy(false, message(task.getException(), "Sign-in failed. Check your email and password."));
+                    if (task.isSuccessful()) {
+                        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
+                        if (user != null && "leonelsquare7@gmail.com".equalsIgnoreCase(user.getEmail())) {
+                            user.reload().addOnCompleteListener(reload -> {
+                                com.google.firebase.auth.FirebaseUser refreshed = auth.getCurrentUser();
+                                if (refreshed != null && refreshed.isEmailVerified()) openApp();
+                                else {
+                                    if (refreshed != null) refreshed.sendEmailVerification();
+                                    auth.signOut();
+                                    setBusy(false, "Verify leonelsquare7@gmail.com using the email link, then sign in again to access admin tools.");
+                                }
+                            });
+                        } else openApp();
+                    } else setBusy(false, message(task.getException(), "Sign-in failed. Check your email and password."));
                 });
     }
 
@@ -163,8 +175,17 @@ public class LoginActivity extends Activity {
         setBusy(true, "Creating your account…");
         auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
-                    if (task.isSuccessful()) openApp();
-                    else setBusy(false, message(task.getException(), "Account creation failed. Please try again."));
+                    if (task.isSuccessful()) {
+                        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
+                        if (user != null) user.sendEmailVerification()
+                                .addOnCompleteListener(verify -> {
+                                    auth.signOut();
+                                    setBusy(false, verify.isSuccessful()
+                                            ? "Account created. Verify your email from the link we sent, then sign in."
+                                            : "Account created, but verification email could not be sent. Try signing in and resend it.");
+                                });
+                        else setBusy(false, "Account created. Please sign in.");
+                    } else setBusy(false, message(task.getException(), "Account creation failed. Please try again."));
                 });
     }
 
