@@ -108,6 +108,12 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(ai, aip);
         ai.setOnClickListener(v -> requestAiAccess());
 
+        TextView grimi = primaryAction("✦  GRIMI AI ASSISTANT");
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(58));
+        gp.topMargin = dp(12);
+        modeChooser.addView(grimi, gp);
+        grimi.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
+
         TextView orbit = primaryAction("◈  ORBIT ASSISTANT");
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, dp(58));
         op.topMargin = dp(12);
@@ -260,6 +266,7 @@ public class LauncherActivity extends Activity {
                 "Home / choose section",
                 "Watch movies",
                 "AI Chat",
+                "GRIMI AI assistant",
                 "Orbit assistant",
                 "Check for app updates",
                 "Device Community",
@@ -269,10 +276,11 @@ public class LauncherActivity extends Activity {
             if (which == 0) showModeChooser();
             else if (which == 1) openMovieMode();
             else if (which == 2) requestAiAccess();
-            else if (which == 3) startActivity(new Intent(this, OrbitActivity.class));
-            else if (which == 4 && updateManager != null) updateManager.check(true);
-            else if (which == 5) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 6) new AlertDialog.Builder(this)
+            else if (which == 3) startActivity(new Intent(this, GrimiAiActivity.class));
+            else if (which == 4) startActivity(new Intent(this, OrbitActivity.class));
+            else if (which == 5 && updateManager != null) updateManager.check(true);
+            else if (which == 6) startActivity(new Intent(this, DeviceCommunityActivity.class));
+            else if (which == 7) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
                     .setMessage("GRIMY MOVIES 2.8.0\n\nMovies, AI Chat, and Orbit assistant.\nIn-app updates download without opening a browser.")
                     .setPositiveButton("OK", null).show();
