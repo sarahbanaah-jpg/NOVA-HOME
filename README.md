@@ -142,6 +142,7 @@ An in-place update requires the same package ID **and the exact signing certific
 - Adds public/private groups, owner invitations for accepted contacts, member-only group conversations, per-member group-message inbox entries, and 24-hour text/image/video statuses stored in a private bucket. Status media is readable only by the owner and accepted contacts while active.
 - Adds message seen receipts and foreground conversation refresh. Adds background inbox polling via WorkManager (minimum 15-minute interval); this is not FCM instant push and Android battery/force-stop settings can delay it.
 - Adds long-press deletion for private Drive files.
+- Adds direct offline NEXORA-to-NEXORA file transfer through Google Nearby Connections (Bluetooth/Wi-Fi radios, authenticated connection-code confirmation, file metadata and save-to-location flow). Both devices must have Wi-Fi and Bluetooth enabled and the Nearby runtime permissions granted; this feature still needs real-device throughput/interoperability testing.
 - Groups and statuses are protected by row-level security; group membership checks are performed by a private-schema helper that validates the signed-in user.
 - Additional 4.0 scope remains under implementation and validation: full notifications/push, voice and video calls, media status, Drive, Drop and offline peer sharing, GRIMI AI 2.0, security, Community/Admin improvements and chat upgrades.
 - Do not treat this development branch as a published release. CI branch builds are test artifacts only.
