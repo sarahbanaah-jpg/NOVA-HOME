@@ -111,3 +111,11 @@ An in-place update requires the same package ID **and the exact signing certific
 - Watch Movies remains Coming Soon.
 - Existing in-app update system and its UI are unchanged.
 - Version code: 20807.
+
+
+## GRIMI AI guest access correction
+- GRIMI AI in NOVA HOME is available without creating an account or signing in.
+- The app sends its public Supabase publishable key and a persistent installation UUID; the server hashes the installation ID before quota storage.
+- Quotas remain server-enforced: 10 requests per installation per UTC day and 100 shared requests per UTC day.
+- The Groq API credential and Supabase service-role credential remain server-side only.
+- The grimi-ai Edge Function is configured for guest requests (verify_jwt = false) and validates the app key in its handler. Private owner/device-directory actions remain authenticated separately.
