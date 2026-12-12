@@ -447,7 +447,7 @@ public class GrimiAiActivity extends Activity {
             conversations.put(item);
             persistCurrentConversation();
         } catch (Exception ignored) {}
-        if (showGreeting) addMessage("assistant", "New chat. What can I help you with?");
+        addMessage("assistant", showGreeting ? "New chat. What can I help you with?" : "Hey, I'm GRIMI. What would you like to work on?");
         status.setText("Ready");
     }
 
