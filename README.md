@@ -139,7 +139,9 @@ An in-place update requires the same package ID **and the exact signing certific
 ## NEXORA 4.0.0 — coordinated feature release (in development)
 - Retains the existing application ID, original release-signing configuration and in-app updater.
 - App identity is NEXORA and the app remains a normal Android application, not a replacement Home screen.
-- Adds the first native social foundations: public/private group records, member-only group conversations, notification creation for group messages, and text statuses that expire after 24 hours.
+- Adds public/private groups, owner invitations for accepted contacts, member-only group conversations, per-member group-message inbox entries, and 24-hour text/image/video statuses stored in a private bucket. Status media is readable only by the owner and accepted contacts while active.
+- Adds message seen receipts and foreground conversation refresh. Adds background inbox polling via WorkManager (minimum 15-minute interval); this is not FCM instant push and Android battery/force-stop settings can delay it.
+- Adds long-press deletion for private Drive files.
 - Groups and statuses are protected by row-level security; group membership checks are performed by a private-schema helper that validates the signed-in user.
 - Additional 4.0 scope remains under implementation and validation: full notifications/push, voice and video calls, media status, Drive, Drop and offline peer sharing, GRIMI AI 2.0, security, Community/Admin improvements and chat upgrades.
 - Do not treat this development branch as a published release. CI branch builds are test artifacts only.
