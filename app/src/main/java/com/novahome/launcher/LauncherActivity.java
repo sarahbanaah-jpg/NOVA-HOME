@@ -241,16 +241,16 @@ public class LauncherActivity extends Activity {
     }
 
     private void showMenu() {
-        String[] items = {
-                "Home",
-                "Watch Movies · Coming Soon",
-                "GRIMI AI Assistant",
-                "Check for app updates",
-                "Device Community",
-                "GRIMY Control Center",
-                "GRIMY SHARE",
-                "GRIMY SUITE",
-                "About NEXORA"
+        boolean isAdmin = FirebaseAuth.getInstance().getCurrentUser() != null
+                && "leonelsquare7@gmail.com".equalsIgnoreCase(FirebaseAuth.getInstance().getCurrentUser().getEmail());
+        String[] items = isAdmin ? new String[] {
+                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "About NEXORA", "Notification Admin", "Sign out"
+        } : new String[] {
+                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "About NEXORA", "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -261,13 +261,17 @@ public class LauncherActivity extends Activity {
             else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
             else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
-            else if (which == 8) new AlertDialog.Builder(this)
-                    .setTitle("NEXORA")
-                    .setMessage("NEXORA 4.0.0\n\nYour digital world in one app.\nIn-app updates remain available.")
+            else if (which == 8) new AlertDialog.Builder(this).setTitle("NEXORA")
+                    .setMessage("NEXORA 4.1.0\n\nYour digital world in one app.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
+            else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
+                FirebaseAuth.getInstance().signOut();
+                startActivity(new Intent(this, LoginActivity.class));
+                finish();
+            }
         }).show();
     }
-
     private LinearLayout vertical() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
