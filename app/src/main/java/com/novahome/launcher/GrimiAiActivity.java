@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
+import android.speech.tts.UtteranceProgressListener;
 import java.util.Locale;
 import android.view.Gravity;
 import android.view.View;
@@ -56,6 +57,9 @@ public class GrimiAiActivity extends Activity {
                 int languageResult = tts.setLanguage(Locale.US);
                 if (languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
                     selectMaleEnglishVoice();
+                    // A slightly slower, lower delivery is less clipped and less synthetic.
+                    tts.setSpeechRate(0.94f);
+                    tts.setPitch(0.96f);
                     ttsReady = true;
                 }
             }
@@ -240,6 +244,15 @@ public class GrimiAiActivity extends Activity {
             return;
         }
         button.setText("■ Stop");
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {}
+            @Override public void onDone(String utteranceId) {
+                runOnUiThread(() -> button.setText("▶ Speak"));
+            }
+            @Override public void onError(String utteranceId) {
+                runOnUiThread(() -> button.setText("▶ Speak"));
+            }
+        });
         int result = tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "grimi_reply");
         if (result == TextToSpeech.ERROR) {
             button.setText("▶ Speak");
@@ -253,17 +266,19 @@ public class GrimiAiActivity extends Activity {
             Set<Voice> voices = tts.getVoices();
             if (voices == null) return;
             Voice selected = null;
+            int selectedScore = -1;
             for (Voice voice : voices) {
                 if (!voice.getLocale().getLanguage().equals("en")) continue;
                 String name = voice.getName().toLowerCase(Locale.ROOT);
+                int score = 0;
                 if (name.contains("male") || name.contains("david") || name.contains("daniel")
-                        || name.contains("alex") || name.contains("aaron") || name.contains("fred")
-                        || name.contains("guy") || name.contains("mark")) {
-                    selected = voice;
-                    break;
-                }
+                        || name.contains("aaron") || name.contains("fred") || name.contains("guy")
+                        || name.contains("mark")) score += 10;
+                if (name.contains("network")) score += 2;
+                if (name.contains("female")) score -= 20;
+                if (score > selectedScore) { selected = voice; selectedScore = score; }
             }
-            if (selected != null) tts.setVoice(selected);
+            if (selected != null && selectedScore > 0) tts.setVoice(selected);
         } catch (Exception ignored) {
             // Keep the device's default English voice when voice metadata is unavailable.
         }
