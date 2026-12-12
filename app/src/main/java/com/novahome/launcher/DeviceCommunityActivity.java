@@ -62,8 +62,8 @@ public final class DeviceCommunityActivity extends Activity {
                 payload.put("model", Build.MODEL);
                 payload.put("android_version", Build.VERSION.RELEASE);
                 payload.put("sdk_int", Build.VERSION.SDK_INT);
-                payload.put("app_version", "2.9.0");
-                payload.put("app_version_code", 20900);
+                payload.put("app_version", "3.0.0");
+                payload.put("app_version_code", 30000);
                 String[] abis = Build.SUPPORTED_ABIS;
                 payload.put("primary_abi", abis != null && abis.length > 0 ? abis[0] : "Unknown");
                 request(payload);
