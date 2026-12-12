@@ -87,7 +87,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v2.8.6 · GRIMI AI", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v2.8.7 · GRIMI AI", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -219,6 +219,7 @@ public class LauncherActivity extends Activity {
                 "Watch Movies · Coming Soon",
                 "GRIMI AI Assistant",
                 "Check for app updates",
+                "Device Community",
                 "About GRIMY MOVIES"
         };
         new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
@@ -226,9 +227,10 @@ public class LauncherActivity extends Activity {
             else if (which == 1) showComingSoon();
             else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
             else if (which == 3 && updateManager != null) updateManager.check(true);
-            else if (which == 4) new AlertDialog.Builder(this)
+            else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
+            else if (which == 5) new AlertDialog.Builder(this)
                     .setTitle("GRIMY MOVIES")
-                    .setMessage("GRIMY MOVIES 2.8.6\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
+                    .setMessage("GRIMY MOVIES 2.8.7\n\nGRIMI AI Assistant is available. Watch Movies is coming soon.\nIn-app updates remain available.")
                     .setPositiveButton("OK", null).show();
         }).show();
     }
