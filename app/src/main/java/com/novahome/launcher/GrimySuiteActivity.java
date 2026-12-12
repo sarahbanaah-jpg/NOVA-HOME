@@ -32,6 +32,8 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.WorkManager;
 
 /** GRIMY MOVIES 3.0: authenticated social, cloud, local music, notifications and GRIMI hub. */
@@ -64,7 +66,10 @@ public final class GrimySuiteActivity extends Activity {
         try{
             PeriodicWorkRequest request=new PeriodicWorkRequest.Builder(
                     GrimyNotificationWorker.class,15,TimeUnit.MINUTES).build();
-            WorkManager.getInstance(getApplicationContext()).enqueueUniquePeriodicWork(
+            WorkManager manager=WorkManager.getInstance(getApplicationContext());
+            manager.enqueueUniqueWork("nexora_notification_initial",ExistingWorkPolicy.KEEP,
+                    new OneTimeWorkRequest.Builder(GrimyNotificationWorker.class).build());
+            manager.enqueueUniquePeriodicWork(
                     "nexora_notification_sync",ExistingPeriodicWorkPolicy.KEEP,request);
         }catch(Exception ignored){}
     }
