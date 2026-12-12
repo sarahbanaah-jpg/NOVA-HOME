@@ -7,12 +7,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import com.google.firebase.auth.FirebaseAuth;
 
@@ -25,7 +23,6 @@ public class LoginActivity extends Activity {
     private TextView status;
     private TextView signIn;
     private TextView createAccount;
-    private boolean busy;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -164,7 +161,7 @@ public class LoginActivity extends Activity {
                                 }
                             });
                         } else openApp();
-                    } else setBusy(false, message(task.getException(), "Sign-in failed. Check your email and password."));
+                    } else setBusy(false, authError(task.getException(), "Sign-in failed."));
                 });
     }
 
@@ -185,7 +182,7 @@ public class LoginActivity extends Activity {
                                             : "Account created, but verification email could not be sent. Try signing in and resend it.");
                                 });
                         else setBusy(false, "Account created. Please sign in.");
-                    } else setBusy(false, message(task.getException(), "Account creation failed. Please try again."));
+                    } else setBusy(false, authError(task.getException(), "Account creation failed."));
                 });
     }
 
@@ -201,17 +198,12 @@ public class LoginActivity extends Activity {
                 .addOnCompleteListener(this, task -> {
                     setBusy(false, task.isSuccessful()
                             ? "If an account exists for this address, a reset email has been sent."
-                            : message(task.getException(), "Could not send the reset email."));
+                            : authError(task.getException(), "Could not send the reset email."));
                 });
     }
 
-    private String email() {
-        return emailField.getText().toString().trim();
-    }
-
-    private String password() {
-        return passwordField.getText().toString();
-    }
+    private String email() { return emailField.getText().toString().trim(); }
+    private String password() { return passwordField.getText().toString(); }
 
     private boolean valid(String email, String password) {
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
@@ -227,19 +219,59 @@ public class LoginActivity extends Activity {
         return true;
     }
 
-    private String message(Exception error, String fallback) {
-        if (error == null || error.getMessage() == null) return fallback;
+    // Firebase's error code is more reliable than parsing localized exception text.
+    // Never log or display the password or authentication token.
+    private String authError(Exception error, String fallback) {
+        if (error instanceof com.google.firebase.auth.FirebaseAuthException) {
+            String code = ((com.google.firebase.auth.FirebaseAuthException) error).getErrorCode();
+            if (code == null) code = "";
+            switch (code) {
+                case "ERROR_OPERATION_NOT_ALLOWED":
+                case "OPERATION_NOT_ALLOWED":
+                    return "Email/password sign-up is disabled in Firebase Authentication. The app owner must enable the Email/Password provider for project nova-6744d.";
+                case "ERROR_EMAIL_ALREADY_IN_USE":
+                case "EMAIL_EXISTS":
+                    return "An account already uses this email. Choose SIGN IN or use Forgot password.";
+                case "ERROR_INVALID_EMAIL":
+                case "INVALID_EMAIL":
+                    return "That email address is not valid. Check it and try again.";
+                case "ERROR_WEAK_PASSWORD":
+                case "WEAK_PASSWORD":
+                    return "Choose a stronger password with at least 6 characters.";
+                case "ERROR_NETWORK_REQUEST_FAILED":
+                    return "Network connection failed. Check your internet and try again.";
+                case "ERROR_TOO_MANY_REQUESTS":
+                    return "Too many attempts. Wait a while before trying again.";
+                case "ERROR_USER_DISABLED":
+                    return "This account has been disabled. Contact the app administrator.";
+                case "ERROR_INVALID_CREDENTIAL":
+                case "ERROR_WRONG_PASSWORD":
+                case "ERROR_USER_NOT_FOUND":
+                    return "Email or password is incorrect. Check your details or create an account.";
+                case "ERROR_INVALID_API_KEY":
+                    return "Firebase configuration error: the API key for this app is invalid.";
+                case "ERROR_APP_NOT_AUTHORIZED":
+                    return "Firebase configuration error: this Android app is not authorized for the configured API key.";
+                default:
+                    return "Firebase error (" + code + "): " + safeMessage(error, fallback);
+            }
+        }
+        return safeMessage(error, fallback);
+    }
+
+    private String safeMessage(Exception error, String fallback) {
+        if (error == null || error.getMessage() == null || error.getMessage().trim().isEmpty()) return fallback;
         String raw = error.getMessage();
-        if (raw.contains("network")) return "Network error. Check your internet connection.";
-        if (raw.contains("already in use")) return "An account already uses this email. Try signing in.";
-        if (raw.contains("no user record")) return "No account was found for this email.";
-        if (raw.contains("password is invalid") || raw.contains("invalid credential")) return "Email or password is incorrect.";
-        if (raw.contains("weak-password")) return "Choose a stronger password with at least 6 characters.";
-        return fallback;
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("network")) return "Network error. Check your internet connection.";
+        if (lower.contains("already in use")) return "An account already uses this email. Try signing in.";
+        if (lower.contains("no user record")) return "No account was found for this email.";
+        if (lower.contains("password is invalid") || lower.contains("invalid credential")) return "Email or password is incorrect.";
+        if (lower.contains("weak-password")) return "Choose a stronger password with at least 6 characters.";
+        return fallback + " " + raw;
     }
 
     private void setBusy(boolean value, String message) {
-        busy = value;
         if (status != null) status.setText(message == null ? "" : message);
         if (signIn != null) signIn.setEnabled(!value);
         if (createAccount != null) createAccount.setEnabled(!value);
