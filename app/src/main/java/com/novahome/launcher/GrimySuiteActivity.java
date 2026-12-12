@@ -379,7 +379,7 @@ public final class GrimySuiteActivity extends Activity {
         content.setSingleLine(false);content.setMinLines(3);content.setGravity(Gravity.TOP);
         body.addView(content,lp(-1,100,8,0));
         TextView publish=button("PUBLISH STATUS");body.addView(publish,lp(-1,48,8,0));
-        TextView list=label("Loading active statuses…",13,Color.WHITE,false);body.addView(list,lp(-1,-2,14,0));
+        LinearLayout statusList=new LinearLayout(this);statusList.setOrientation(1);body.addView(statusList,lp(-1,-2,14,0));
         publish.setOnClickListener(v->{
             String text=content.getText().toString().trim();
             if(text.isEmpty()||text.length()>700){say("Write a status of 1–700 characters.");return;}
@@ -417,7 +417,7 @@ public final class GrimySuiteActivity extends Activity {
                     }
                 }
             });
-        }catch(Exception e){runOnUiThread(()->list.setText("Could not load statuses: "+safe(e.getMessage())));}}).start();
+        }catch(Exception e){runOnUiThread(()->statusList.addView(label("Could not load statuses: "+safe(e.getMessage()),13,Color.WHITE,false)));}}).start();
     }
 
     private JSONObject socialAction(String action,String id)throws Exception{
