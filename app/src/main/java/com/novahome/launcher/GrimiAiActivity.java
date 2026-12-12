@@ -81,9 +81,9 @@ public class GrimiAiActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 conversations = loaded;
                 currentChatId = loadedId;
-                if (restoreCurrentConversation()) return;
                 while (history.length() > 0) history.remove(0);
                 messages.removeAllViews();
+                if (restoreCurrentConversation()) return;
                 startNewChat(false);
             });
         }, "grimi-history-loader").start();
