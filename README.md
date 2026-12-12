@@ -5,8 +5,8 @@ NEXORA is a native Java Android application. Tapping its app icon opens NEXORA d
 ## App identity and upgrade compatibility
 - Public app name: NEXORA
 - Application ID: `com.novahome.launcher` (preserved for in-place updates)
-- Version: 4.1.0
-- Version code: 40100
+- Version: 4.2.0
+- Version code: 40200
 - Minimum Android: 6.0 (API 23)
 - Compile / target SDK: 35
 - Native Java + Android SDK; no Kotlin, Compose or Flutter.
@@ -156,3 +156,11 @@ An in-place update requires the same package ID **and the exact signing certific
 - Official releases can trigger an announcement through the HTTPS `announceRelease` function after GitHub creates the release. Set Firebase secret `RELEASE_WEBHOOK_SECRET` and GitHub repository secret `NEXORA_RELEASE_WEBHOOK_SECRET` to the same high-entropy value.
 - Enable Email/Password and email verification in Firebase Authentication. Deploy Functions and Firestore rules to project `nova-6744d` using an authorized Firebase CLI account. See the Firebase Console and Functions deployment requirements before release.
 - The existing in-app updater implementation is not modified. Signing-certificate comparison remains mandatory.
+
+
+## NEXORA 4.2.0 — open launch and Supabase-first accounts
+- Removes the forced Firebase sign-in screen from app startup. The app opens directly to its main chooser without requiring registration.
+- GRIMY CONNECT continues to use Supabase Auth for optional account-based social, chat, groups, statuses, cloud and notification features. Users only sign in when opening those features.
+- Keeps the existing Supabase project, publishable client configuration, RLS-protected tables and server-side Edge Functions unchanged.
+- Preserves the existing application ID, signing configuration, updater, movie/AI entry points and other app modules.
+- Version: 4.2.0 / versionCode 40200.
