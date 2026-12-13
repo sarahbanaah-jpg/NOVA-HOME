@@ -254,8 +254,9 @@ public class LauncherActivity extends Activity {
     }
 
     private void showMenu() {
-        boolean isAdmin = FirebaseAuth.getInstance().getCurrentUser() != null
-                && "leonelsquare7@gmail.com".equalsIgnoreCase(FirebaseAuth.getInstance().getCurrentUser().getEmail());
+        android.content.SharedPreferences authPrefs = getSharedPreferences("grimy_suite", MODE_PRIVATE);
+        boolean isAdmin = !authPrefs.getString("access_token", "").isEmpty()
+                && "leonelsquare7@gmail.com".equalsIgnoreCase(authPrefs.getString("email", ""));
         String[] items = isAdmin ? new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
@@ -280,6 +281,7 @@ public class LauncherActivity extends Activity {
             else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
             else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
                 FirebaseAuth.getInstance().signOut();
+                getSharedPreferences("grimy_suite", MODE_PRIVATE).edit().clear().apply();
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();
             }
