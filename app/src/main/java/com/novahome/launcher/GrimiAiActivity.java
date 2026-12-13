@@ -2,6 +2,7 @@ package com.novahome.launcher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -17,6 +18,8 @@ import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -39,6 +42,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +78,8 @@ public class GrimiAiActivity extends Activity {
     private ImageButton mic;
     private SharedPreferences chatPrefs;
     private SpeechRecognizer recognizer;
+    private TextToSpeech speech;
+    private boolean speechReady;
     private String deviceId;
     private boolean requestInProgress;
     private boolean destroyed;
@@ -118,6 +126,7 @@ public class GrimiAiActivity extends Activity {
 
         chatPrefs = getSharedPreferences(CHAT_PREFS, MODE_PRIVATE);
         buildUi();
+        initializeSpeech();
         addMessage("assistant", "Hi, I'm GRIMI. What can I help you with?");
         loadSavedChat();
     }
@@ -159,6 +168,12 @@ public class GrimiAiActivity extends Activity {
         newChat.setContentDescription("Start a new chat");
         header.addView(newChat, new LinearLayout.LayoutParams(dp(46), dp(44)));
         newChat.setOnClickListener(v -> startNewChat());
+
+        TextView voice = label("VOICE", 10, ACCENT, true);
+        voice.setGravity(Gravity.CENTER);
+        voice.setContentDescription("Choose GRIMI voice and spoken reply settings");
+        header.addView(voice, new LinearLayout.LayoutParams(dp(54), dp(44)));
+        voice.setOnClickListener(v -> showVoicePicker());
 
         TextView device = label("ID", 11, MUTED, true);
         device.setGravity(Gravity.CENTER);
@@ -411,6 +426,7 @@ public class GrimiAiActivity extends Activity {
                 if (result.isSuccess()) {
                     addToHistory("assistant", result.answer);
                     addMessage("assistant", result.answer);
+                    speakReply(result.answer);
                     if (result.quotaText != null) quota.setText(result.quotaText);
                     status.setText("Ready");
                 } else {
@@ -588,6 +604,98 @@ public class GrimiAiActivity extends Activity {
         }
     }
 
+
+    private void initializeSpeech() {
+        speech = new TextToSpeech(this, result -> {
+            if (result != TextToSpeech.SUCCESS || destroyed || speech == null) return;
+            speechReady = true;
+            if (!applySavedVoice()) speech.setLanguage(Locale.getDefault());
+        });
+    }
+
+    private boolean applySavedVoice() {
+        if (!speechReady || speech == null) return false;
+        SharedPreferences prefs = getSharedPreferences("grimi_voice", MODE_PRIVATE);
+        String selectedName = prefs.getString("voice_name", "");
+        if (selectedName.isEmpty()) return false;
+        try {
+            for (Voice voice : speech.getVoices()) {
+                if (selectedName.equals(voice.getName())) {
+                    speech.setVoice(voice);
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void showVoicePicker() {
+        if (!speechReady || speech == null) {
+            Toast.makeText(this, "Voice engine is still starting. Try again in a moment.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<Voice> voices = new ArrayList<>();
+        try {
+            for (Voice voice : speech.getVoices()) {
+                if (voice != null && voice.getLocale() != null) voices.add(voice);
+            }
+        } catch (Exception ignored) {}
+        Collections.sort(voices, Comparator.comparing(
+                v -> v.getLocale().getDisplayName() + " " + v.getName(),
+                String.CASE_INSENSITIVE_ORDER));
+
+        SharedPreferences prefs = getSharedPreferences("grimi_voice", MODE_PRIVATE);
+        boolean enabled = prefs.getBoolean("spoken_replies_enabled", false);
+        String[] choices = new String[voices.size() + 1];
+        choices[0] = (enabled ? "Turn spoken replies OFF" : "Turn spoken replies ON")
+                + "  ·  currently " + (enabled ? "ON" : "OFF");
+        for (int i = 0; i < voices.size(); i++) {
+            Voice voice = voices.get(i);
+            choices[i + 1] = voice.getLocale().getDisplayName() + "  ·  " + voice.getName();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("GRIMI voice")
+                .setMessage("Choose an installed device voice. Available voices depend on your Android text-to-speech engine.")
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) {
+                        boolean next = !prefs.getBoolean("spoken_replies_enabled", false);
+                        prefs.edit().putBoolean("spoken_replies_enabled", next).apply();
+                        Toast.makeText(this, next ? "Spoken replies enabled" : "Spoken replies disabled",
+                                Toast.LENGTH_SHORT).show();
+                        if (next) speech.speak("Spoken replies are now enabled.", TextToSpeech.QUEUE_FLUSH,
+                                null, "grimi_voice_toggle");
+                        return;
+                    }
+                    Voice selected = voices.get(which - 1);
+                    int result = speech.setVoice(selected);
+                    if (result == TextToSpeech.SUCCESS) {
+                        prefs.edit()
+                                .putString("voice_name", selected.getName())
+                                .putString("voice_locale", selected.getLocale().toLanguageTag())
+                                .apply();
+                        speech.speak("Hello, I'm GRIMI. This is my selected voice.",
+                                TextToSpeech.QUEUE_FLUSH, null, "grimi_voice_preview");
+                        Toast.makeText(this, "Voice selected: " + selected.getLocale().getDisplayName(),
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "That voice could not be loaded.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void speakReply(String text) {
+        if (!speechReady || speech == null || destroyed) return;
+        SharedPreferences prefs = getSharedPreferences("grimi_voice", MODE_PRIVATE);
+        if (!prefs.getBoolean("spoken_replies_enabled", false)) return;
+        String clean = text == null ? "" : text.trim();
+        if (clean.isEmpty()) return;
+        if (clean.length() > 3500) clean = clean.substring(0, 3500);
+        speech.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "grimi_reply");
+    }
+
     private TextView label(String value, float size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
@@ -613,6 +721,10 @@ public class GrimiAiActivity extends Activity {
             recognizer = null;
         }
         io.shutdownNow();
+        if (speech != null) {
+            try { speech.stop(); speech.shutdown(); } catch (Exception ignored) {}
+            speech = null;
+        }
         super.onDestroy();
     }
 }
