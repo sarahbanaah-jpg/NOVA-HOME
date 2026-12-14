@@ -174,7 +174,7 @@ public final class MusicPlayerActivity extends Activity {
     private android.graphics.drawable.GradientDrawable artwork(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFFFF72C4,0xFF7A5BDA,0xFF25203B});d.setCornerRadius(dp(12));return d;}
     private LinearLayout.LayoutParams margin(int w,int h,int top,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.topMargin=dp(top);p.bottomMargin=dp(bottom);return p;}
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    @Override protected void onResume(){super.onResume();handler.post(ticker);if(visualizer!=null)visualizer.setPlaying(player!=null&&player.isPlaying());}
+    @Override protected void onResume(){super.onResume();if(visualizer!=null)visualizer.onResume();handler.post(ticker);if(visualizer!=null)visualizer.setPlaying(MusicPlaybackService.isPlaying());}
     @Override protected void onPause(){handler.removeCallbacks(ticker);if(visualizer!=null){visualizer.setPlaying(false);visualizer.onPause();}super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(receiverRegistered){unregisterReceiver(transportReceiver);receiverRegistered=false;}super.onDestroy();}
 
