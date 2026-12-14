@@ -16,6 +16,9 @@ public class LauncherActivity extends Activity {
     private WebView movieWebView;
     private ProgressBar movieProgress;
     private LinearLayout root, modeChooser;
+    private TextView pageTitle, welcomeLabel, versionLabel;
+    private TextView[] mainActionButtons;
+    private boolean compactAtBuild;
     private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut;
 
     @Override public void onCreate(Bundle state) {
@@ -52,6 +55,7 @@ public class LauncherActivity extends Activity {
     }
 
     private void buildShell() {
+        compactAtBuild = NexoraTheme.isCompact(this);
         root = vertical();
         root.setBackground(new ChristmasSnowDrawable());
         root.setPadding(dp(10), dp(10), dp(10), dp(6));
@@ -60,7 +64,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("NEXORA", 20, NexoraTheme.getAccent(this), true);
+        pageTitle = text("NEXORA", 20, NexoraTheme.getAccent(this), true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -76,9 +80,9 @@ public class LauncherActivity extends Activity {
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
 
-        TextView welcome = text("Welcome", 22, NexoraTheme.getAccent(this), true);
-        welcome.setGravity(Gravity.CENTER);
-        modeChooser.addView(welcome);
+        welcomeLabel = text("Welcome", 22, NexoraTheme.getAccent(this), true);
+        welcomeLabel.setGravity(Gravity.CENTER);
+        modeChooser.addView(welcomeLabel);
 
         TextView intro = text("Pick what you want to do", 13, MUTED, false);
         intro.setGravity(Gravity.CENTER);
@@ -86,11 +90,11 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v" + BuildConfig.VERSION_NAME + " · Personalization preview", 12, NexoraTheme.getAccent(this), false);
-        verLabel.setGravity(Gravity.CENTER);
+        versionLabel = text("v" + BuildConfig.VERSION_NAME + " · Personalization preview", 12, NexoraTheme.getAccent(this), false);
+        versionLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
-        modeChooser.addView(verLabel, vp);
+        modeChooser.addView(versionLabel, vp);
 
         TextView coming = primaryAction("✨  WHAT'S COMING");
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(62));
@@ -133,6 +137,7 @@ public class LauncherActivity extends Activity {
         suiteParams.topMargin = dp(10);
         modeChooser.addView(suiteShortcut, suiteParams);
         suiteShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
+        mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut};
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -146,20 +151,23 @@ public class LauncherActivity extends Activity {
         int accent = NexoraTheme.getAccent(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if (pageTitle != null) pageTitle.setTextColor(accent);
+        if (welcomeLabel != null) welcomeLabel.setTextColor(accent);
+        if (versionLabel != null) versionLabel.setTextColor(accent);
+        if (mainActionButtons != null) {
+            for (TextView button : mainActionButtons) {
+                GradientDrawable background = new GradientDrawable();
+                background.setColor(0xCC171523);
+                background.setCornerRadius(dp(18));
+                background.setStroke(dp(2), accent);
+                button.setBackground(background);
+            }
+        }
         if (grimiShortcut != null) grimiShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyAi()) ? View.VISIBLE : View.GONE);
         if (orbitShortcut != null) orbitShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyOrbit()) ? View.VISIBLE : View.GONE);
         if (updatesShortcut != null) updatesShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyUpdates()) ? View.VISIBLE : View.GONE);
         if (shareShortcut != null) shareShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyShare()) ? View.VISIBLE : View.GONE);
         if (suiteShortcut != null) suiteShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keySuite()) ? View.VISIBLE : View.GONE);
-        if (modeChooser != null) {
-            for (int i = 0; i < modeChooser.getChildCount(); i++) {
-                View child = modeChooser.getChildAt(i);
-                if (child instanceof TextView) {
-                    TextView text = (TextView) child;
-                    if ("NEXORA".contentEquals(text.getText())) text.setTextColor(accent);
-                }
-            }
-        }
     }
 
     private void showComingSoon() {
@@ -250,11 +258,15 @@ public class LauncherActivity extends Activity {
         return t;
     }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density * (NexoraTheme.isCompact(this) ? 0.88f : 1.0f)); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     @Override protected void onResume() {
         super.onResume();
+        if (modeChooser != null && compactAtBuild != NexoraTheme.isCompact(this)) {
+            recreate();
+            return;
+        }
         applyPersonalization();
         if (updateManager != null) {
             updateManager.resumeInstall();
