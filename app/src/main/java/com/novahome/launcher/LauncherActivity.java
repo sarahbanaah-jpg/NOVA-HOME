@@ -188,11 +188,11 @@ public class LauncherActivity extends Activity {
         String[] items = isAdmin ? new String[] {
                 "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
-                "Personalize NEXORA", "About NEXORA", "Notification Admin", "Sign out"
+                "NEXORA Life", "Personalize NEXORA", "About NEXORA", "Notification Admin", "Sign out"
         } : new String[] {
                 "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
-                "Personalize NEXORA", "About NEXORA", "Sign out"
+                "NEXORA Life", "Personalize NEXORA", "About NEXORA", "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -206,12 +206,13 @@ public class LauncherActivity extends Activity {
             else if (which == 8) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 9) startActivity(new Intent(this, GrimySuiteActivity.class));
             else if (which == 10) startActivity(new Intent(this, OrbitStudioActivity.class));
-            else if (which == 11) startActivity(new Intent(this, PersonalizationActivity.class));
-            else if (which == 12) new AlertDialog.Builder(this).setTitle("NEXORA")
+            else if (which == 11) startActivity(new Intent(this, NexoraLifeActivity.class));
+            else if (which == 12) startActivity(new Intent(this, PersonalizationActivity.class));
+            else if (which == 13) new AlertDialog.Builder(this).setTitle("NEXORA")
                     .setMessage("NEXORA " + BuildConfig.VERSION_NAME + " — personalization foundation, Orbit, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
-            else if (isAdmin && which == 13) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 13) || (isAdmin && which == 14)) {
+            else if (isAdmin && which == 14) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 14) || (isAdmin && which == 15)) {
                 authPrefs.edit().clear().apply();
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();
