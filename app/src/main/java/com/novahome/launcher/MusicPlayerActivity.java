@@ -1,0 +1,149 @@
+package com.novahome.launcher;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentUris;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.*;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+/** Premium local music experience for NEXORA. */
+public final class MusicPlayerActivity extends Activity {
+    private static final int BG=0xFF070610, PANEL=0xFF171326, PINK=0xFFFF5CB8, VIOLET=0xFF9B75FF, MUTED=0xFFB7AEC9;
+    private static final int AUDIO_PERMISSION=7301;
+    private final ArrayList<Track> library=new ArrayList<>(), queue=new ArrayList<>();
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private MediaPlayer player;
+    private int current=-1;
+    private boolean shuffle=false, repeat=false, dragging=false;
+    private LinearLayout root, trackList;
+    private TextView title, artist, playButton, timeLabel, durationLabel, countLabel;
+    private SeekBar seek;
+    private EditText search;
+    private OrbitalVisualizer visualizer;
+    private SharedPreferences saved;
+    private final Runnable ticker=new Runnable(){@Override public void run(){updateProgress();handler.postDelayed(this,500);}};
+
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        saved=getSharedPreferences("nexora_music",MODE_PRIVATE);
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        buildScreen();
+        if(hasAudioPermission())scanLibrary(); else requestAudioPermission();
+    }
+
+    private boolean hasAudioPermission(){
+        if(Build.VERSION.SDK_INT>=33)return checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO)==PackageManager.PERMISSION_GRANTED;
+        return Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;
+    }
+    private void requestAudioPermission(){
+        String p=Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;
+        if(Build.VERSION.SDK_INT>=23)requestPermissions(new String[]{p},AUDIO_PERMISSION);
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==AUDIO_PERMISSION){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)scanLibrary();else showEmpty("Allow music access to browse songs stored on your phone.");}
+    }
+
+    private void buildScreen(){
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(14),dp(18),dp(12));root.setBackgroundColor(BG);setContentView(root);
+        TextView back=text("‹  NEXORA",14,VIOLET,true);back.setGravity(Gravity.CENTER_VERTICAL);root.addView(back,new LinearLayout.LayoutParams(-1,dp(36)));back.setOnClickListener(v->finish());
+        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setOrientation(LinearLayout.HORIZONTAL);
+        TextView name=text("NEXORA",25,Color.WHITE,true);TextView music=text("  MUSIC",13,PINK,true);heading.addView(name);heading.addView(music);root.addView(heading);
+        root.addView(text("Your sound. Your space.",12,MUTED,false),margin(-1,-2,2,10));
+        visualizer=new OrbitalVisualizer();LinearLayout.LayoutParams visualParams=margin(-1,dp(205),0,10);root.addView(visualizer,visualParams);
+        LinearLayout now=new LinearLayout(this);now.setOrientation(LinearLayout.VERTICAL);now.setGravity(Gravity.CENTER);
+        title=text("Choose a song",19,Color.WHITE,true);artist=text("Your local music library",12,MUTED,false);now.addView(title);now.addView(artist,margin(-1,-2,4,0));root.addView(now,margin(-1,-2,0,12));
+        seek=new SeekBar(this);seek.setMax(1000);root.addView(seek,margin(-1,dp(28),0,0));
+        LinearLayout times=new LinearLayout(this);times.setGravity(Gravity.CENTER_VERTICAL);timeLabel=text("0:00",11,MUTED,false);durationLabel=text("0:00",11,MUTED,false);times.addView(timeLabel,new LinearLayout.LayoutParams(0,dp(22),1));times.addView(durationLabel);root.addView(times);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user&&player!=null&&player.getDuration()>0)timeLabel.setText(format(player.getDuration()*p/1000));}public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onStopTrackingTouch(SeekBar b){dragging=false;if(player!=null&&player.getDuration()>0)player.seekTo(player.getDuration()*b.getProgress()/1000);}});
+        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(8),0,dp(12));
+        TextView shuffleButton=control("⤨"), previous=control("Ⅱ◀"), play=control("▶"), next=control("▶Ⅱ"), repeatButton=control("↻");
+        controls.addView(shuffleButton);controls.addView(previous);controls.addView(play);controls.addView(next);controls.addView(repeatButton);root.addView(controls);
+        playButton=play;shuffleButton.setOnClickListener(v->{shuffle=!shuffle;shuffleButton.setTextColor(shuffle?PINK:Color.WHITE);});
+        repeatButton.setOnClickListener(v->{repeat=!repeat;repeatButton.setTextColor(repeat?PINK:Color.WHITE);});
+        previous.setOnClickListener(v->playAt(Math.max(0,current-1)));next.setOnClickListener(v->nextTrack());play.setOnClickListener(v->togglePlayback());
+        LinearLayout libraryHeader=new LinearLayout(this);libraryHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView libraryTitle=text("YOUR LIBRARY",12,PINK,true);libraryHeader.addView(libraryTitle,new LinearLayout.LayoutParams(0,dp(34),1));
+        countLabel=text("0 TRACKS",10,MUTED,true);libraryHeader.addView(countLabel);root.addView(libraryHeader);
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF8D849F);search.setHint("Search songs or artists");search.setTextSize(13);search.setPadding(dp(13),0,dp(13),0);search.setBackground(panel());root.addView(search,margin(-1,dp(44),0,8));
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){renderTracks(s.toString());}public void afterTextChanged(Editable e){}});
+        ScrollView listScroll=new ScrollView(this);listScroll.setFillViewport(false);listScroll.setVerticalScrollBarEnabled(false);trackList=new LinearLayout(this);trackList.setOrientation(LinearLayout.VERTICAL);listScroll.addView(trackList);root.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
+    }
+
+    private void scanLibrary(){
+        library.clear();String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM};
+        try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC)){
+            if(c!=null)while(c.moveToNext()){long id=c.getLong(0);String t=value(c,1,"Unknown track"),a=value(c,2,"Unknown artist"),album=value(c,3,"");Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id);library.add(new Track(uri,t,a,album));}
+        }catch(Exception e){showEmpty("Couldn't scan music: "+e.getMessage());return;}
+        countLabel.setText(library.size()+" TRACKS");renderTracks("");
+        if(library.isEmpty())showEmpty("No music found yet. Add audio files to your phone and scan again.");
+    }
+    private String value(Cursor c,int index,String fallback){String v=c.getString(index);return v==null||v.trim().isEmpty()?fallback:v;}
+    private void showEmpty(String message){trackList.removeAllViews();TextView t=text(message,13,MUTED,false);t.setPadding(dp(10),dp(18),dp(10),dp(18));trackList.addView(t);TextView rescan=chip("SCAN AGAIN");trackList.addView(rescan,margin(-1,dp(44),0,8));rescan.setOnClickListener(v->{if(hasAudioPermission())scanLibrary();else requestAudioPermission();});}
+    private void renderTracks(String query){
+        if(trackList==null)return;trackList.removeAllViews();String q=query.toLowerCase(Locale.ROOT);int shown=0;
+        for(int i=0;i<library.size();i++){Track t=library.get(i);if(!q.isEmpty()&&!t.title.toLowerCase(Locale.ROOT).contains(q)&&!t.artist.toLowerCase(Locale.ROOT).contains(q))continue;final int index=i;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(11),dp(7),dp(9),dp(7));row.setBackground(panel());row.setOrientation(LinearLayout.HORIZONTAL);
+            TextView art=text("♫",21,shown%2==0?PINK:VIOLET,true);art.setGravity(Gravity.CENTER);art.setBackground(artwork());row.addView(art,new LinearLayout.LayoutParams(dp(44),dp(44)));
+            LinearLayout meta=new LinearLayout(this);meta.setOrientation(LinearLayout.VERTICAL);meta.setPadding(dp(10),0,dp(4),0);meta.addView(text(t.title,13,Color.WHITE,true));meta.addView(text(t.artist,11,MUTED,false));row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
+            TextView fav=text(saved.getStringSet("favourites",Collections.<String>emptySet()).contains(t.uri.toString())?"♥":"♡",21,PINK,true);row.addView(fav);fav.setContentDescription("Toggle favourite");
+            fav.setOnClickListener(v->toggleFavourite(t,fav));row.setOnClickListener(v->playAt(index));trackList.addView(row,margin(-1,-2,0,7));shown++;
+        }
+        if(shown==0)trackList.addView(text(library.isEmpty()?"Scan your phone to find music.":"No matching songs.",12,MUTED,false),margin(-1,-2,8,8));
+    }
+    private void toggleFavourite(Track t,TextView view){java.util.Set<String> fav=new java.util.HashSet<>(saved.getStringSet("favourites",Collections.<String>emptySet()));if(!fav.add(t.uri.toString()))fav.remove(t.uri.toString());saved.edit().putStringSet("favourites",fav).apply();view.setText(fav.contains(t.uri.toString())?"♥":"♡");}
+    private void playAt(int index){
+        if(index<0||index>=library.size())return;try{if(player!=null){player.stop();player.release();}current=index;Track t=library.get(index);player=new MediaPlayer();player.setDataSource(this,t.uri);player.setOnPreparedListener(mp->{mp.start();title.setText(t.title);artist.setText(t.artist+"  •  "+t.album);playButton.setText("Ⅱ");durationLabel.setText(format(mp.getDuration()));seek.setProgress(0);visualizer.setPlaying(true);});player.setOnCompletionListener(mp->{if(repeat){mp.seekTo(0);mp.start();}else nextTrack();});player.setOnErrorListener((mp,what,extra)->{toast("This track couldn't be played.");return true;});player.prepareAsync();title.setText("Loading…");artist.setText(t.artist);handler.removeCallbacks(ticker);handler.post(ticker);
+        }catch(Exception e){toast("Playback error: "+e.getMessage());}
+    }
+    private void nextTrack(){if(library.isEmpty())return;int n;if(shuffle){n=new Random().nextInt(library.size());if(library.size()>1&&n==current)n=(n+1)%library.size();}else n=(current+1)%library.size();playAt(n);}
+    private void togglePlayback(){if(player==null){if(!library.isEmpty())playAt(0);return;}if(player.isPlaying()){player.pause();playButton.setText("▶");visualizer.setPlaying(false);}else{player.start();playButton.setText("Ⅱ");visualizer.setPlaying(true);}}
+    private void updateProgress(){if(player!=null){try{if(!dragging&&player.getDuration()>0){seek.setProgress(player.getCurrentPosition()*1000/player.getDuration());timeLabel.setText(format(player.getCurrentPosition()));} }catch(Exception ignored){}}}
+    private String format(int ms){int sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+
+    private TextView control(String s){TextView t=text(s,19,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(panel());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(46));p.setMargins(dp(4),0,dp(4),0);t.setLayoutParams(p);return t;}
+    private TextView chip(String s){TextView t=text(s,11,PINK,true);t.setGravity(Gravity.CENTER);t.setBackground(panel());return t;}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,android.graphics.Typeface.BOLD);return t;}
+    private android.graphics.drawable.GradientDrawable panel(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF201832,0xFF11101D});d.setCornerRadius(dp(16));d.setStroke(dp(1),0x554E3D70);return d;}
+    private android.graphics.drawable.GradientDrawable artwork(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFFFF72C4,0xFF7A5BDA,0xFF25203B});d.setCornerRadius(dp(12));return d;}
+    private LinearLayout.LayoutParams margin(int w,int h,int top,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.topMargin=dp(top);p.bottomMargin=dp(bottom);return p;}
+    private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    @Override protected void onResume(){super.onResume();handler.post(ticker);if(visualizer!=null)visualizer.setPlaying(player!=null&&player.isPlaying());}
+    @Override protected void onPause(){super.onPause();handler.removeCallbacks(ticker);if(visualizer!=null)visualizer.setPlaying(false);}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}super.onDestroy();}
+
+    private static final class Track{final Uri uri;final String title,artist,album;Track(Uri u,String t,String a,String b){uri=u;title=t;artist=a;album=b;}}
+    /** Lightweight animated pseudo-3D orbital deck; GPU-backed Canvas, no heavy rendering dependency. */
+    private final class OrbitalVisualizer extends View{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final Handler frame=new Handler(Looper.getMainLooper());private float angle=0;private boolean playing=false;
+        private final Runnable drawFrame=new Runnable(){public void run(){if(playing){angle+=1.2f;invalidate();frame.postDelayed(this,33);}}};
+        OrbitalVisualizer(){super(MusicPlayerActivity.this);setLayerType(View.LAYER_TYPE_HARDWARE,null);setContentDescription("Animated three-dimensional music visualizer");}
+        void setPlaying(boolean b){playing=b;frame.removeCallbacks(drawFrame);if(b)frame.post(drawFrame);invalidate();}
+        @Override protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2;Paint bg=new Paint();bg.setShader(new LinearGradient(0,0,w,h,0xFF24153B,0xFF090813,Shader.TileMode.CLAMP));c.drawRoundRect(0,0,w,h,dp(22),dp(22),bg);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));for(int i=0;i<5;i++){p.setColor(i%2==0?0x997D63FF:0x99FF5CB8);c.save();c.rotate(angle*(i%2==0?1:-1)+i*17,cx,cy);c.drawOval(cx-w*(0.18f+i*.035f),cy-h*(0.10f+i*.022f),cx+w*(0.18f+i*.035f),cy+h*(0.10f+i*.022f),p);c.restore();}
+            p.setStyle(Paint.Style.FILL);float pulse=playing?(float)Math.sin(angle*.08f)*dp(3):0;float r=dp(54)+pulse;p.setShader(new RadialGradient(cx,cy,r, new int[]{0xFFFF9BD6,0xFF9B75FF,0xFF30204F},null,Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,p);p.setShader(null);p.setColor(0xFF100D1B);c.drawCircle(cx,cy,r*.76f,p);p.setColor(0xFFFFB6E1);c.drawCircle(cx,cy,dp(5),p);
+            p.setColor(0xCCFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(10));c.drawText(playing?"NOW PLAYING  •  IMMERSIVE VISUALIZER":"NEXORA  •  YOUR MUSIC UNIVERSE",cx,h-dp(16),p);p.setTextAlign(Paint.Align.LEFT);
+        }
+    }
+}
