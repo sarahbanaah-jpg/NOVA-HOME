@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
@@ -86,6 +88,8 @@
         <activity android:name=".GrimyShareActivity" android:exported="false"/>
         <activity android:name=".OfflineShareActivity" android:exported="false"/>
         <activity android:name=".GrimySuiteActivity" android:exported="false"/>
+        <activity android:name=".MusicPlayerActivity" android:exported="false" android:screenOrientation="portrait"/>
+        <service android:name=".MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <activity android:name=".GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".OrbitActivity" android:exported="false" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".BootCompletedReceiver" android:exported="true" android:enabled="true">

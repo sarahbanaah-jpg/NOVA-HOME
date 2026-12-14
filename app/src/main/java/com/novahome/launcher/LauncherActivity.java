@@ -19,7 +19,7 @@ public class LauncherActivity extends Activity {
     private TextView pageTitle, welcomeLabel, versionLabel;
     private TextView[] mainActionButtons;
     private boolean compactAtBuild;
-    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut;
+    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut, musicShortcut;
     private android.speech.tts.TextToSpeech seasonalTts;
 
     @Override public void onCreate(Bundle state) {
@@ -218,6 +218,19 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(orbitShortcut, orbitLp);
         orbitShortcut.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
 
+        musicShortcut = primaryAction("♫  NEXORA MUSIC");
+        LinearLayout.LayoutParams musicParams = new LinearLayout.LayoutParams(-1, dp(62));
+        musicParams.topMargin = dp(12);
+        modeChooser.addView(musicShortcut, musicParams);
+        musicShortcut.setOnClickListener(v -> {
+            v.animate().cancel();
+            v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90)
+                    .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start()).start();
+            startActivity(new Intent(this, MusicPlayerActivity.class));
+        });
+        animateMusicShortcut(musicShortcut);
+
         updatesShortcut = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
         up.topMargin = dp(12);
@@ -241,7 +254,7 @@ public class LauncherActivity extends Activity {
         lifeParams.topMargin = dp(10);
         modeChooser.addView(lifeShortcut, lifeParams);
         lifeShortcut.setOnClickListener(v -> startActivity(new Intent(this, NexoraLifeActivity.class)));
-        mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut};
+        mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, musicShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut};
 
         ScrollView homeScroll = new ScrollView(this);
         homeScroll.setFillViewport(true);
@@ -266,6 +279,43 @@ public class LauncherActivity extends Activity {
         }
     }
 
+    private void animateMusicShortcut(TextView button) {
+        button.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        button.setElevation(dp(5));
+        android.animation.ValueAnimator glow = android.animation.ValueAnimator.ofFloat(0.97f, 1.0f);
+        glow.setDuration(1900L);
+        glow.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        glow.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        glow.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        glow.addUpdateListener(a -> {
+            float value = (float) a.getAnimatedValue();
+            button.setAlpha(0.94f + (value - 0.97f) * 2.0f);
+            button.setScaleX(value);
+            button.setScaleY(value);
+        });
+        button.setTag(glow);
+        if (button.isShown()) glow.start();
+    }
+
+    private void pauseMusicShortcutAnimation() {
+        if (musicShortcut == null) return;
+        Object tag = musicShortcut.getTag();
+        if (tag instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) tag;
+            if (animator.isRunning()) animator.pause();
+        }
+    }
+
+    private void resumeMusicShortcutAnimation() {
+        if (musicShortcut == null || !musicShortcut.isShown()) return;
+        Object tag = musicShortcut.getTag();
+        if (tag instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) tag;
+            if (animator.isPaused()) animator.resume();
+            else if (!animator.isStarted()) animator.start();
+        }
+    }
+
     private void applyPersonalization() {
         int accent = NexoraTheme.getAccent(this);
         getWindow().setStatusBarColor(BG);
@@ -287,6 +337,7 @@ public class LauncherActivity extends Activity {
         if (updatesShortcut != null) updatesShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyUpdates()) ? View.VISIBLE : View.GONE);
         if (shareShortcut != null) shareShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyShare()) ? View.VISIBLE : View.GONE);
         if (suiteShortcut != null) suiteShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keySuite()) ? View.VISIBLE : View.GONE);
+        if (musicShortcut != null) musicShortcut.setVisibility(View.VISIBLE);
     }
 
     private void showComingSoon() {
@@ -597,6 +648,7 @@ private boolean isFestivePeriod() {
             return;
         }
         applyPersonalization();
+        resumeMusicShortcutAnimation();
         if (updateManager != null) {
             updateManager.resumeInstall();
             long now = System.currentTimeMillis();
@@ -608,7 +660,17 @@ private boolean isFestivePeriod() {
         }
     }
 
+    @Override protected void onPause() {
+        pauseMusicShortcutAnimation();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
+        if (musicShortcut != null && musicShortcut.getTag() instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) musicShortcut.getTag();
+            animator.cancel();
+            musicShortcut.setTag(null);
+        }
         if (movieWebView != null) {
             movieWebView.destroy();
             movieWebView = null;

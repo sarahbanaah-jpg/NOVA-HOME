@@ -143,7 +143,7 @@ public final class GrimySuiteActivity extends Activity {
         addTile("GRIMY GROUPS","Create public groups and chat with members.",()->groupsPage());
         addTile("GRIMY STATUS","Share a short update that expires after 24 hours.",()->statusPage());
         addTile("GRIMY CLOUD","Back up and retrieve your files privately.",()->cloudPage());
-        addTile("GRIMY MUSIC","Browse and play music stored on this phone.",()->musicPage());
+        addTile("NEXORA MUSIC","Open your immersive 3D music player, playlists and local library.",()->startActivity(new Intent(this,MusicPlayerActivity.class)));
         addTile("GRIMY NOTIFICATIONS","Inbox plus background sync when Android schedules it (about every 15 minutes).",()->notificationsPage());
         addTile("GRIMI INTELLIGENCE","Open your GRIMI AI assistant.",()->startActivity(new Intent(this,GrimiAiActivity.class)));
         TextView logout=button("SIGN OUT");body.addView(logout,lp(-1,48,18,0));
