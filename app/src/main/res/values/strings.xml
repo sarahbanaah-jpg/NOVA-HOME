@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEXORA</string>
+    <string name="orbit_accessibility_desc">Orbit uses Accessibility only when you enable Phone Control. It can press Home, Back and Recents when you ask. It does not sell your data.</string>
+</resources>
