@@ -39,13 +39,13 @@ public final class MusicPlaybackService extends Service {
         @Override public void onStop(){stopPlayback();}
         @Override public void onSeekTo(long pos){seekTo((int)pos);}
     });session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS|MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);session.setActive(true);}
-    private void sendTransport(String action){Intent i=new Intent(this,MusicPlaybackService.class).setAction(action);startService(i);}
+    private void sendTransport(String action){sendBroadcast(new Intent("com.novahome.launcher.music.TRANSPORT").putExtra("action",action));}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null)return START_NOT_STICKY;
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){String raw=intent.getStringExtra(EXTRA_URI);if(raw!=null)startTrack(Uri.parse(raw),intent.getStringExtra(EXTRA_TITLE),intent.getStringExtra(EXTRA_ARTIST));}
         else if(ACTION_TOGGLE.equals(action)){if(isPlaying())pause();else resume();}
-        else if(ACTION_STOP.equals(action))stopPlayback();
+        else if(ACTION_NEXT.equals(action)||ACTION_PREVIOUS.equals(action)){sendBroadcast(new Intent("com.novahome.launcher.music.TRANSPORT").putExtra("action",action));}\n        else if(ACTION_STOP.equals(action))stopPlayback();
         updateNotification();return START_NOT_STICKY;
     }
     private void startTrack(Uri uri,String title,String artist){
