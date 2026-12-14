@@ -97,10 +97,10 @@ public class NexoraLifeActivity extends Activity {
         LinearLayout.LayoutParams thp = params(-1, -2);
         thp.topMargin = dp(20);
         content.addView(toolsHeading, thp);
-        addQuickTool("Focus timer", this::openFocusTimer);
-        addQuickTool("Flashcard practice", this::openFlashcardPractice);
-        addQuickTool("Budget calculator", this::openBudgetCalculator);
-        addQuickTool("Digital safety guide", this::openSafetyGuide);
+        addQuickTool("Focus timer", v -> openFocusTimer());
+        addQuickTool("Flashcard practice", v -> openFlashcardPractice());
+        addQuickTool("Budget calculator", v -> openBudgetCalculator());
+        addQuickTool("Digital safety guide", v -> openSafetyGuide());
 
         TextView collectionsHeading = text("YOUR LIFE COLLECTIONS · " + names.length, 13, NexoraTheme.getAccent(this), true);
         LinearLayout.LayoutParams chp = params(-1, -2);
