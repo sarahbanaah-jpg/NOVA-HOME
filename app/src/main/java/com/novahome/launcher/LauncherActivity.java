@@ -282,19 +282,38 @@ public class LauncherActivity extends Activity {
     private void animateMusicShortcut(TextView button) {
         button.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         button.setElevation(dp(5));
-        android.animation.ValueAnimator glow = android.animation.ValueAnimator.ofFloat(0.94f, 1.0f);
-        glow.setDuration(1450L);
+        android.animation.ValueAnimator glow = android.animation.ValueAnimator.ofFloat(0.97f, 1.0f);
+        glow.setDuration(1900L);
         glow.setRepeatMode(android.animation.ValueAnimator.REVERSE);
         glow.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         glow.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
         glow.addUpdateListener(a -> {
             float value = (float) a.getAnimatedValue();
-            button.setAlpha(0.88f + (value - 0.94f) * 1.8f);
+            button.setAlpha(0.94f + (value - 0.97f) * 2.0f);
             button.setScaleX(value);
             button.setScaleY(value);
         });
-        glow.start();
         button.setTag(glow);
+        if (button.isShown()) glow.start();
+    }
+
+    private void pauseMusicShortcutAnimation() {
+        if (musicShortcut == null) return;
+        Object tag = musicShortcut.getTag();
+        if (tag instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) tag;
+            if (animator.isRunning()) animator.pause();
+        }
+    }
+
+    private void resumeMusicShortcutAnimation() {
+        if (musicShortcut == null || !musicShortcut.isShown()) return;
+        Object tag = musicShortcut.getTag();
+        if (tag instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) tag;
+            if (animator.isPaused()) animator.resume();
+            else if (!animator.isStarted()) animator.start();
+        }
     }
 
     private void applyPersonalization() {
@@ -629,6 +648,7 @@ private boolean isFestivePeriod() {
             return;
         }
         applyPersonalization();
+        resumeMusicShortcutAnimation();
         if (updateManager != null) {
             updateManager.resumeInstall();
             long now = System.currentTimeMillis();
@@ -640,7 +660,17 @@ private boolean isFestivePeriod() {
         }
     }
 
+    @Override protected void onPause() {
+        pauseMusicShortcutAnimation();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
+        if (musicShortcut != null && musicShortcut.getTag() instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) musicShortcut.getTag();
+            animator.cancel();
+            musicShortcut.setTag(null);
+        }
         if (movieWebView != null) {
             movieWebView.destroy();
             movieWebView = null;
