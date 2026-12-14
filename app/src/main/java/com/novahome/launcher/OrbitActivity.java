@@ -59,11 +59,11 @@ import java.util.regex.Pattern;
 
 public class OrbitActivity extends Activity implements TextToSpeech.OnInitListener {
     private static final String PREF = "orbit_prefs";
-    private static final String KEY_API = "xai_api_key";
+    private static final String KEY_DEVICE_ID = "orbit_device_id";
     private static final String KEY_VOICE = "orbit_voice_out";
     private static final String KEY_HANDS_FREE = "orbit_hands_free";
-    private static final String XAI_URL = "https://api.x.ai/v1/chat/completions";
-    private static final String MODEL = "grok-2-latest";
+    private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
+    private static final String SUPABASE_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
     private static final int REQ_SPEECH = 7101;
     private static final int REQ_MIC = 7102;
 
@@ -81,12 +81,18 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     private boolean torchOn = false;
     private TextToSpeech tts;
     private boolean ttsReady;
+    private String deviceId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(0xFF030712);
         getWindow().setNavigationBarColor(0xFF030712);
+        deviceId = prefs().getString(KEY_DEVICE_ID, null);
+        if (deviceId == null || deviceId.trim().isEmpty()) {
+            deviceId = java.util.UUID.randomUUID().toString();
+            prefs().edit().putString(KEY_DEVICE_ID, deviceId).apply();
+        }
         voiceOut = prefs().getBoolean(KEY_VOICE, true);
         handsFree = prefs().getBoolean(KEY_HANDS_FREE, false);
         tts = new TextToSpeech(this, this);
@@ -106,13 +112,13 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(dp(10), 0, 0, 0);
         titles.addView(label("ORBIT", 22, 0xFF5CE1FF, true));
-        titles.addView(label("Jarvis full · 4.5.3", 12, 0xFF7A8BA8, false));
+        titles.addView(label("Jarvis full · shared GRIMI backend", 12, 0xFF7A8BA8, false));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
         TextView perms = chip("SETUP", false);
         perms.setOnClickListener(v -> showPermissionHub());
         header.addView(perms, new LinearLayout.LayoutParams(dp(64), dp(42)));
         TextView gear = chip("⚙", false);
-        gear.setOnClickListener(v -> showKeyDialog());
+        gear.setOnClickListener(v -> showBackendInfo());
         header.addView(gear, new LinearLayout.LayoutParams(dp(42), dp(42)));
         root.addView(header);
 
@@ -245,8 +251,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         if (handled != null) {
             input.setText(""); addBubble("You", text, true); addBubble("Orbit", handled, false); speak(handled); return;
         }
-        String key = apiKey();
-        if (key.isEmpty()) { toast("Add API key in ⚙"); showKeyDialog(); return; }
         input.setText(""); addBubble("You", text, true);
         String screen = OrbitAccessibilityService.readScreenText(400);
         String userMsg = cleaned;
@@ -256,7 +260,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         TextView thinking = addBubble("Orbit", "Working…", false);
         new Thread(() -> {
             try {
-                String reply = callGrok(key);
+                String reply = callOrbitBackend();
                 history.add(new String[]{"assistant", reply});
                 main.post(() -> {
                     thinking.setText(reply); busy = false; sendBtn.setAlpha(1f); micBtn.setAlpha(1f);
@@ -533,37 +537,62 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         tts.speak(say, TextToSpeech.QUEUE_FLUSH, null, "orbit-reply");
     }
 
-    private String callGrok(String key) throws Exception {
+    private String callOrbitBackend() throws Exception {
         JSONArray messages = new JSONArray();
-        messages.put(new JSONObject().put("role", "system").put("content", "You are Orbit, Jarvis-style AI in NEXORA. Brief and efficient."));
-        int start = Math.max(0, history.size() - 10);
+        int start = Math.max(0, history.size() - 12);
         for (int i = start; i < history.size(); i++) {
             String[] h = history.get(i);
             messages.put(new JSONObject().put("role", h[0]).put("content", h[1]));
         }
-        JSONObject body = new JSONObject().put("model", MODEL).put("messages", messages).put("temperature", 0.7);
-        HttpURLConnection c = (HttpURLConnection) new URL(XAI_URL).openConnection();
-        c.setConnectTimeout(20000); c.setReadTimeout(60000);
-        c.setRequestMethod("POST"); c.setDoOutput(true);
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("Authorization", "Bearer " + key);
-        c.setRequestProperty("User-Agent", "NEXORA-Orbit/4.5.3");
-        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-        try (OutputStream os = c.getOutputStream()) { os.write(payload); }
-        int code = c.getResponseCode();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(
-                code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream(), StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder(); String line;
-        while ((line = reader.readLine()) != null) sb.append(line); reader.close();
-        if (code < 200 || code >= 300) {
-            if (code == 401 || code == 403) throw new Exception("API key rejected.");
-            if (code == 429) throw new Exception("Rate limit.");
-            throw new Exception("Orbit error (" + code + ")");
+        JSONObject body = new JSONObject()
+                .put("assistant", "orbit")
+                .put("device_id", deviceId)
+                .put("messages", messages);
+
+        HttpURLConnection c = (HttpURLConnection) new URL(
+                SUPABASE_URL + "/functions/v1/grimi-ai").openConnection();
+        try {
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("apikey", SUPABASE_KEY);
+            byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = c.getOutputStream()) { os.write(payload); }
+
+            int code = c.getResponseCode();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream(),
+                    StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) sb.append(line);
+            reader.close();
+
+            JSONObject response = new JSONObject(sb.toString());
+            if (code < 200 || code >= 300) {
+                String error = response.optString("error", "Orbit request failed (" + code + ").");
+                if (code == 429) throw new Exception(error);
+                if (code == 401 || code == 403) throw new Exception("Orbit backend authorization failed.");
+                throw new Exception(error);
+            }
+            String answer = response.optString("answer", "").trim();
+            if (answer.isEmpty()) throw new Exception("Orbit received an empty response.");
+            return answer;
+        } finally {
+            c.disconnect();
         }
-        JSONObject res = new JSONObject(sb.toString());
-        JSONArray choices = res.optJSONArray("choices");
-        if (choices == null || choices.length() == 0) throw new Exception("Empty reply");
-        return choices.getJSONObject(0).getJSONObject("message").optString("content", "").trim();
+    }
+
+    private void showBackendInfo() {
+        new AlertDialog.Builder(this)
+                .setTitle("Orbit · GRIMI AI backend")
+                .setMessage("Connected through the shared Supabase grimi-ai service.\n\n"
+                        + "Orbit and GRIMI AI use the same server-side Groq credential. "
+                        + "No Groq API key is stored on this phone.")
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void showPermissionHub() {
@@ -593,20 +622,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         } catch (Exception e) { toast("Settings → Display over other apps"); }
     }
 
-    private void showKeyDialog() {
-        final EditText field = new EditText(this);
-        field.setHint("xAI API key"); field.setTextColor(Color.WHITE); field.setHintTextColor(0xFF5A6A80);
-        field.setBackgroundColor(0xFF0C1220); field.setPadding(dp(14), dp(12), dp(14), dp(12));
-        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        String existing = apiKey(); if (!existing.isEmpty()) field.setText(existing);
-        new AlertDialog.Builder(this).setTitle("Orbit · API key").setMessage("Stored only on this phone.").setView(field)
-                .setPositiveButton("Save", (d, w) -> {
-                    String k = field.getText() == null ? "" : field.getText().toString().trim();
-                    prefs().edit().putString(KEY_API, k).apply(); toast(k.isEmpty() ? "Cleared" : "Saved");
-                }).setNegativeButton("Cancel", null)
-                .setNeutralButton("Clear", (d, w) -> { prefs().edit().remove(KEY_API).apply(); toast("Cleared"); }).show();
-    }
-
     private TextView addBubble(String who, String text, boolean mine) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL); wrap.setPadding(0, dp(6), 0, dp(6));
@@ -625,7 +640,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     }
 
     private SharedPreferences prefs() { return getSharedPreferences(PREF, MODE_PRIVATE); }
-    private String apiKey() { String k = prefs().getString(KEY_API, ""); return k == null ? "" : k.trim(); }
     private TextView label(String s, float size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(null, Typeface.BOLD); return t;
