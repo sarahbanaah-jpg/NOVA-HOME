@@ -31,7 +31,13 @@ public class NexoraLifeActivity extends Activity {
         "Recipe Book", "Reading Lounge", "Language Lab", "Dream Board",
         "Countdown Studio", "Travel Dreams", "Friendship Memories",
         "Confidence Corner", "Wellness Routines", "Creative Studio",
-        "Gratitude Journal", "SafeSteps Contacts"
+        "Gratitude Journal", "SafeSteps Contacts",
+        "Study Focus Sessions", "Career Explorer", "Scholarship Tracker",
+        "Digital Safety Checklist", "Social Content Planner", "Photo & Style Moodboard",
+        "Fitness & Movement Log", "Music Discovery Journal", "Event Planner",
+        "Skill Builder", "Science Lab Notebook", "Budget & Savings Planner",
+        "Personal Projects Board", "Revision & Exam Tracker", "Volunteer & Community Log",
+        "Healthy Boundaries Guide", "Emergency Plan"
     };
     private final String[] hints = {
         "Write a private journal entry", "Record how today feels", "Add a habit you want to build",
@@ -43,7 +49,24 @@ public class NexoraLifeActivity extends Activity {
         "Save a destination or travel idea", "Save a happy memory",
         "Save an affirmation or personal achievement", "Save a healthy routine reminder",
         "Save an idea for art, photos or a project", "Write something you appreciate",
-        "Save the name and number of someone you trust"
+        "Save the name and number of someone you trust",
+        "Record a focus session, subject and what you completed",
+        "Explore a career, required skills and questions to research",
+        "Track a scholarship or opportunity and its official application link",
+        "Record privacy settings to review, suspicious messages and safety actions",
+        "Plan a post idea, caption draft and a safe publish date",
+        "Collect outfit ideas, colour palettes and photo concepts",
+        "Log an activity, duration and how it felt; avoid body or weight targets",
+        "Save artists, songs and playlists you want to explore",
+        "Plan a school, family or personal event and its tasks",
+        "Track a skill, practice session and next small step",
+        "Record a science question, hypothesis, observation and result",
+        "Plan a budget, spending category and savings target",
+        "Break a personal project into steps and milestones",
+        "Track exam dates, topics to revise and practice results",
+        "Record volunteering ideas, hours and community impact",
+        "Write boundaries, warning signs and ways to ask a trusted person for help",
+        "Write a plan with trusted contacts and local emergency information"
     };
     private LinearLayout content;
 
@@ -62,7 +85,7 @@ public class NexoraLifeActivity extends Activity {
 
         TextView title = text("NEXORA LIFE", 24, NexoraTheme.getAccent(this), true);
         content.addView(title);
-        TextView intro = text("Your private space for ideas, routines, learning and memories. Entries stay on this device.", 14, 0xFFBDB8CC, false);
+        TextView intro = text("Your private space for study, creativity, wellbeing, money skills and everyday plans. Entries stay on this device.", 14, 0xFFBDB8CC, false);
         LinearLayout.LayoutParams ip = params(-1, -2);
         ip.topMargin = dp(8);
         content.addView(intro, ip);
@@ -82,7 +105,7 @@ public class NexoraLifeActivity extends Activity {
             content.addView(tile, tp);
             tile.setOnClickListener(v -> openCollection(index));
         }
-        TextView privacy = text("Privacy: these collections are stored locally. They are not uploaded to Supabase or shared with other users.", 12, 0xFFAAA5B8, false);
+        TextView privacy = text("Privacy: entries are stored locally on this device and are not uploaded to Supabase by this screen. Do not store passwords, sensitive identity details or private information about other people here. Safety checklists and emergency plans are reminders, not emergency services.", 12, 0xFFAAA5B8, false);
         LinearLayout.LayoutParams pp = params(-1, -2);
         pp.topMargin = dp(20);
         content.addView(privacy, pp);
