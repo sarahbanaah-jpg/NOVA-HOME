@@ -46,6 +46,9 @@ public class LauncherActivity extends Activity {
         center.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams centerParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         splash.addView(center, centerParams);
+        View splashLights = createChristmasLights();
+        FrameLayout.LayoutParams lightsParams = new FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP);
+        splash.addView(splashLights, lightsParams);
 
         FrameLayout emblem = new FrameLayout(this);
         GradientDrawable emblemBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -88,12 +91,14 @@ public class LauncherActivity extends Activity {
         tagline.setAlpha(0f);
         progress.setAlpha(0f);
 
-        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f)).start();
-        name.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(480)
+        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(0.72f)).start();
+        name.animate().alpha(1f).translationY(0f).setStartDelay(360).setDuration(720)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f)).start();
+        tagline.animate().alpha(1f).setStartDelay(700).setDuration(620)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-        tagline.animate().alpha(1f).setStartDelay(560).setDuration(420).start();
-        progress.animate().alpha(0.78f).setStartDelay(650).setDuration(350).start();
+        progress.animate().alpha(0.78f).setStartDelay(900).setDuration(500)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
 
         splash.setAlpha(1f);
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
@@ -105,7 +110,7 @@ public class LauncherActivity extends Activity {
                 content.animate().alpha(1f).setDuration(300)
                         .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             }
-        }, 1550);
+        }, 2050);
     }
 
     private void initializeMainApp() {
@@ -123,6 +128,7 @@ public class LauncherActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 92);
         }
         showModeChooser();
+        if (isFestivePeriod()) addSeasonalBanner();
         applyPersonalization();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
@@ -132,8 +138,12 @@ public class LauncherActivity extends Activity {
         compactAtBuild = NexoraTheme.isCompact(this);
         root = vertical();
         root.setBackground(isFestivePeriod() ? new ChristmasSnowDrawable() : new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF060812,0xFF10101D}));
-        root.setPadding(dp(10), dp(10), dp(10), dp(6));
+        root.setPadding(dp(10), dp(4), dp(10), dp(6));
         setContentView(root);
+        if (isFestivePeriod()) {
+            View homeLights = createChristmasLights();
+            root.addView(homeLights, new LinearLayout.LayoutParams(-1, dp(42)));
+        }
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -300,6 +310,60 @@ public class LauncherActivity extends Activity {
         }).show();
     }
 
+
+    private View createChristmasLights() {
+        return new View(this) {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final int[] colors = new int[]{0xFFFF526B, 0xFF59E39A, 0xFFFFD36A, 0xFF7CB8FF, 0xFFFF6FCF};
+            private android.animation.ValueAnimator twinkle;
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                if (twinkle == null) {
+                    twinkle = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                    twinkle.setDuration(2400L);
+                    twinkle.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                    twinkle.setInterpolator(new android.view.animation.LinearInterpolator());
+                    twinkle.addUpdateListener(a -> invalidate());
+                    twinkle.start();
+                }
+            }
+            @Override protected void onDetachedFromWindow() {
+                if (twinkle != null) { twinkle.cancel(); twinkle = null; }
+                super.onDetachedFromWindow();
+            }
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                float w = getWidth();
+                if (w <= 0f) return;
+                float phase = twinkle == null ? 0f : (float) twinkle.getAnimatedValue();
+                android.graphics.Path wire = new android.graphics.Path();
+                wire.moveTo(0f, dp(9));
+                wire.quadTo(w * 0.5f, dp(30), w, dp(9));
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1.4f));
+                paint.setColor(0xFF9A8064);
+                paint.setAlpha(210);
+                canvas.drawPath(wire, paint);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                for (int i = 0; i < 11; i++) {
+                    float x = dp(9) + (w - dp(18)) * i / 10f;
+                    float t = i / 10f;
+                    float y = dp(9) + dp(21) * (1f - Math.abs(2f * t - 1f));
+                    paint.setColor(0xFFB79A76);
+                    canvas.drawRoundRect(x - dp(1), y - dp(1), x + dp(1), y + dp(6), dp(1), dp(1), paint);
+                    float pulse = 0.70f + 0.30f * (float)Math.sin((phase * Math.PI * 2.0) + i * 1.13);
+                    paint.setColor(colors[i % colors.length]);
+                    paint.setAlpha(45);
+                    canvas.drawCircle(x, y + dp(10), dp(9), paint);
+                    paint.setAlpha(Math.max(125, Math.min(255, (int)(255f * pulse))));
+                    canvas.drawCircle(x, y + dp(10), dp(4.2f), paint);
+                    paint.setColor(0xCCFFFFFF);
+                    paint.setAlpha((int)(105f * pulse));
+                    canvas.drawCircle(x - dp(1.2f), y + dp(8.5f), dp(1.1f), paint);
+                }
+            }
+        };
+    }
 
 private boolean isFestivePeriod() {
         java.util.Calendar c=java.util.Calendar.getInstance();
