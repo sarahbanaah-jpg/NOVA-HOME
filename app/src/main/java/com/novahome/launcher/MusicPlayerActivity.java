@@ -161,7 +161,7 @@ public final class MusicPlayerActivity extends Activity {
             handler.removeCallbacks(ticker);handler.post(ticker);
         }catch(Exception e){toast("Playback couldn't start: "+e.getMessage());}
     }
-    private void nextTrack(){if(library.isEmpty())return;int n;if(shuffle){n=new Random().nextInt(library.size());if(library.size()>1&&n==current)n=(n+1)%library.size();}else n=(current+1)%library.size();playAt(n);}
+    private void nextTrack(){if(!queue.isEmpty()){Track queued=queue.remove(0);for(int i=0;i<library.size();i++)if(library.get(i).uri.equals(queued.uri)){playAt(i);return;}}if(library.isEmpty())return;int n;if(shuffle){n=new Random().nextInt(library.size());if(library.size()>1&&n==current)n=(n+1)%library.size();}else n=(current+1)%library.size();playAt(n);}
     private void togglePlayback(){if(current<0){if(!library.isEmpty())playAt(0);return;}MusicPlaybackService.command(this,MusicPlaybackService.ACTION_TOGGLE);handler.postDelayed(()->{boolean playing=MusicPlaybackService.isPlaying();playButton.setText(playing?"Ⅱ":"▶");visualizer.setPlaying(playing);},180);}
     private void updateProgress(){int d=MusicPlaybackService.duration(),p=MusicPlaybackService.position();if(d>0){if(!dragging){seek.setProgress(p*1000/d);timeLabel.setText(format(p));}durationLabel.setText(format(d));}boolean playing=MusicPlaybackService.isPlaying();if(current>=0){playButton.setText(playing?"Ⅱ":"▶");visualizer.setPlaying(playing);}}
     private String format(int ms){int sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
