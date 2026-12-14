@@ -63,12 +63,16 @@ public final class MusicPlayerActivity extends Activity {
         return Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;
     }
     private void requestAudioPermission(){
-        String p=Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;
-        if(Build.VERSION.SDK_INT>=23)requestPermissions(new String[]{p},AUDIO_PERMISSION);
+        if(Build.VERSION.SDK_INT<23)return;
+        java.util.ArrayList<String> missing=new java.util.ArrayList<>();
+        String audio=Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;
+        if(checkSelfPermission(audio)!=PackageManager.PERMISSION_GRANTED)missing.add(audio);
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        if(!missing.isEmpty())requestPermissions(missing.toArray(new String[0]),AUDIO_PERMISSION);
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
-        if(request==AUDIO_PERMISSION){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)scanLibrary();else showEmpty("Allow music access to browse songs stored on your phone.");}
+        if(request==AUDIO_PERMISSION){if(hasAudioPermission())scanLibrary();else showEmpty("Allow music access to browse songs stored on your phone.");}
     }
 
     private void buildScreen(){
