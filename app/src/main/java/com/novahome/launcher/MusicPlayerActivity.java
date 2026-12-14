@@ -32,7 +32,7 @@ import java.util.Random;
 /** Premium local music experience for NEXORA. */
 public final class MusicPlayerActivity extends Activity {
     private static final int BG=0xFF070610, PANEL=0xFF171326, PINK=0xFFFF5CB8, VIOLET=0xFF9B75FF, MUTED=0xFFB7AEC9;
-    private static final int AUDIO_PERMISSION=7301;
+    private static final int AUDIO_PERMISSION=7301, NOTIFICATION_PERMISSION=7302;
     private final ArrayList<Track> library=new ArrayList<>(), queue=new ArrayList<>();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private boolean receiverRegistered=false;
@@ -55,6 +55,7 @@ public final class MusicPlayerActivity extends Activity {
         IntentFilter transport=new IntentFilter("com.novahome.launcher.music.TRANSPORT");
         if(Build.VERSION.SDK_INT>=33)registerReceiver(transportReceiver,transport,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(transportReceiver,transport);
         receiverRegistered=true;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&hasAudioPermission())requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);
         if(hasAudioPermission())scanLibrary(); else requestAudioPermission();
     }
 
