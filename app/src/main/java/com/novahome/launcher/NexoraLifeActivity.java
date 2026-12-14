@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -90,6 +91,19 @@ public class NexoraLifeActivity extends Activity {
         ip.topMargin = dp(8);
         content.addView(intro, ip);
 
+        TextView toolsHeading = text("QUICK TOOLS", 13, NexoraTheme.getAccent(this), true);
+        LinearLayout.LayoutParams thp = params(-1, -2);
+        thp.topMargin = dp(20);
+        content.addView(toolsHeading, thp);
+        addQuickTool("Focus timer", this::openFocusTimer);
+        addQuickTool("Flashcard practice", this::openFlashcardPractice);
+        addQuickTool("Budget calculator", this::openBudgetCalculator);
+        addQuickTool("Digital safety guide", this::openSafetyGuide);
+
+        TextView collectionsHeading = text("YOUR LIFE COLLECTIONS · " + names.length, 13, NexoraTheme.getAccent(this), true);
+        LinearLayout.LayoutParams chp = params(-1, -2);
+        chp.topMargin = dp(20);
+        content.addView(collectionsHeading, chp);
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             TextView tile = text(names[i] + "   ›", 16, Color.WHITE, true);
@@ -109,6 +123,136 @@ public class NexoraLifeActivity extends Activity {
         LinearLayout.LayoutParams pp = params(-1, -2);
         pp.topMargin = dp(20);
         content.addView(privacy, pp);
+    }
+
+
+    private void addQuickTool(String label, View.OnClickListener listener) {
+        TextView tile = text(label + "   ›", 15, Color.WHITE, true);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(CARD); shape.setCornerRadius(dp(16));
+        shape.setStroke(dp(1), 0x553F3657);
+        tile.setBackground(shape);
+        LinearLayout.LayoutParams lp = params(-1, dp(54));
+        lp.topMargin = dp(8);
+        content.addView(tile, lp);
+        tile.setOnClickListener(listener);
+    }
+
+    private void openFocusTimer() {
+        EditText minutes = new EditText(this);
+        minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minutes.setHint("Minutes (1–120)");
+        minutes.setText("25");
+        new AlertDialog.Builder(this).setTitle("Focus session")
+            .setMessage("Choose a study interval. Keep this screen open while the timer runs.")
+            .setView(minutes).setNegativeButton("Cancel", null)
+            .setPositiveButton("Start", (d, w) -> {
+                final int value;
+                try { value = Integer.parseInt(minutes.getText().toString().trim()); }
+                catch (Exception e) { Toast.makeText(this, "Enter 1 to 120 minutes.", Toast.LENGTH_SHORT).show(); return; }
+                if (value < 1 || value > 120) { Toast.makeText(this, "Enter 1 to 120 minutes.", Toast.LENGTH_SHORT).show(); return; }
+                final AlertDialog timerDialog = new AlertDialog.Builder(this)
+                    .setTitle("Focus time").setMessage("Starting…").setNegativeButton("Stop", null).create();
+                final CountDownTimer[] timer = new CountDownTimer[1];
+                timer[0] = new CountDownTimer(value * 60000L, 1000L) {
+                    public void onTick(long left) {
+                        long total = left / 1000L;
+                        timerDialog.setMessage(String.format(java.util.Locale.getDefault(),
+                            "%02d:%02d remaining\nFocus on one task.", total / 60L, total % 60L));
+                    }
+                    public void onFinish() {
+                        timerDialog.setMessage("Session complete. Take a short break.");
+                        timerDialog.setButton(AlertDialog.BUTTON_NEGATIVE, "Done", (dd, ww) -> timerDialog.dismiss());
+                        Toast.makeText(NexoraLifeActivity.this, "Focus session complete!", Toast.LENGTH_LONG).show();
+                    }
+                };
+                timerDialog.setOnShowListener(x -> timerDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
+                    timer[0].cancel(); timerDialog.dismiss();
+                }));
+                timerDialog.show(); timer[0].start();
+            }).show();
+    }
+
+    private void openFlashcardPractice() {
+        final String key = "flashcards";
+        JSONArray cards;
+        try { cards = new JSONArray(getPreferences(MODE_PRIVATE).getString(key, "[]")); }
+        catch (Exception e) { cards = new JSONArray(); }
+        final JSONArray saved = cards;
+        LinearLayout form = new LinearLayout(this);
+        form.setPadding(dp(8), dp(4), dp(8), dp(4));
+        form.setOrientation(LinearLayout.VERTICAL);
+        EditText question = new EditText(this); question.setHint("Question or term");
+        EditText answer = new EditText(this); answer.setHint("Answer or explanation");
+        form.addView(question); form.addView(answer);
+        AlertDialog create = new AlertDialog.Builder(this).setTitle("Flashcard practice")
+            .setMessage("Create a card stored privately on this device.")
+            .setView(form).setNegativeButton("Close", null)
+            .setNeutralButton("Practise saved (" + saved.length() + ")", (d, w) -> {
+                if (saved.length() == 0) { Toast.makeText(this, "Add a flashcard first.", Toast.LENGTH_SHORT).show(); return; }
+                final int[] position = {0};
+                final AlertDialog practice = new AlertDialog.Builder(this)
+                    .setTitle("Card 1 of " + saved.length())
+                    .setMessage(saved.optJSONObject(0).optString("q"))
+                    .setPositiveButton("Reveal answer", null).setNegativeButton("Close", null).create();
+                practice.setOnShowListener(x -> practice.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                    org.json.JSONObject card = saved.optJSONObject(position[0]);
+                    new AlertDialog.Builder(this).setTitle("Answer").setMessage(card.optString("a"))
+                        .setPositiveButton("Next card", (dd, ww) -> {
+                            position[0] = (position[0] + 1) % saved.length();
+                            org.json.JSONObject next = saved.optJSONObject(position[0]);
+                            practice.setTitle("Card " + (position[0] + 1) + " of " + saved.length());
+                            practice.setMessage(next.optString("q"));
+                        }).setNegativeButton("Finish", (dd, ww) -> practice.dismiss()).show();
+                }));
+                practice.show();
+            })
+            .setPositiveButton("Save card", (d, w) -> {
+                String q = question.getText().toString().trim(), a = answer.getText().toString().trim();
+                if (q.isEmpty() || a.isEmpty()) { Toast.makeText(this, "Add both question and answer.", Toast.LENGTH_SHORT).show(); return; }
+                org.json.JSONObject card = new org.json.JSONObject();
+                try { card.put("q", q); card.put("a", a); saved.put(card); } catch (Exception ignored) {}
+                getPreferences(MODE_PRIVATE).edit().putString(key, saved.toString()).apply();
+                Toast.makeText(this, "Flashcard saved on this device.", Toast.LENGTH_SHORT).show();
+            }).create();
+        create.show();
+    }
+
+    private void openBudgetCalculator() {
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL); fields.setPadding(dp(8), dp(4), dp(8), dp(4));
+        EditText income = new EditText(this); income.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL); income.setHint("Money available");
+        EditText spending = new EditText(this); spending.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL); spending.setHint("Planned spending");
+        EditText saving = new EditText(this); saving.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL); saving.setHint("Savings goal");
+        fields.addView(income); fields.addView(spending); fields.addView(saving);
+        new AlertDialog.Builder(this).setTitle("Simple budget calculator")
+            .setMessage("Use the same currency for all amounts. Offline planning aid only.")
+            .setView(fields).setNegativeButton("Cancel", null)
+            .setPositiveButton("Calculate", (d, w) -> {
+                try {
+                    double total = Double.parseDouble(income.getText().toString().trim());
+                    double costs = Double.parseDouble(spending.getText().toString().trim());
+                    double target = Double.parseDouble(saving.getText().toString().trim());
+                    if (total < 0 || costs < 0 || target < 0) throw new NumberFormatException();
+                    double remaining = total - costs;
+                    String result = String.format(java.util.Locale.getDefault(),
+                        "Remaining: %.2f\nSavings goal: %.2f\n%s", remaining, target,
+                        remaining >= target ? "Your plan reaches the savings goal." : "Your plan is below the savings goal.");
+                    new AlertDialog.Builder(this).setTitle("Your plan").setMessage(result).setPositiveButton("OK", null).show();
+                } catch (Exception e) { Toast.makeText(this, "Enter valid non-negative amounts.", Toast.LENGTH_SHORT).show(); }
+            }).show();
+    }
+
+    private void openSafetyGuide() {
+        new AlertDialog.Builder(this).setTitle("Digital safety")
+            .setMessage("• Keep passwords and verification codes private.\n\n• Pause before opening unexpected links or sending money.\n\n• Block and report harassment; preserve evidence only when safe.\n\n• Review account privacy and active login sessions.\n\n• If someone pressures or threatens you, speak with a trusted adult.\n\n• For immediate danger, contact local emergency services or a trusted person. This guide cannot contact help for you.")
+            .setPositiveButton("I understand", null)
+            .setNeutralButton("Open phone dialler", (d, w) -> {
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_DIAL)); }
+                catch (Exception e) { Toast.makeText(this, "Dialler unavailable.", Toast.LENGTH_SHORT).show(); }
+            }).show();
     }
 
     private void openCollection(int index) {
