@@ -102,7 +102,8 @@ public final class MusicPlayerActivity extends Activity {
         try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC")){
             if(c!=null)while(c.moveToNext()){long id=c.getLong(0);String t=value(c,1,"Unknown track"),a=value(c,2,"Unknown artist"),album=value(c,3,"");Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id);library.add(new Track(uri,t,a,album));}
         }catch(Exception e){showEmpty("Couldn't scan music: "+e.getMessage());return;}
-        countLabel.setText(library.size()+" TRACKS");renderTracks("");\n        String active=MusicPlaybackService.currentUri();if(active!=null){for(int i=0;i<library.size();i++)if(library.get(i).uri.toString().equals(active)){current=i;title.setText(MusicPlaybackService.currentTitle());artist.setText(MusicPlaybackService.currentArtist());break;}}
+        countLabel.setText(library.size()+" TRACKS");renderTracks("");
+        String active=MusicPlaybackService.currentUri();if(active!=null){for(int i=0;i<library.size();i++)if(library.get(i).uri.toString().equals(active)){current=i;title.setText(MusicPlaybackService.currentTitle());artist.setText(MusicPlaybackService.currentArtist());break;}}
         if(library.isEmpty())showEmpty("No music found yet. Add audio files to your phone and scan again.");
     }
     private String value(Cursor c,int index,String fallback){String v=c.getString(index);return v==null||v.trim().isEmpty()?fallback:v;}
