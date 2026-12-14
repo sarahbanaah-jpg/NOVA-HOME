@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.media.*;
 import android.net.Uri;
 import android.os.*;
-import android.support.v4.media.session.*; 
 import android.util.Log;
 
 /** Foreground audio engine with Android media-session and lock-screen transport controls. */
@@ -28,7 +27,10 @@ public final class MusicPlaybackService extends Service {
     public static boolean available(){return instance!=null;}
     public static boolean isPlaying(){MusicPlaybackService s=instance;return s!=null&&s.player!=null&&s.prepared&&s.player.isPlaying();}
     public static int duration(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getDuration():0;}catch(Exception e){return 0;}}
-    public static int position(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getCurrentPosition():0;}catch(Exception e){return 0;}}\n    public static String currentUri(){MusicPlaybackService s=instance;return s==null||s.trackUri==null?null:s.trackUri.toString();}\n    public static String currentTitle(){MusicPlaybackService s=instance;return s==null?null:s.trackTitle;}\n    public static String currentArtist(){MusicPlaybackService s=instance;return s==null?null:s.trackArtist;}
+    public static int position(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getCurrentPosition():0;}catch(Exception e){return 0;}}
+    public static String currentUri(){MusicPlaybackService s=instance;return s==null||s.trackUri==null?null:s.trackUri.toString();}
+    public static String currentTitle(){MusicPlaybackService s=instance;return s==null?null:s.trackTitle;}
+    public static String currentArtist(){MusicPlaybackService s=instance;return s==null?null:s.trackArtist;}
     public static void seekTo(int ms){MusicPlaybackService s=instance;try{if(s!=null&&s.player!=null&&s.prepared)s.player.seekTo(ms);}catch(Exception ignored){}}
     public static void command(Context c,String action){Intent i=new Intent(c,MusicPlaybackService.class).setAction(action);if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}
     @Override public void onCreate(){super.onCreate();instance=this;createChannel();session=new MediaSession(this,"NEXORA-Music");session.setCallback(new MediaSession.Callback(){
@@ -45,7 +47,8 @@ public final class MusicPlaybackService extends Service {
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){String raw=intent.getStringExtra(EXTRA_URI);if(raw!=null)startTrack(Uri.parse(raw),intent.getStringExtra(EXTRA_TITLE),intent.getStringExtra(EXTRA_ARTIST));}
         else if(ACTION_TOGGLE.equals(action)){if(isPlaying())pause();else resume();}
-        else if(ACTION_NEXT.equals(action)||ACTION_PREVIOUS.equals(action)){sendBroadcast(new Intent("com.novahome.launcher.music.TRANSPORT").putExtra("action",action));}\n        else if(ACTION_STOP.equals(action))stopPlayback();
+        else if(ACTION_NEXT.equals(action)||ACTION_PREVIOUS.equals(action)){sendBroadcast(new Intent("com.novahome.launcher.music.TRANSPORT").putExtra("action",action));}
+        else if(ACTION_STOP.equals(action))stopPlayback();
         updateNotification();return START_NOT_STICKY;
     }
     private void startTrack(Uri uri,String title,String artist){
