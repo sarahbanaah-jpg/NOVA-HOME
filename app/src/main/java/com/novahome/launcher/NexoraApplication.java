@@ -51,7 +51,7 @@ public final class NexoraApplication extends Application implements Application.
             decor.addView(overlay,new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        overlay.setRunning(animate);
+        overlay.setRunning(animate);\n        overlay.bringToFront();
     }
 
     @Override public void onActivityCreated(Activity a,Bundle b){update(a,false);}
