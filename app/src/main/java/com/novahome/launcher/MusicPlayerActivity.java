@@ -43,7 +43,7 @@ public final class MusicPlayerActivity extends Activity {
     private TextView title, artist, playButton, timeLabel, durationLabel, countLabel;
     private SeekBar seek;
     private EditText search;
-    private OrbitalVisualizer visualizer;
+    private Nexora3DVisualizer visualizer;
     private SharedPreferences saved;
     private final Runnable ticker=new Runnable(){@Override public void run(){updateProgress();handler.postDelayed(this,500);}};
 
@@ -77,7 +77,7 @@ public final class MusicPlayerActivity extends Activity {
         LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setOrientation(LinearLayout.HORIZONTAL);
         TextView name=text("NEXORA",25,Color.WHITE,true);TextView music=text("  MUSIC",13,PINK,true);heading.addView(name);heading.addView(music);root.addView(heading);
         root.addView(text("Your sound. Your space.",12,MUTED,false),margin(-1,-2,2,10));
-        visualizer=new OrbitalVisualizer();LinearLayout.LayoutParams visualParams=margin(-1,dp(205),0,10);root.addView(visualizer,visualParams);
+        visualizer=new Nexora3DVisualizer(this);LinearLayout.LayoutParams visualParams=margin(-1,dp(205),0,10);root.addView(visualizer,visualParams);
         LinearLayout now=new LinearLayout(this);now.setOrientation(LinearLayout.VERTICAL);now.setGravity(Gravity.CENTER);
         title=text("Choose a song",19,Color.WHITE,true);artist=text("Your local music library",12,MUTED,false);now.addView(title);now.addView(artist,margin(-1,-2,4,0));root.addView(now,margin(-1,-2,0,12));
         seek=new SeekBar(this);seek.setMax(1000);root.addView(seek,margin(-1,dp(28),0,0));
@@ -179,16 +179,4 @@ public final class MusicPlayerActivity extends Activity {
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(receiverRegistered){unregisterReceiver(transportReceiver);receiverRegistered=false;}super.onDestroy();}
 
     private static final class Track{final Uri uri;final String title,artist,album;Track(Uri u,String t,String a,String b){uri=u;title=t;artist=a;album=b;}}
-    /** Lightweight animated pseudo-3D orbital deck; GPU-backed Canvas, no heavy rendering dependency. */
-    private final class OrbitalVisualizer extends View{
-        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final Handler frame=new Handler(Looper.getMainLooper());private float angle=0;private boolean playing=false;
-        private final Runnable drawFrame=new Runnable(){public void run(){if(playing){angle+=1.2f;invalidate();frame.postDelayed(this,33);}}};
-        OrbitalVisualizer(){super(MusicPlayerActivity.this);setLayerType(View.LAYER_TYPE_HARDWARE,null);setContentDescription("Animated three-dimensional music visualizer");}
-        void setPlaying(boolean b){playing=b;frame.removeCallbacks(drawFrame);if(b)frame.post(drawFrame);invalidate();}
-        @Override protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2;Paint bg=new Paint();bg.setShader(new LinearGradient(0,0,w,h,0xFF24153B,0xFF090813,Shader.TileMode.CLAMP));c.drawRoundRect(0,0,w,h,dp(22),dp(22),bg);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));for(int i=0;i<5;i++){p.setColor(i%2==0?0x997D63FF:0x99FF5CB8);c.save();c.rotate(angle*(i%2==0?1:-1)+i*17,cx,cy);c.drawOval(cx-w*(0.18f+i*.035f),cy-h*(0.10f+i*.022f),cx+w*(0.18f+i*.035f),cy+h*(0.10f+i*.022f),p);c.restore();}
-            p.setStyle(Paint.Style.FILL);float pulse=playing?(float)Math.sin(angle*.08f)*dp(3):0;float r=dp(54)+pulse;p.setShader(new RadialGradient(cx,cy,r, new int[]{0xFFFF9BD6,0xFF9B75FF,0xFF30204F},null,Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,p);p.setShader(null);p.setColor(0xFF100D1B);c.drawCircle(cx,cy,r*.76f,p);p.setColor(0xFFFFB6E1);c.drawCircle(cx,cy,dp(5),p);
-            p.setColor(0xCCFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(10));c.drawText(playing?"NOW PLAYING  •  IMMERSIVE VISUALIZER":"NEXORA  •  YOUR MUSIC UNIVERSE",cx,h-dp(16),p);p.setTextAlign(Paint.Align.LEFT);
-        }
-    }
 }
