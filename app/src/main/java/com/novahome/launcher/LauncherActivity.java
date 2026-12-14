@@ -209,7 +209,7 @@ public class LauncherActivity extends Activity {
             else if (which == 11) startActivity(new Intent(this, NexoraLifeActivity.class));
             else if (which == 12) startActivity(new Intent(this, PersonalizationActivity.class));
             else if (which == 13) new AlertDialog.Builder(this).setTitle("NEXORA")
-                    .setMessage("NEXORA " + BuildConfig.VERSION_NAME + " — personalization foundation, Orbit, GRIMI AI, Share, Suite.")
+                    .setMessage("NEXORA " + getVersionName() + " — personalization foundation, Orbit, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
             else if (isAdmin && which == 14) startActivity(new Intent(this, NotificationAdminActivity.class));
             else if ((!isAdmin && which == 14) || (isAdmin && which == 15)) {
