@@ -209,18 +209,48 @@ public final class GrimySuiteActivity extends Activity {
 
     private void conversation(){
         shell("CHAT  @"+chatUsername,"Messages are private to the two participants.");
+        EditText search=field("Search loaded messages");
+        body.addView(search,lp(-1,48,8,0));
+        TextView searchButton=button("SEARCH MESSAGES");
+        body.addView(searchButton,lp(-1,42,8,0));
         LinearLayout messages=new LinearLayout(this);messages.setOrientation(1);
         ScrollView scroll=new ScrollView(this);scroll.addView(messages);body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         EditText composer=field("Write a message");body.addView(composer,lp(-1,52,8,0));
         TextView send=button("SEND MESSAGE");body.addView(send,lp(-1,48,8,0));
+        final JSONArray[] latestRows={new JSONArray()};
+        final String[] activeQuery={""};
+        Runnable renderMessages=()->{
+            messages.removeAllViews();
+            String query=activeQuery[0].toLowerCase(Locale.ROOT);
+            int shown=0;
+            for(int i=0;i<latestRows[0].length();i++){
+                JSONObject m=latestRows[0].optJSONObject(i);
+                if(m==null)continue;
+                String messageBody=m.optString("body","");
+                if(!query.isEmpty()&&!messageBody.toLowerCase(Locale.ROOT).contains(query))continue;
+                boolean mine=m.optString("sender_id").equals(uid);
+                String prefix=mine?"You: ":"@"+chatUsername+": ";
+                String seen=mine&&!m.optString("read_at").isEmpty()?" · Seen":"";
+                TextView t=label(prefix+messageBody+seen,13,Color.WHITE,false);
+                t.setPadding(dp(10),dp(8),dp(10),dp(8));
+                messages.addView(t);
+                shown++;
+            }
+            if(shown==0){
+                String empty=activeQuery[0].isEmpty()?"No messages loaded yet.":"No matching messages in the loaded conversation.";
+                messages.addView(label(empty,13,MUTED,false));
+            }
+        };
+        searchButton.setOnClickListener(v->{
+            activeQuery[0]=search.getText().toString().trim();
+            renderMessages.run();
+        });
         Runnable refresh=()->new Thread(()->{try{
             String filter="or=(and(sender_id.eq."+uid+",recipient_id.eq."+chatUserId+"),and(sender_id.eq."+chatUserId+",recipient_id.eq."+uid+"))";
             JSONArray rows=apiArray("/rest/v1/grimy_messages?"+filter+"&select=sender_id,body,created_at,read_at&order=created_at.asc&limit=100",null);
             JSONObject readPatch=new JSONObject();readPatch.put("read_at",utcNow());
             api("/rest/v1/grimy_messages?sender_id=eq."+chatUserId+"&recipient_id=eq."+uid+"&read_at=is.null","PATCH",readPatch,"return=minimal");
-            runOnUiThread(()->{messages.removeAllViews();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);boolean mine=m.optString("sender_id").equals(uid);String prefix=mine?"You: ":"@"+chatUsername+": ";
-                    String seen=mine&&!m.optString("read_at").isEmpty()?" · Seen":"";
-                    TextView t=label(prefix+m.optString("body")+seen,13,Color.WHITE,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));messages.addView(t);}scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
+            runOnUiThread(()->{latestRows[0]=rows;renderMessages.run();if(activeQuery[0].isEmpty())scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
         }catch(Exception e){runOnUiThread(()->say("Could not load messages: "+safe(e.getMessage())));}}).start();
         send.setOnClickListener(v->{String text=composer.getText().toString().trim();if(text.isEmpty())return;new Thread(()->{try{
             JSONObject m=new JSONObject();m.put("sender_id",uid);m.put("recipient_id",chatUserId);m.put("body",text);
