@@ -464,7 +464,7 @@ private boolean matchesCategory(int i,String category) {
                 });
             }
         };
-        refresh.run();
+        refresh[0].run();
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams al=params(-1,dp(54)); al.topMargin=dp(12); panel.addView(actions,al);
         TextView close=text("CLOSE",12,0xFFB99BFF,true); close.setGravity(Gravity.CENTER);
@@ -491,7 +491,7 @@ private boolean matchesCategory(int i,String category) {
                 String value=input.getText().toString().trim();
                 if(value.isEmpty()){Toast.makeText(this,"Write something before saving.",Toast.LENGTH_SHORT).show();return;}
                 entries.put(value); getPreferences(MODE_PRIVATE).edit().putString(key,entries.toString()).apply();
-                refresh.run(); editor.dismiss();
+                refresh[0].run(); editor.dismiss();
             });
             editor.setContentView(form); android.view.Window ew=editor.getWindow();
             if(ew!=null){ew.setBackgroundDrawableResource(android.R.color.transparent);ew.setLayout(-1,-2);}
