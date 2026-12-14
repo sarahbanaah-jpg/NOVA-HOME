@@ -92,7 +92,7 @@ public final class MusicPlayerActivity extends Activity {
 
     private void scanLibrary(){
         library.clear();String[] cols={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM};
-        try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC)){
+        try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC")){
             if(c!=null)while(c.moveToNext()){long id=c.getLong(0);String t=value(c,1,"Unknown track"),a=value(c,2,"Unknown artist"),album=value(c,3,"");Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id);library.add(new Track(uri,t,a,album));}
         }catch(Exception e){showEmpty("Couldn't scan music: "+e.getMessage());return;}
         countLabel.setText(library.size()+" TRACKS");renderTracks("");
