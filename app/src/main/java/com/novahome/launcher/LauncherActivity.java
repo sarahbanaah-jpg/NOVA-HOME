@@ -12,11 +12,11 @@ import android.widget.*;
 
 public class LauncherActivity extends Activity {
     private static final int BG = 0xFF060812, MUTED = 0xFFC9B8A0;
-    private static final int XMAS_GOLD = 0xFFE8C56A;
     private UpdateManager updateManager;
     private WebView movieWebView;
     private ProgressBar movieProgress;
     private LinearLayout root, modeChooser;
+    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -46,6 +46,7 @@ public class LauncherActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 92);
         }
         showModeChooser();
+        applyPersonalization();
         updateManager.showWhatsNewIfNeeded();
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
     }
@@ -59,7 +60,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("NEXORA", 20, XMAS_GOLD, true);
+        TextView pageTitle = text("NEXORA", 20, NexoraTheme.getAccent(this), true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -75,7 +76,7 @@ public class LauncherActivity extends Activity {
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
 
-        TextView welcome = text("Welcome", 22, XMAS_GOLD, true);
+        TextView welcome = text("Welcome", 22, NexoraTheme.getAccent(this), true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
 
@@ -85,7 +86,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v4.5.7 · Grimy Phone teaser", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v" + BuildConfig.VERSION_NAME + " · Personalization preview", 12, NexoraTheme.getAccent(this), false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -103,35 +104,35 @@ public class LauncherActivity extends Activity {
         modeChooser.addView(movies, mp);
         movies.setOnClickListener(v -> showComingSoon());
 
-        TextView grimi = primaryAction("✦  GRIMI AI ASSISTANT");
+        grimiShortcut = primaryAction("✦  GRIMI AI ASSISTANT");
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(58));
         gp.topMargin = dp(12);
-        modeChooser.addView(grimi, gp);
-        grimi.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
+        modeChooser.addView(grimiShortcut, gp);
+        grimiShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
 
-        TextView orbitBtn = primaryAction("◈  ORBIT ASSISTANT");
+        orbitShortcut = primaryAction("◈  ORBIT ASSISTANT");
         LinearLayout.LayoutParams orbitLp = new LinearLayout.LayoutParams(-1, dp(58));
         orbitLp.topMargin = dp(12);
-        modeChooser.addView(orbitBtn, orbitLp);
-        orbitBtn.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
+        modeChooser.addView(orbitShortcut, orbitLp);
+        orbitShortcut.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
 
-        TextView updates = action("🎁  CHECK FOR UPDATES");
+        updatesShortcut = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
         up.topMargin = dp(12);
-        modeChooser.addView(updates, up);
-        updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
+        modeChooser.addView(updatesShortcut, up);
+        updatesShortcut.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
-        TextView share = action("↗  GRIMY SHARE");
+        shareShortcut = action("↗  GRIMY SHARE");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(54));
         sp.topMargin = dp(10);
-        modeChooser.addView(share, sp);
-        share.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
+        modeChooser.addView(shareShortcut, sp);
+        shareShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
 
-        TextView suite = action("✦  GRIMY SUITE");
+        suiteShortcut = action("✦  GRIMY SUITE");
         LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(54));
         suiteParams.topMargin = dp(10);
-        modeChooser.addView(suite, suiteParams);
-        suite.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
+        modeChooser.addView(suiteShortcut, suiteParams);
+        suiteShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -139,6 +140,26 @@ public class LauncherActivity extends Activity {
         movieWebView.setBackgroundColor(Color.BLACK);
         movieWebView.setVisibility(View.GONE);
         root.addView(movieWebView, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void applyPersonalization() {
+        int accent = NexoraTheme.getAccent(this);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        if (grimiShortcut != null) grimiShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyAi()) ? View.VISIBLE : View.GONE);
+        if (orbitShortcut != null) orbitShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyOrbit()) ? View.VISIBLE : View.GONE);
+        if (updatesShortcut != null) updatesShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyUpdates()) ? View.VISIBLE : View.GONE);
+        if (shareShortcut != null) shareShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyShare()) ? View.VISIBLE : View.GONE);
+        if (suiteShortcut != null) suiteShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keySuite()) ? View.VISIBLE : View.GONE);
+        if (modeChooser != null) {
+            for (int i = 0; i < modeChooser.getChildCount(); i++) {
+                View child = modeChooser.getChildAt(i);
+                if (child instanceof TextView) {
+                    TextView text = (TextView) child;
+                    if ("NEXORA".contentEquals(text.getText())) text.setTextColor(accent);
+                }
+            }
+        }
     }
 
     private void showComingSoon() {
@@ -159,11 +180,11 @@ public class LauncherActivity extends Activity {
         String[] items = isAdmin ? new String[] {
                 "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
-                "About NEXORA", "Notification Admin", "Sign out"
+                "Personalize NEXORA", "About NEXORA", "Notification Admin", "Sign out"
         } : new String[] {
                 "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
-                "About NEXORA", "Sign out"
+                "Personalize NEXORA", "About NEXORA", "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -177,11 +198,12 @@ public class LauncherActivity extends Activity {
             else if (which == 8) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 9) startActivity(new Intent(this, GrimySuiteActivity.class));
             else if (which == 10) startActivity(new Intent(this, OrbitStudioActivity.class));
-            else if (which == 11) new AlertDialog.Builder(this).setTitle("NEXORA")
-                    .setMessage("NEXORA 4.5.7 — Grimy Phone teaser, Orbit, GRIMI AI, Share, Suite.")
+            else if (which == 11) startActivity(new Intent(this, PersonalizationActivity.class));
+            else if (which == 12) new AlertDialog.Builder(this).setTitle("NEXORA")
+                    .setMessage("NEXORA " + BuildConfig.VERSION_NAME + " — personalization foundation, Orbit, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
-            else if (isAdmin && which == 12) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 12) || (isAdmin && which == 13)) {
+            else if (isAdmin && which == 13) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 13) || (isAdmin && which == 14)) {
                 authPrefs.edit().clear().apply();
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();
@@ -209,20 +231,20 @@ public class LauncherActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xCC12141F);
         bg.setCornerRadius(dp(18));
-        bg.setStroke(dp(1), 0x66E8C56A);
+        bg.setStroke(dp(1), NexoraTheme.getAccent(this));
         t.setBackground(bg);
         t.setClickable(true); t.setFocusable(true);
         return t;
     }
 
     private TextView primaryAction(String s) {
-        TextView t = text(s, 15, 0xFF1A1208, true);
+        TextView t = text(s, 15, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(16), dp(18), dp(16), dp(18));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColors(new int[]{0xFFE8C56A, 0xFFC9A24A});
-        bg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+        bg.setColor(0xCC171523);
         bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(2), NexoraTheme.getAccent(this));
         t.setBackground(bg);
         t.setClickable(true); t.setFocusable(true);
         return t;
@@ -233,6 +255,7 @@ public class LauncherActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        applyPersonalization();
         if (updateManager != null) {
             updateManager.resumeInstall();
             long now = System.currentTimeMillis();
