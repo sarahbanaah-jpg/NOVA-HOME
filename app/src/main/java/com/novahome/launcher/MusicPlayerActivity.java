@@ -102,7 +102,7 @@ public final class MusicPlayerActivity extends Activity {
         try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.TITLE+" COLLATE NOCASE ASC")){
             if(c!=null)while(c.moveToNext()){long id=c.getLong(0);String t=value(c,1,"Unknown track"),a=value(c,2,"Unknown artist"),album=value(c,3,"");Uri uri=ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id);library.add(new Track(uri,t,a,album));}
         }catch(Exception e){showEmpty("Couldn't scan music: "+e.getMessage());return;}
-        countLabel.setText(library.size()+" TRACKS");renderTracks("");
+        countLabel.setText(library.size()+" TRACKS");renderTracks("");\n        String active=MusicPlaybackService.currentUri();if(active!=null){for(int i=0;i<library.size();i++)if(library.get(i).uri.toString().equals(active)){current=i;title.setText(MusicPlaybackService.currentTitle());artist.setText(MusicPlaybackService.currentArtist());break;}}
         if(library.isEmpty())showEmpty("No music found yet. Add audio files to your phone and scan again.");
     }
     private String value(Cursor c,int index,String fallback){String v=c.getString(index);return v==null||v.trim().isEmpty()?fallback:v;}
@@ -135,7 +135,7 @@ public final class MusicPlayerActivity extends Activity {
     }
     private void managePlaylist(String name){
         new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Play playlist","Rename","Delete"},(d,w)->{
-            if(w==0){java.util.Set<String> ids=saved.getStringSet("playlist_"+name,Collections.<String>emptySet());for(int i=0;i<library.size();i++)if(ids.contains(library.get(i).uri.toString())){playAt(i);break;}}
+            if(w==0){java.util.Set<String> ids=saved.getStringSet("playlist_"+name,Collections.<String>emptySet());queue.clear();int first=-1;for(int i=0;i<library.size();i++)if(ids.contains(library.get(i).uri.toString())){if(first<0)first=i;else queue.add(library.get(i));}if(first>=0)playAt(first);else toast("No available tracks in this playlist.");}
             else if(w==1){EditText input=new EditText(this);input.setText(name);new android.app.AlertDialog.Builder(this).setTitle("RENAME PLAYLIST").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(x,y)->{String next=input.getText().toString().trim();if(next.isEmpty()||next.equals(name))return;java.util.Set<String> names=playlistNames();names.remove(name);names.add(next);savePlaylistNames(names);saved.edit().putStringSet("playlist_"+next,new java.util.HashSet<>(saved.getStringSet("playlist_"+name,Collections.<String>emptySet()))).remove("playlist_"+name).apply();toast("Playlist renamed.");}).show();}
             else{java.util.Set<String> names=playlistNames();names.remove(name);savePlaylistNames(names);saved.edit().remove("playlist_"+name).apply();toast("Playlist deleted.");}
         }).show();
@@ -175,7 +175,7 @@ public final class MusicPlayerActivity extends Activity {
     private LinearLayout.LayoutParams margin(int w,int h,int top,int bottom){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));p.topMargin=dp(top);p.bottomMargin=dp(bottom);return p;}
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     @Override protected void onResume(){super.onResume();handler.post(ticker);if(visualizer!=null)visualizer.setPlaying(player!=null&&player.isPlaying());}
-    @Override protected void onPause(){super.onPause();handler.removeCallbacks(ticker);if(visualizer!=null)visualizer.setPlaying(false);}
+    @Override protected void onPause(){handler.removeCallbacks(ticker);if(visualizer!=null){visualizer.setPlaying(false);visualizer.onPause();}super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(receiverRegistered){unregisterReceiver(transportReceiver);receiverRegistered=false;}super.onDestroy();}
 
     private static final class Track{final Uri uri;final String title,artist,album;Track(Uri u,String t,String a,String b){uri=u;title=t;artist=a;album=b;}}
