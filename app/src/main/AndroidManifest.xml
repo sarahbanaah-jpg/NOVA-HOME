@@ -12,18 +12,10 @@
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
-        <intent>
-            <action android:name="android.speech.RecognitionService"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.SET_ALARM"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.SET_TIMER"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.DIAL"/>
-        </intent>
+        <intent><action android:name="android.speech.RecognitionService"/></intent>
+        <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
+        <intent><action android:name="android.intent.action.SET_TIMER"/></intent>
+        <intent><action android:name="android.intent.action.DIAL"/></intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -66,63 +58,36 @@
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/nova_file_paths"/>
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/nova_file_paths"/>
         </provider>
-        <activity android:name=".LoginActivity" android:exported="false" />
-        <activity android:name=".NotificationAdminActivity" android:exported="false" />
+        <activity android:name=".LoginActivity" android:exported="false"/>
+        <activity android:name=".NotificationAdminActivity" android:exported="false"/>
         <service android:name=".NexoraMessagingService" android:exported="false">
-            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
         </service>
-        <service
-            android:name=".OrbitAccessibilityService"
-            android:exported="false"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/orbit_accessibility_service"/>
+        <service android:name=".OrbitAccessibilityService" android:exported="false" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/orbit_accessibility_service"/>
         </service>
-        <service
-            android:name=".OrbitBubbleService"
-            android:exported="false"/>
-        <activity
-            android:name=".LauncherActivity"
-            android:exported="true">
+        <service android:name=".OrbitBubbleService" android:exported="false"/>
+        <activity android:name=".LauncherActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity
-            android:name=".GrimyPhoneComingActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme"/>
-        <activity
-            android:name=".UpdateActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme"/>
-        <activity android:name=".DeviceCommunityActivity" android:exported="false" />
-        <activity android:name=".GrimyFeaturesActivity" android:exported="false" />
-        <activity android:name=".GrimyShareActivity" android:exported="false" />
-        <activity android:name=".OfflineShareActivity" android:exported="false" />
-        <activity android:name=".GrimySuiteActivity" android:exported="false" />
-        <activity
-            android:name=".GrimiAiActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"/>
-        <activity
-            android:name=".OrbitActivity"
-            android:exported="false"
-            android:theme="@style/AppTheme"
-            android:windowSoftInputMode="adjustResize"/>
-        <receiver
-            android:name=".BootCompletedReceiver"
-            android:exported="true"
-            android:enabled="true">
+        <activity android:name=".PersonalizationActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".NexoraLifeActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".GrimyPhoneComingActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".UpdateActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".DeviceCommunityActivity" android:exported="false"/>
+        <activity android:name=".GrimyFeaturesActivity" android:exported="false"/>
+        <activity android:name=".GrimyShareActivity" android:exported="false"/>
+        <activity android:name=".OfflineShareActivity" android:exported="false"/>
+        <activity android:name=".GrimySuiteActivity" android:exported="false"/>
+        <activity android:name=".GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".OrbitActivity" android:exported="false" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize"/>
+        <receiver android:name=".BootCompletedReceiver" android:exported="true" android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
