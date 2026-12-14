@@ -443,7 +443,8 @@ private boolean matchesCategory(int i,String category) {
         LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
         ScrollView listScroll=new ScrollView(this); listScroll.setFillViewport(false);
         LinearLayout.LayoutParams slp=params(-1,dp(250)); slp.topMargin=dp(14); panel.addView(listScroll,slp); listScroll.addView(list);
-        final Runnable[] refresh=new Runnable[1];\n        refresh[0]=()->{
+        final Runnable[] refresh=new Runnable[1];
+        refresh[0]=()->{
             list.removeAllViews();
             if(entries.length()==0){
                 TextView empty=text("Nothing here yet. Add your first little step.",13,0xFFAAA8B8,false);
