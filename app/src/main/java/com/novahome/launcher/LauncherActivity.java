@@ -32,7 +32,80 @@ public class LauncherActivity extends Activity {
             finish();
             return;
         }
-        initializeMainApp();
+        showOpeningAnimation();
+    }
+
+    private void showOpeningAnimation() {
+        final FrameLayout splash = new FrameLayout(this);
+        splash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF080916, 0xFF151027, 0xFF070810}));
+        setContentView(splash);
+
+        LinearLayout center = new LinearLayout(this);
+        center.setOrientation(LinearLayout.VERTICAL);
+        center.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams centerParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        splash.addView(center, centerParams);
+
+        FrameLayout emblem = new FrameLayout(this);
+        GradientDrawable emblemBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFB99AFF, 0xFF7750D8, 0xFF33205F});
+        emblemBg.setShape(GradientDrawable.OVAL);
+        emblemBg.setStroke(dp(2), 0x99FFFFFF);
+        emblem.setBackground(emblemBg);
+        emblem.setElevation(dp(18));
+        TextView mark = text("N", 58, Color.WHITE, true);
+        mark.setGravity(Gravity.CENTER);
+        emblem.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams emblemParams = new LinearLayout.LayoutParams(dp(132), dp(132));
+        emblemParams.bottomMargin = dp(28);
+        center.addView(emblem, emblemParams);
+
+        TextView name = text("NEXORA", 30, Color.WHITE, true);
+        name.setGravity(Gravity.CENTER);
+        name.setLetterSpacing(0.24f);
+        center.addView(name);
+
+        TextView tagline = text("YOUR WORLD. YOUR FLOW.", 11, 0xFFC8B8F4, true);
+        tagline.setGravity(Gravity.CENTER);
+        tagline.setLetterSpacing(0.20f);
+        LinearLayout.LayoutParams taglineParams = new LinearLayout.LayoutParams(-1, -2);
+        taglineParams.topMargin = dp(10);
+        center.addView(tagline, taglineParams);
+
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setAlpha(0.78f);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(dp(92), dp(3));
+        progressParams.topMargin = dp(34);
+        center.addView(progress, progressParams);
+
+        emblem.setScaleX(0.58f);
+        emblem.setScaleY(0.58f);
+        emblem.setAlpha(0f);
+        name.setAlpha(0f);
+        name.setTranslationY(dp(12));
+        tagline.setAlpha(0f);
+        progress.setAlpha(0f);
+
+        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.15f)).start();
+        name.animate().alpha(1f).translationY(0f).setStartDelay(300).setDuration(480)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        tagline.animate().alpha(1f).setStartDelay(560).setDuration(420).start();
+        progress.animate().alpha(0.78f).setStartDelay(650).setDuration(350).start();
+
+        splash.setAlpha(1f);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            initializeMainApp();
+            View content = findViewById(android.R.id.content);
+            if (content != null) {
+                content.setAlpha(0f);
+                content.animate().alpha(1f).setDuration(300)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
+        }, 1550);
     }
 
     private void initializeMainApp() {

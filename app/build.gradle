@@ -14,8 +14,8 @@ android {
         applicationId 'com.novahome.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 40601
-        versionName '4.6.1'
+        versionCode 40602
+        versionName '4.6.2'
     }
     signingConfigs {
         release {
