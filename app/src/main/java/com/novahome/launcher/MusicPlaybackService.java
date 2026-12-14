@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.graphics.BitmapFactory;
 import android.media.*;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.*;
 import android.util.Log;
