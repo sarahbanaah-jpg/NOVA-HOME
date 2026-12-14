@@ -86,6 +86,7 @@
         <activity android:name=".GrimyShareActivity" android:exported="false"/>
         <activity android:name=".OfflineShareActivity" android:exported="false"/>
         <activity android:name=".GrimySuiteActivity" android:exported="false"/>
+        <activity android:name=".MusicPlayerActivity" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name=".GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".OrbitActivity" android:exported="false" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".BootCompletedReceiver" android:exported="true" android:enabled="true">
