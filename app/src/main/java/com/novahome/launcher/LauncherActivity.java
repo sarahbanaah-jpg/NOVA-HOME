@@ -159,7 +159,7 @@ public class LauncherActivity extends Activity {
                 && "leonelsquare7@gmail.com".equalsIgnoreCase(authPrefs.getString("email", ""));
         String[] items = isAdmin ? new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
-                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio", "Orbit Intelligence Studio",
                 "About NEXORA", "Notification Admin", "Sign out"
         } : new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
@@ -176,11 +176,12 @@ public class LauncherActivity extends Activity {
             else if (which == 6) startActivity(new Intent(this, GrimyFeaturesActivity.class));
             else if (which == 7) startActivity(new Intent(this, GrimyShareActivity.class));
             else if (which == 8) startActivity(new Intent(this, GrimySuiteActivity.class));
-            else if (which == 9) new AlertDialog.Builder(this).setTitle("NEXORA")
+            else if (which == 9) startActivity(new Intent(this, OrbitStudioActivity.class));
+            else if (which == 10) new AlertDialog.Builder(this).setTitle("NEXORA")
                     .setMessage("NEXORA 4.4.0 — Orbit assistant, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
-            else if (isAdmin && which == 10) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 10) || (isAdmin && which == 11)) {
+            else if (isAdmin && which == 11) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 11) || (isAdmin && which == 12)) {
                 authPrefs.edit().clear().apply();
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();
