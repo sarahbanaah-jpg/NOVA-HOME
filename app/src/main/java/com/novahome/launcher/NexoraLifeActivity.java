@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.animation.DecelerateInterpolator;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -117,14 +119,41 @@ public class NexoraLifeActivity extends Activity {
             LinearLayout.LayoutParams tp = params(-1, dp(58));
             tp.topMargin = dp(10);
             content.addView(tile, tp);
+            animatePress(tile);
             tile.setOnClickListener(v -> openCollection(index));
         }
         TextView privacy = text("Privacy: entries are stored locally on this device and are not uploaded to Supabase by this screen. Do not store passwords, sensitive identity details or private information about other people here. Safety checklists and emergency plans are reminders, not emergency services.", 12, 0xFFAAA5B8, false);
         LinearLayout.LayoutParams pp = params(-1, -2);
         pp.topMargin = dp(20);
         content.addView(privacy, pp);
+        animateEntrance(content, 0);
     }
 
+
+    private void animateEntrance(LinearLayout container, long startDelay) {
+        DecelerateInterpolator easing = new DecelerateInterpolator(1.7f);
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View child = container.getChildAt(i);
+            child.setAlpha(0f);
+            child.setTranslationY(dp(18));
+            child.animate().alpha(1f).translationY(0f)
+                .setStartDelay(startDelay + Math.min(i * 32L, 640L))
+                .setDuration(420L).setInterpolator(easing).start();
+        }
+    }
+
+    private void animatePress(View view) {
+        view.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.975f).scaleY(0.975f).alpha(0.86f)
+                    .setDuration(110L).setInterpolator(new DecelerateInterpolator()).start();
+            } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(190L).setInterpolator(new DecelerateInterpolator(1.5f)).start();
+            }
+            return false;
+        });
+    }
 
     private void addQuickTool(String label, View.OnClickListener listener) {
         TextView tile = text(label + "   ›", 15, Color.WHITE, true);
@@ -137,6 +166,7 @@ public class NexoraLifeActivity extends Activity {
         LinearLayout.LayoutParams lp = params(-1, dp(54));
         lp.topMargin = dp(8);
         content.addView(tile, lp);
+        animatePress(tile);
         tile.setOnClickListener(listener);
     }
 
