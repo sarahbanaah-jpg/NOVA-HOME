@@ -178,10 +178,10 @@ public class NexoraLifeActivity extends Activity {
 
 private boolean matchesCategory(int i,String category) {
         if ("All".equals(category)) return true;
-        if ("Study".equals(category)) return i==3 || i==4 || (i>=20 && i<=22) || i==29 || i==33;
-        if ("Create".equals(category)) return i==6 || i==7 || i==8 || i==11 || i==17 || i==23 || i==24 || i==27 || i==32;
-        if ("Wellbeing".equals(category)) return i==1 || i==2 || i==15 || i==16 || i==18 || i==25 || i==26 || i==35;
-        return i==0 || i==5 || i==9 || i==10 || i==12 || i==13 || i==14 || i==19 || i==28 || i==30 || i==31 || i==34 || i==36;
+        if ("Study".equals(category)) return i==3 || i==4 || (i>=20 && i<=22) || i==29 || i==33 || i==38 || i==39;
+        if ("Create".equals(category)) return i==6 || i==7 || i==8 || i==11 || i==17 || i==23 || i==24 || i==27 || i==32 || i==40 || i==45;
+        if ("Wellbeing".equals(category)) return i==1 || i==2 || i==15 || i==16 || i==18 || i==25 || i==26 || i==35 || i==44;
+        return i==0 || i==5 || i==9 || i==10 || i==12 || i==13 || i==14 || i==19 || i==28 || i==30 || i==31 || i==34 || i==36 || i==37 || i==41 || i==42 || i==43 || i==46;
     }
 
     private void addFestiveHero() {
@@ -234,7 +234,7 @@ private boolean matchesCategory(int i,String category) {
     }
 
     private void addLifeCard(LinearLayout row,int index,float weight) {
-        String[] glyphs={"✎","☁","✓","▤","✧","$","♡","◇","♨","▣","文","✦","◷","⌁","☺","✿","☾","✎","♡","☎","◉","↗","☆","盾","▧","✧","◌","♫","▦","⚒","⚗","◈","▤","▣","♧","♡","✚"};
+        String[] glyphs={"✎","☁","✓","▤","✧","$","♡","◇","♨","▣","文","✦","◷","⌁","☺","✿","☾","✎","♡","☎","◉","↗","☆","盾","▧","✧","◌","♫","▦","⚒","⚗","◈","▤","▣","♧","♡","✚","◷","▤","⌛","✧","🎁","☑","🐾","★","◇","⌁"};
         LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(13),dp(13),dp(10),dp(12)); card.setBackground(panel(0xFF171A27,0x443D3A52,19));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(126),weight); lp.rightMargin=dp(6); card.setLayoutParams(lp); row.addView(card);
