@@ -40,7 +40,10 @@ public class NexoraLifeActivity extends Activity {
         "Fitness & Movement Log", "Music Discovery Journal", "Event Planner",
         "Skill Builder", "Science Lab Notebook", "Budget & Savings Planner",
         "Personal Projects Board", "Revision & Exam Tracker", "Volunteer & Community Log",
-        "Healthy Boundaries Guide", "Emergency Plan"
+        "Healthy Boundaries Guide", "Emergency Plan",
+        "Daily Routine Builder", "Assignment Breakdown", "Exam Countdown", "Creative Prompt Deck",
+        "Celebration & Gift Planner", "Chore Planner", "Pet Care Log", "Personal Wins Timeline",
+        "Outfit Planner", "Digital Declutter Checklist"
     };
     private final String[] hints = {
         "Write a private journal entry", "Record how today feels", "Add a habit you want to build",
@@ -69,68 +72,205 @@ public class NexoraLifeActivity extends Activity {
         "Track exam dates, topics to revise and practice results",
         "Record volunteering ideas, hours and community impact",
         "Write boundaries, warning signs and ways to ask a trusted person for help",
-        "Write a plan with trusted contacts and local emergency information"
+        "Write a plan with trusted contacts and local emergency information",
+        "Build a morning, after-school or evening routine with realistic steps",
+        "Break a large assignment into smaller tasks and due dates",
+        "Track exam dates and make a simple countdown and revision plan",
+        "Save a creative prompt for drawing, writing, photography or music",
+        "Plan a celebration, thoughtful gift idea and safe budget",
+        "Organize shared chores, responsibilities and completion notes",
+        "Keep simple reminders for pet feeding, walks and care appointments",
+        "Save personal achievements, kind moments and milestones",
+        "Plan outfits for occasions and save combinations you like",
+        "Make a checklist for tidying files, apps and digital spaces"
     };
     private LinearLayout content;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(0xFF090B14);
+        getWindow().setNavigationBarColor(0xFF090B14);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(18), dp(18), dp(28));
-        content.setBackgroundColor(BG);
+        content.setPadding(dp(18), dp(18), dp(18), dp(34));
+        java.util.Calendar seasonalNow=java.util.Calendar.getInstance();
+        int seasonalMonth=seasonalNow.get(java.util.Calendar.MONTH), seasonalDay=seasonalNow.get(java.util.Calendar.DAY_OF_MONTH);
+        content.setBackground((seasonalMonth==11 || (seasonalMonth==0 && seasonalDay<=2)) ? new ChristmasSnowDrawable() : panel(BG,0xFF171626,0));
         scroll.addView(content);
         setContentView(scroll);
 
-        TextView title = text("NEXORA LIFE", 24, NexoraTheme.getAccent(this), true);
-        content.addView(title);
-        TextView intro = text("Your private space for study, creativity, wellbeing, money skills and everyday plans. Entries stay on this device.", 14, 0xFFBDB8CC, false);
-        LinearLayout.LayoutParams ip = params(-1, -2);
-        ip.topMargin = dp(8);
-        content.addView(intro, ip);
+        TextView eyebrow = text("✦  NEXORA / YOUR PERSONAL SPACE", 11, 0xFFE8C77A, true);
+        content.addView(eyebrow);
+        TextView title = text("Life, beautifully\norganized.", 30, Color.WHITE, true);
+        title.setLetterSpacing(-0.025f);
+        LinearLayout.LayoutParams titleLp=params(-1,-2); titleLp.topMargin=dp(10);
+        content.addView(title,titleLp);
+        TextView intro = text("A calmer place for the things that make your days yours.", 14, 0xFFD0CDDA, false);
+        LinearLayout.LayoutParams introLp=params(-1,-2); introLp.topMargin=dp(7);
+        content.addView(intro,introLp);
 
-        TextView toolsHeading = text("QUICK TOOLS", 13, NexoraTheme.getAccent(this), true);
-        LinearLayout.LayoutParams thp = params(-1, -2);
-        thp.topMargin = dp(20);
-        content.addView(toolsHeading, thp);
-        addQuickTool("Focus timer", v -> openFocusTimer());
-        addQuickTool("Flashcard practice", v -> openFlashcardPractice());
-        addQuickTool("Budget calculator", v -> openBudgetCalculator());
-        addQuickTool("Digital safety guide", v -> openSafetyGuide());
+        addFestiveHero();
+        addSectionTitle("YOUR DAY", "Small steps count");
+        addQuickTool("⏱", "Focus timer", "A quiet 25-minute study sprint", v -> openFocusTimer());
+        addQuickTool("✧", "Flashcard studio", "Make learning stick", v -> openFlashcardPractice());
+        addQuickTool("₭", "Pocket budget", "Plan spending and savings", v -> openBudgetCalculator());
+        addQuickTool("♡", "Digital safety", "Simple ways to stay safer online", v -> openSafetyGuide());
 
-        TextView collectionsHeading = text("YOUR LIFE COLLECTIONS · " + names.length, 13, NexoraTheme.getAccent(this), true);
-        LinearLayout.LayoutParams chp = params(-1, -2);
-        chp.topMargin = dp(20);
-        content.addView(collectionsHeading, chp);
-        for (int i = 0; i < names.length; i++) {
-            final int index = i;
-            TextView tile = text(names[i] + "   ›", 16, Color.WHITE, true);
-            tile.setGravity(Gravity.CENTER_VERTICAL);
-            tile.setPadding(dp(16), dp(16), dp(16), dp(16));
-            GradientDrawable shape = new GradientDrawable();
-            shape.setColor(CARD);
-            shape.setCornerRadius(dp(16));
-            shape.setStroke(dp(1), 0x553F3657);
-            tile.setBackground(shape);
-            LinearLayout.LayoutParams tp = params(-1, dp(58));
-            tp.topMargin = dp(10);
-            content.addView(tile, tp);
-            animatePress(tile);
-            tile.setOnClickListener(v -> openCollection(index));
+        addSectionTitle("EXPLORE YOUR LIFE", names.length + " personal spaces");
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(0xFFAAA8B8);
+        search.setHint("⌕   Search your collections");
+        search.setPadding(dp(16),0,dp(16),0);
+        search.setBackground(panel(0xFF171A27,0xFF343448,18));
+        LinearLayout.LayoutParams searchLp=params(-1,dp(52)); searchLp.topMargin=dp(12);
+        content.addView(search,searchLp);
+        LinearLayout filters=new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        filters.setPadding(0,dp(12),0,dp(4));
+        content.addView(filters);
+        String[] categories={"All","Study","Create","Wellbeing","Everyday"};
+        final String[] selected={"All"};
+        LinearLayout grid=new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gridLp=params(-1,-2); gridLp.topMargin=dp(8);
+        content.addView(grid,gridLp);
+        Runnable[] render={null};
+        render[0]=()->{
+            grid.removeAllViews();
+            ArrayList<Integer> visible=new ArrayList<>();
+            String q=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            for(int i=0;i<names.length;i++){
+                if(!matchesCategory(i,selected[0])) continue;
+                if(!q.isEmpty() && !(names[i].toLowerCase(java.util.Locale.ROOT).contains(q) || hints[i].toLowerCase(java.util.Locale.ROOT).contains(q))) continue;
+                visible.add(i);
+            }
+            for(int p=0;p<visible.size();p+=2){
+                LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rp=params(-1,-2); rp.topMargin=dp(9); grid.addView(row,rp);
+                addLifeCard(row,visible.get(p),1f);
+                if(p+1<visible.size()) addLifeCard(row,visible.get(p+1),1f);
+                else { View spacer=new View(this); row.addView(spacer,new LinearLayout.LayoutParams(0,dp(116),1f)); }
+            }
+            if(visible.isEmpty()){
+                TextView empty=text("No matching spaces yet. Try another search.",13,0xFFBEBBCB,false);
+                empty.setPadding(dp(8),dp(22),dp(8),dp(22)); grid.addView(empty);
+            }
+        };
+        for(String category:categories){
+            TextView chip=text(category,12,Color.WHITE,true);
+            chip.setGravity(Gravity.CENTER); chip.setPadding(dp(14),dp(9),dp(14),dp(9));
+            chip.setBackground(panel(category.equals("All")?0xFF7554C8:0xFF171A27,0x553F3B55,30));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(38)); cp.rightMargin=dp(7); filters.addView(chip,cp);
+            chip.setOnClickListener(v->{
+                selected[0]=category;
+                for(int n=0;n<filters.getChildCount();n++){
+                    TextView c=(TextView)filters.getChildAt(n);
+                    boolean active=c.getText().toString().equals(category);
+                    c.setBackground(panel(active?0xFF7554C8:0xFF171A27,0x553F3B55,30));
+                }
+                render[0].run();
+            });
         }
-        TextView privacy = text("Privacy: entries are stored locally on this device and are not uploaded to Supabase by this screen. Do not store passwords, sensitive identity details or private information about other people here. Safety checklists and emergency plans are reminders, not emergency services.", 12, 0xFFAAA5B8, false);
-        LinearLayout.LayoutParams pp = params(-1, -2);
-        pp.topMargin = dp(20);
-        content.addView(privacy, pp);
-        animateEntrance(content, 0);
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){render[0].run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        render[0].run();
+
+        TextView privacy = text("PRIVATE BY DESIGN  ·  Your entries stay on this device. Avoid saving passwords, verification codes or sensitive details. Safety guides are reminders, not emergency services.", 11, 0xFFAAA8B8, false);
+        LinearLayout.LayoutParams pp=params(-1,-2); pp.topMargin=dp(24); privacy.setPadding(dp(4),dp(12),dp(4),0);
+        content.addView(privacy,pp);
+        animateEntrance(content,0);
     }
 
 
-    private void animateEntrance(LinearLayout container, long startDelay) {
+private boolean matchesCategory(int i,String category) {
+        if ("All".equals(category)) return true;
+        if ("Study".equals(category)) return i==3 || i==4 || (i>=20 && i<=22) || i==29 || i==33 || i==38 || i==39;
+        if ("Create".equals(category)) return i==6 || i==7 || i==8 || i==11 || i==17 || i==23 || i==24 || i==27 || i==32 || i==40 || i==45;
+        if ("Wellbeing".equals(category)) return i==1 || i==2 || i==15 || i==16 || i==18 || i==25 || i==26 || i==35 || i==44;
+        return i==0 || i==5 || i==9 || i==10 || i==12 || i==13 || i==14 || i==19 || i==28 || i==30 || i==31 || i==34 || i==36 || i==37 || i==41 || i==42 || i==43 || i==46;
+    }
+
+    private void addFestiveHero() {
+        java.util.Calendar now=java.util.Calendar.getInstance();
+        int month=now.get(java.util.Calendar.MONTH), day=now.get(java.util.Calendar.DAY_OF_MONTH);
+        String message=(month==11 && day<=26) ? "Merry Christmas season" : (month==11 || (month==0 && day<=2)) ? "A little New Year sparkle" : "Make room for what matters";
+        String sub=(month==11 && day<=26) ? "Warm wishes, bright moments and gentle plans. 🎄" : (month==11 || (month==0 && day<=2)) ? "New beginnings, fresh ideas and good energy. ✨" : "Your ideas, routines and little wins in one place.";
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(18),dp(18),dp(18),dp(18));
+        hero.setBackground(panel(0xFF242033,0x66D7B66D,24));
+        LinearLayout.LayoutParams hp=params(-1,-2); hp.topMargin=dp(20); content.addView(hero,hp);
+        TextView season=text("✧  THE SEASON OF LITTLE MOMENTS",10,0xFFF0D18B,true); hero.addView(season);
+        TextView headline=text(message,21,Color.WHITE,true); LinearLayout.LayoutParams hl=params(-1,-2); hl.topMargin=dp(9); hero.addView(headline,hl);
+        TextView detail=text(sub,13,0xFFE2DCEB,false); LinearLayout.LayoutParams dl=params(-1,-2); dl.topMargin=dp(6); hero.addView(detail,dl);
+        TextView action=text("OPEN YOUR DAILY MOMENT   ↗",11,0xFFFFD995,true);
+        action.setPadding(0,dp(14),0,0); hero.addView(action);
+        hero.setOnClickListener(v->{
+            String greeting=(month==11 && day<=26)?"Merry Christmas! Wishing you warmth, joy and beautiful moments.":((month==11 || (month==0 && day<=2))?"Happy New Year! Wishing you fresh beginnings and a wonderful year.":"Make room for what matters. Your next small step starts today.");
+            final android.speech.tts.TextToSpeech[] speakerRef=new android.speech.tts.TextToSpeech[1];
+            speakerRef[0]=new android.speech.tts.TextToSpeech(this,status->{
+                if(status==android.speech.tts.TextToSpeech.SUCCESS && speakerRef[0]!=null){speakerSafeSpeak(speakerRef[0],greeting);}
+            });
+        });
+        animatePress(hero);
+    }
+
+    private void speakerSafeSpeak(android.speech.tts.TextToSpeech speaker,String greeting) {
+        speaker.setLanguage(java.util.Locale.getDefault());
+        speaker.speak(greeting,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"nexora-season-greeting");
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(speaker::shutdown,7000L);
+    }
+
+    private void addSectionTitle(String heading,String subheading) {
+        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lp=params(-1,-2); lp.topMargin=dp(22); content.addView(row,lp);
+        TextView left=text(heading,12,0xFFE5C47D,true); row.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView right=text(subheading,11,0xFFAAA8B8,false); row.addView(right);
+    }
+
+    private void addQuickTool(String icon,String title,String subtitle,View.OnClickListener listener) {
+        LinearLayout tile=new LinearLayout(this); tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(13),dp(11),dp(13),dp(11)); tile.setBackground(panel(0xFF171A27,0x333D3A50,18));
+        LinearLayout.LayoutParams lp=params(-1,dp(66)); lp.topMargin=dp(8); content.addView(tile,lp);
+        TextView glyph=text(icon,20,0xFFE5C47D,true); glyph.setGravity(Gravity.CENTER);
+        tile.addView(glyph,new LinearLayout.LayoutParams(dp(38),dp(40)));
+        LinearLayout copy=new LinearLayout(this); copy.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f); cp.leftMargin=dp(10); tile.addView(copy,cp);
+        copy.addView(text(title,14,Color.WHITE,true)); copy.addView(text(subtitle,11,0xFFAAA8B8,false));
+        tile.addView(text("›",25,0xFFB99BFF,false)); tile.setOnClickListener(listener); animatePress(tile);
+    }
+
+    private void addLifeCard(LinearLayout row,int index,float weight) {
+        String[] glyphs={"✎","☁","✓","▤","✧","$","♡","◇","♨","▣","文","✦","◷","⌁","☺","✿","☾","✎","♡","☎","◉","↗","☆","盾","▧","✧","◌","♫","▦","⚒","⚗","◈","▤","▣","♧","♡","✚","◷","▤","⌛","✧","🎁","☑","🐾","★","◇","⌁"};
+        LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(13),dp(13),dp(10),dp(12)); card.setBackground(panel(0xFF171A27,0x443D3A52,19));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(126),weight); lp.rightMargin=dp(6); card.setLayoutParams(lp); row.addView(card);
+        TextView icon=text(glyphs[index],21,0xFFE8C77A,true); card.addView(icon);
+        TextView name=text(names[index],13,Color.WHITE,true); name.setMaxLines(2);
+        LinearLayout.LayoutParams np=params(-1,-2); np.topMargin=dp(8); card.addView(name,np);
+        TextView desc=text("Open collection  ↗",10,0xFFAAA8B8,false);
+        LinearLayout.LayoutParams dp1=params(-1,-2); dp1.topMargin=dp(4); card.addView(desc,dp1);
+        card.setOnClickListener(v->openCollection(index)); animatePress(card);
+    }
+
+    private GradientDrawable panel(int fill,int stroke,int radius) {
+        GradientDrawable drawable=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{fill,fill});
+        drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1),stroke);
+        return drawable;
+    }
+
+        private void animateEntrance(LinearLayout container, long startDelay) {
         DecelerateInterpolator easing = new DecelerateInterpolator(1.7f);
         for (int i = 0; i < container.getChildCount(); i++) {
             View child = container.getChildAt(i);
@@ -286,66 +426,81 @@ public class NexoraLifeActivity extends Activity {
     }
 
     private void openCollection(int index) {
-        String key = "collection_" + index;
+        String key="collection_"+index;
         JSONArray saved;
-        try { saved = new JSONArray(getPreferences(MODE_PRIVATE).getString(key, "[]")); }
-        catch (Exception e) { saved = new JSONArray(); }
-
-        ArrayList<String> rows = new ArrayList<>();
-        for (int i = 0; i < saved.length(); i++) rows.add(saved.optString(i));
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows);
-        ListView list = new ListView(this);
-        list.setAdapter(adapter);
-        list.setOnItemLongClickListener((parent, view, position, id) -> {
-            new AlertDialog.Builder(this).setTitle("Delete entry?")
-                .setMessage("This removes the selected item from this device.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Delete", (d, w) -> {
-                    rows.remove(position);
-                    saveRows(key, rows);
-                    adapter.notifyDataSetChanged();
-                }).show();
-            return true;
+        try { saved=new JSONArray(getPreferences(MODE_PRIVATE).getString(key,"[]")); }
+        catch(Exception e){ saved=new JSONArray(); }
+        final JSONArray entries=saved;
+        final android.app.Dialog sheet=new android.app.Dialog(this);
+        LinearLayout panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20),dp(18),dp(20),dp(18));
+        panel.setBackground(panel(0xFF171925,0xFF51475F,26));
+        TextView handle=text("━━━━━━━━",13,0xFF777487,true); handle.setGravity(Gravity.CENTER); panel.addView(handle);
+        TextView title=text(names[index],22,Color.WHITE,true);
+        LinearLayout.LayoutParams tl=params(-1,-2); tl.topMargin=dp(12); panel.addView(title,tl);
+        TextView hint=text(hints[index],13,0xFFC3C0CE,false);
+        LinearLayout.LayoutParams hp=params(-1,-2); hp.topMargin=dp(6); panel.addView(hint,hp);
+        LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView listScroll=new ScrollView(this); listScroll.setFillViewport(false);
+        LinearLayout.LayoutParams slp=params(-1,dp(250)); slp.topMargin=dp(14); panel.addView(listScroll,slp); listScroll.addView(list);
+        final Runnable[] refresh=new Runnable[1];
+        refresh[0]=()->{
+            list.removeAllViews();
+            if(entries.length()==0){
+                TextView empty=text("Nothing here yet. Add your first little step.",13,0xFFAAA8B8,false);
+                empty.setGravity(Gravity.CENTER); empty.setPadding(dp(10),dp(28),dp(10),dp(28)); list.addView(empty);
+            }
+            for(int i=0;i<entries.length();i++){
+                final int position=i;
+                TextView item=text(entries.optString(i),14,Color.WHITE,false);
+                item.setPadding(dp(13),dp(13),dp(13),dp(13)); item.setBackground(panel(0xFF222535,0x333F3D55,14));
+                LinearLayout.LayoutParams ilp=params(-1,-2); ilp.topMargin=dp(6); list.addView(item,ilp);
+                item.setOnLongClickListener(v->{
+                    new AlertDialog.Builder(this).setTitle("Remove this entry?")
+                        .setMessage("This only deletes the saved item from this device.")
+                        .setNegativeButton("Keep",null).setPositiveButton("Delete",(d,w)->{
+                            entries.remove(position); getPreferences(MODE_PRIVATE).edit().putString(key,entries.toString()).apply(); refresh[0].run();
+                        }).show(); return true;
+                });
+            }
+        };
+        refresh[0].run();
+        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams al=params(-1,dp(54)); al.topMargin=dp(12); panel.addView(actions,al);
+        TextView close=text("CLOSE",12,0xFFB99BFF,true); close.setGravity(Gravity.CENTER);
+        close.setBackground(panel(0xFF252638,0x443F3B55,16));
+        actions.addView(close,new LinearLayout.LayoutParams(0,-1,1f)); close.setOnClickListener(v->sheet.dismiss());
+        TextView add=text("＋  ADD ENTRY",12,Color.WHITE,true); add.setGravity(Gravity.CENTER);
+        add.setBackground(panel(0xFF7554C8,0xFF9C83E6,16));
+        LinearLayout.LayoutParams addLp=new LinearLayout.LayoutParams(0,-1,1.4f); addLp.leftMargin=dp(9); actions.addView(add,addLp);
+        add.setOnClickListener(v->{
+            final android.app.Dialog editor=new android.app.Dialog(this);
+            LinearLayout form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); form.setPadding(dp(18),dp(18),dp(18),dp(18));
+            form.setBackground(panel(0xFF171925,0xFF51475F,22));
+            TextView heading=text("A new little entry",19,Color.WHITE,true); form.addView(heading);
+            EditText input=new EditText(this); input.setTextColor(Color.WHITE); input.setHintTextColor(0xFFAAA8B8);
+            input.setHint(hints[index]); input.setMinLines(3); input.setGravity(Gravity.TOP);
+            input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            input.setPadding(dp(13),dp(12),dp(13),dp(12)); input.setBackground(panel(0xFF242638,0x553D3B55,14));
+            LinearLayout.LayoutParams inp=params(-1,-2); inp.topMargin=dp(14); form.addView(input,inp);
+            LinearLayout buttons=new LinearLayout(this); buttons.setGravity(Gravity.END); LinearLayout.LayoutParams bp=params(-1,dp(48)); bp.topMargin=dp(14); form.addView(buttons,bp);
+            TextView cancel=text("CANCEL",12,0xFFB99BFF,true); cancel.setGravity(Gravity.CENTER); buttons.addView(cancel,new LinearLayout.LayoutParams(dp(90),-1)); cancel.setOnClickListener(vv->editor.dismiss());
+            TextView save=text("SAVE ENTRY",12,Color.WHITE,true); save.setGravity(Gravity.CENTER); save.setBackground(panel(0xFF7554C8,0xFF9C83E6,14));
+            buttons.addView(save,new LinearLayout.LayoutParams(dp(130),-1));
+            save.setOnClickListener(vv->{
+                String value=input.getText().toString().trim();
+                if(value.isEmpty()){Toast.makeText(this,"Write something before saving.",Toast.LENGTH_SHORT).show();return;}
+                entries.put(value); getPreferences(MODE_PRIVATE).edit().putString(key,entries.toString()).apply();
+                refresh[0].run(); editor.dismiss();
+            });
+            editor.setContentView(form); android.view.Window ew=editor.getWindow();
+            if(ew!=null){ew.setBackgroundDrawableResource(android.R.color.transparent);ew.setLayout(-1,-2);}
+            editor.show(); if(editor.getWindow()!=null)editor.getWindow().setLayout(-1,-2);
         });
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        TextView tip = text(hints[index] + ". Long-press an entry to delete it.", 13, 0xFFBDB8CC, false);
-        tip.setPadding(dp(16), dp(12), dp(16), dp(8));
-        box.addView(tip);
-        box.addView(list, new LinearLayout.LayoutParams(-1, dp(280)));
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle(names[index])
-            .setView(box)
-            .setPositiveButton("Add entry", null)
-            .setNegativeButton("Close", null)
-            .create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            EditText input = new EditText(this);
-            input.setTextColor(Color.WHITE);
-            input.setHintTextColor(0xFFAAA5B8);
-            input.setHint(hints[index]);
-            input.setMinLines(2);
-            input.setGravity(Gravity.TOP);
-            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-            input.setPadding(dp(14), dp(12), dp(14), dp(12));
-            input.setBackgroundColor(CARD);
-            new AlertDialog.Builder(this).setTitle("New " + names[index] + " entry")
-                .setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (dd, ww) -> {
-                    String value = input.getText().toString().trim();
-                    if (value.isEmpty()) {
-                        Toast.makeText(this, "Write something before saving.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    rows.add(0, value);
-                    saveRows(key, rows);
-                    adapter.notifyDataSetChanged();
-                }).show();
-        }));
-        dialog.show();
+        sheet.setContentView(panel);
+        android.view.Window window=sheet.getWindow();
+        if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);window.setLayout(-1,-2);window.setGravity(Gravity.BOTTOM);}
+        sheet.show(); if(sheet.getWindow()!=null){sheet.getWindow().setLayout(-1,-2);sheet.getWindow().setGravity(Gravity.BOTTOM);}
     }
 
     private void saveRows(String key, ArrayList<String> rows) {
