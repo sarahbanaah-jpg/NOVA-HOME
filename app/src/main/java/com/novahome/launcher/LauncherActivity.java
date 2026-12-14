@@ -340,7 +340,7 @@ public class LauncherActivity extends Activity {
                 wire.moveTo(0f, dp(9));
                 wire.quadTo(w * 0.5f, dp(30), w, dp(9));
                 paint.setStyle(android.graphics.Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(1.4f));
+                paint.setStrokeWidth(dp(1));
                 paint.setColor(0xFF9A8064);
                 paint.setAlpha(210);
                 canvas.drawPath(wire, paint);
@@ -359,7 +359,7 @@ public class LauncherActivity extends Activity {
                     canvas.drawCircle(x, y + dp(10), dp(4), paint);
                     paint.setColor(0xCCFFFFFF);
                     paint.setAlpha((int)(105f * pulse));
-                    canvas.drawCircle(x - dp(1), y + dp(8), dp(1.1f), paint);
+                    canvas.drawCircle(x - dp(1), y + dp(8), dp(1), paint);
                 }
             }
         };
