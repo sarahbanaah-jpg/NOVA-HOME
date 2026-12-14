@@ -3,11 +3,14 @@ package com.novahome.launcher;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentUris;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.*;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -32,7 +35,8 @@ public final class MusicPlayerActivity extends Activity {
     private static final int AUDIO_PERMISSION=7301;
     private final ArrayList<Track> library=new ArrayList<>(), queue=new ArrayList<>();
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private MediaPlayer player;
+    private boolean receiverRegistered=false;
+    private final BroadcastReceiver transportReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){String action=intent.getStringExtra("action");if(MusicPlaybackService.ACTION_NEXT.equals(action))nextTrack();else if(MusicPlaybackService.ACTION_PREVIOUS.equals(action))playAt(Math.max(0,current-1));}};
     private int current=-1;
     private boolean shuffle=false, repeat=false, dragging=false;
     private LinearLayout root, trackList;
@@ -48,6 +52,9 @@ public final class MusicPlayerActivity extends Activity {
         saved=getSharedPreferences("nexora_music",MODE_PRIVATE);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         buildScreen();
+        IntentFilter transport=new IntentFilter("com.novahome.launcher.music.TRANSPORT");
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(transportReceiver,transport,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(transportReceiver,transport);
+        receiverRegistered=true;
         if(hasAudioPermission())scanLibrary(); else requestAudioPermission();
     }
 
@@ -75,7 +82,7 @@ public final class MusicPlayerActivity extends Activity {
         title=text("Choose a song",19,Color.WHITE,true);artist=text("Your local music library",12,MUTED,false);now.addView(title);now.addView(artist,margin(-1,-2,4,0));root.addView(now,margin(-1,-2,0,12));
         seek=new SeekBar(this);seek.setMax(1000);root.addView(seek,margin(-1,dp(28),0,0));
         LinearLayout times=new LinearLayout(this);times.setGravity(Gravity.CENTER_VERTICAL);timeLabel=text("0:00",11,MUTED,false);durationLabel=text("0:00",11,MUTED,false);times.addView(timeLabel,new LinearLayout.LayoutParams(0,dp(22),1));times.addView(durationLabel);root.addView(times);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user&&player!=null&&player.getDuration()>0)timeLabel.setText(format(player.getDuration()*p/1000));}public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onStopTrackingTouch(SeekBar b){dragging=false;if(player!=null&&player.getDuration()>0)player.seekTo(player.getDuration()*b.getProgress()/1000);}});
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user&&MusicPlaybackService.duration()>0)timeLabel.setText(format(MusicPlaybackService.duration()*p/1000));}public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onStopTrackingTouch(SeekBar b){dragging=false;if(MusicPlaybackService.duration()>0)MusicPlaybackService.seekTo(MusicPlaybackService.duration()*b.getProgress()/1000);}});
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(8),0,dp(12));
         TextView shuffleButton=control("⤨"), previous=control("Ⅱ◀"), play=control("▶"), next=control("▶Ⅱ"), repeatButton=control("↻");
         controls.addView(shuffleButton);controls.addView(previous);controls.addView(play);controls.addView(next);controls.addView(repeatButton);root.addView(controls);
@@ -113,12 +120,21 @@ public final class MusicPlayerActivity extends Activity {
     }
     private void toggleFavourite(Track t,TextView view){java.util.Set<String> fav=new java.util.HashSet<>(saved.getStringSet("favourites",Collections.<String>emptySet()));if(!fav.add(t.uri.toString()))fav.remove(t.uri.toString());saved.edit().putStringSet("favourites",fav).apply();view.setText(fav.contains(t.uri.toString())?"♥":"♡");}
     private void playAt(int index){
-        if(index<0||index>=library.size())return;try{if(player!=null){player.stop();player.release();}current=index;Track t=library.get(index);player=new MediaPlayer();player.setDataSource(this,t.uri);player.setOnPreparedListener(mp->{mp.start();title.setText(t.title);artist.setText(t.artist+"  •  "+t.album);playButton.setText("Ⅱ");durationLabel.setText(format(mp.getDuration()));seek.setProgress(0);visualizer.setPlaying(true);});player.setOnCompletionListener(mp->{if(repeat){mp.seekTo(0);mp.start();}else nextTrack();});player.setOnErrorListener((mp,what,extra)->{toast("This track couldn't be played.");return true;});player.prepareAsync();title.setText("Loading…");artist.setText(t.artist);handler.removeCallbacks(ticker);handler.post(ticker);
-        }catch(Exception e){toast("Playback error: "+e.getMessage());}
+        if(index<0||index>=library.size())return;
+        current=index;Track t=library.get(index);
+        Intent i=new Intent(this,MusicPlaybackService.class).setAction(MusicPlaybackService.ACTION_PLAY);
+        i.putExtra(MusicPlaybackService.EXTRA_URI,t.uri.toString());
+        i.putExtra(MusicPlaybackService.EXTRA_TITLE,t.title);
+        i.putExtra(MusicPlaybackService.EXTRA_ARTIST,t.artist);
+        try{if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);
+            title.setText(t.title);artist.setText(t.artist+"  •  "+t.album);playButton.setText("Ⅱ");
+            durationLabel.setText("…");seek.setProgress(0);visualizer.setPlaying(true);
+            handler.removeCallbacks(ticker);handler.post(ticker);
+        }catch(Exception e){toast("Playback couldn't start: "+e.getMessage());}
     }
     private void nextTrack(){if(library.isEmpty())return;int n;if(shuffle){n=new Random().nextInt(library.size());if(library.size()>1&&n==current)n=(n+1)%library.size();}else n=(current+1)%library.size();playAt(n);}
-    private void togglePlayback(){if(player==null){if(!library.isEmpty())playAt(0);return;}if(player.isPlaying()){player.pause();playButton.setText("▶");visualizer.setPlaying(false);}else{player.start();playButton.setText("Ⅱ");visualizer.setPlaying(true);}}
-    private void updateProgress(){if(player!=null){try{if(!dragging&&player.getDuration()>0){seek.setProgress(player.getCurrentPosition()*1000/player.getDuration());timeLabel.setText(format(player.getCurrentPosition()));} }catch(Exception ignored){}}}
+    private void togglePlayback(){if(current<0){if(!library.isEmpty())playAt(0);return;}MusicPlaybackService.command(this,MusicPlaybackService.ACTION_TOGGLE);handler.postDelayed(()->{boolean playing=MusicPlaybackService.isPlaying();playButton.setText(playing?"Ⅱ":"▶");visualizer.setPlaying(playing);},180);}
+    private void updateProgress(){int d=MusicPlaybackService.duration(),p=MusicPlaybackService.position();if(d>0){if(!dragging){seek.setProgress(p*1000/d);timeLabel.setText(format(p));}durationLabel.setText(format(d));}boolean playing=MusicPlaybackService.isPlaying();if(current>=0){playButton.setText(playing?"Ⅱ":"▶");visualizer.setPlaying(playing);}}
     private String format(int ms){int sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
 
@@ -131,7 +147,7 @@ public final class MusicPlayerActivity extends Activity {
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     @Override protected void onResume(){super.onResume();handler.post(ticker);if(visualizer!=null)visualizer.setPlaying(player!=null&&player.isPlaying());}
     @Override protected void onPause(){super.onPause();handler.removeCallbacks(ticker);if(visualizer!=null)visualizer.setPlaying(false);}
-    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(player!=null){player.release();player=null;}super.onDestroy();}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);if(receiverRegistered){unregisterReceiver(transportReceiver);receiverRegistered=false;}super.onDestroy();}
 
     private static final class Track{final Uri uri;final String title,artist,album;Track(Uri u,String t,String a,String b){uri=u;title=t;artist=a;album=b;}}
     /** Lightweight animated pseudo-3D orbital deck; GPU-backed Canvas, no heavy rendering dependency. */
