@@ -90,7 +90,7 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        versionLabel = text("v" + BuildConfig.VERSION_NAME + " · Personalization preview", 12, NexoraTheme.getAccent(this), false);
+        versionLabel = text("v" + getVersionName() + " · Personalization preview", 12, NexoraTheme.getAccent(this), false);
         versionLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -217,6 +217,16 @@ public class LauncherActivity extends Activity {
                 finish();
             }
         }).show();
+    }
+
+
+    private String getVersionName() {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "4.6.0" : info.versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+            return "4.6.0";
+        }
     }
 
     private LinearLayout vertical() {
