@@ -57,9 +57,17 @@ public final class NexoraTheme {
     }
 
     public static int readableTextOn(int background) {
-        double luminance = (0.2126 * Color.red(background)
-                + 0.7152 * Color.green(background)
-                + 0.0722 * Color.blue(background)) / 255.0;
-        return luminance > 0.62 ? Color.BLACK : Color.WHITE;
+        double red = linear(Color.red(background) / 255.0);
+        double green = linear(Color.green(background) / 255.0);
+        double blue = linear(Color.blue(background) / 255.0);
+        double luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        double blackContrast = (luminance + 0.05) / 0.05;
+        double whiteContrast = 1.05 / (luminance + 0.05);
+        return blackContrast >= whiteContrast ? Color.BLACK : Color.WHITE;
+    }
+
+    private static double linear(double channel) {
+        return channel <= 0.04045 ? channel / 12.92
+                : Math.pow((channel + 0.055) / 1.055, 2.4);
     }
 }
