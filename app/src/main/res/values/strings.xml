@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEXORA</string>
+    <string name="orbit_accessibility_desc">Orbit Phone Control: when you ask, Orbit can press Home/Back, open notifications, click on-screen buttons by name, type text, and scroll. Used only for commands you give. No data is sold.</string>
+</resources>
