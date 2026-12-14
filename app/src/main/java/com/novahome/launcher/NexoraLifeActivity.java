@@ -215,8 +215,9 @@ private boolean matchesCategory(int i,String category) {
         action.setPadding(0,dp(14),0,0); hero.addView(action);
         hero.setOnClickListener(v->{
             String greeting=(month==11 && day<=26)?"Merry Christmas! Wishing you warmth, joy and beautiful moments.":((month==11 || (month==0 && day<=2))?"Happy New Year! Wishing you fresh beginnings and a wonderful year.":"Make room for what matters. Your next small step starts today.");
-            android.speech.tts.TextToSpeech speaker=new android.speech.tts.TextToSpeech(this,status->{
-                if(status==android.speech.tts.TextToSpeech.SUCCESS){speakerSafeSpeak(speaker,greeting);}
+            final android.speech.tts.TextToSpeech[] speakerRef=new android.speech.tts.TextToSpeech[1];
+            speakerRef[0]=new android.speech.tts.TextToSpeech(this,status->{
+                if(status==android.speech.tts.TextToSpeech.SUCCESS && speakerRef[0]!=null){speakerSafeSpeak(speakerRef[0],greeting);}
             });
         });
         animatePress(hero);
@@ -442,7 +443,7 @@ private boolean matchesCategory(int i,String category) {
         LinearLayout list=new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
         ScrollView listScroll=new ScrollView(this); listScroll.setFillViewport(false);
         LinearLayout.LayoutParams slp=params(-1,dp(250)); slp.topMargin=dp(14); panel.addView(listScroll,slp); listScroll.addView(list);
-        Runnable refresh=()->{
+        final Runnable[] refresh=new Runnable[1];\n        refresh[0]=()->{
             list.removeAllViews();
             if(entries.length()==0){
                 TextView empty=text("Nothing here yet. Add your first little step.",13,0xFFAAA8B8,false);
@@ -457,7 +458,7 @@ private boolean matchesCategory(int i,String category) {
                     new AlertDialog.Builder(this).setTitle("Remove this entry?")
                         .setMessage("This only deletes the saved item from this device.")
                         .setNegativeButton("Keep",null).setPositiveButton("Delete",(d,w)->{
-                            entries.remove(position); getPreferences(MODE_PRIVATE).edit().putString(key,entries.toString()).apply(); refresh.run();
+                            entries.remove(position); getPreferences(MODE_PRIVATE).edit().putString(key,entries.toString()).apply(); refresh[0].run();
                         }).show(); return true;
                 });
             }
