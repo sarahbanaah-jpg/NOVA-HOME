@@ -159,11 +159,11 @@ public class LauncherActivity extends Activity {
                 && "leonelsquare7@gmail.com".equalsIgnoreCase(authPrefs.getString("email", ""));
         String[] items = isAdmin ? new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
-                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio", "Orbit Intelligence Studio",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
                 "About NEXORA", "Notification Admin", "Sign out"
         } : new String[] {
                 "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
-                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
+                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
                 "About NEXORA", "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
