@@ -36,7 +36,7 @@ public final class MusicPlayerActivity extends Activity {
     private final ArrayList<Track> library=new ArrayList<>(), queue=new ArrayList<>();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private boolean receiverRegistered=false;
-    private final BroadcastReceiver transportReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){String action=intent.getStringExtra("action");if(MusicPlaybackService.ACTION_NEXT.equals(action))nextTrack();else if(MusicPlaybackService.ACTION_PREVIOUS.equals(action))playAt(Math.max(0,current-1));}};
+    private final BroadcastReceiver transportReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){String action=intent.getStringExtra("action");if(MusicPlaybackService.ACTION_NEXT.equals(action))nextTrack();else if(MusicPlaybackService.ACTION_PREVIOUS.equals(action))playAt(Math.max(0,current-1));else if("completed".equals(action)){if(repeat)playAt(current);else nextTrack();}}};
     private int current=-1;
     private boolean shuffle=false, repeat=false, dragging=false;
     private LinearLayout root, trackList;
@@ -91,7 +91,7 @@ public final class MusicPlayerActivity extends Activity {
         previous.setOnClickListener(v->playAt(Math.max(0,current-1)));next.setOnClickListener(v->nextTrack());play.setOnClickListener(v->togglePlayback());
         LinearLayout libraryHeader=new LinearLayout(this);libraryHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView libraryTitle=text("YOUR LIBRARY",12,PINK,true);libraryHeader.addView(libraryTitle,new LinearLayout.LayoutParams(0,dp(34),1));
-        countLabel=text("0 TRACKS",10,MUTED,true);libraryHeader.addView(countLabel);root.addView(libraryHeader);
+        countLabel=text("0 TRACKS",10,MUTED,true);libraryHeader.addView(countLabel);TextView playlists=chip("PLAYLISTS");libraryHeader.addView(playlists,margin(84,dp(30),0,0));playlists.setOnClickListener(v->showPlaylists());root.addView(libraryHeader);
         search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF8D849F);search.setHint("Search songs or artists");search.setTextSize(13);search.setPadding(dp(13),0,dp(13),0);search.setBackground(panel());root.addView(search,margin(-1,dp(44),0,8));
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){renderTracks(s.toString());}public void afterTextChanged(Editable e){}});
         ScrollView listScroll=new ScrollView(this);listScroll.setFillViewport(false);listScroll.setVerticalScrollBarEnabled(false);trackList=new LinearLayout(this);trackList.setOrientation(LinearLayout.VERTICAL);listScroll.addView(trackList);root.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -114,10 +114,39 @@ public final class MusicPlayerActivity extends Activity {
             TextView art=text("♫",21,shown%2==0?PINK:VIOLET,true);art.setGravity(Gravity.CENTER);art.setBackground(artwork());row.addView(art,new LinearLayout.LayoutParams(dp(44),dp(44)));
             LinearLayout meta=new LinearLayout(this);meta.setOrientation(LinearLayout.VERTICAL);meta.setPadding(dp(10),0,dp(4),0);meta.addView(text(t.title,13,Color.WHITE,true));meta.addView(text(t.artist,11,MUTED,false));row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
             TextView fav=text(saved.getStringSet("favourites",Collections.<String>emptySet()).contains(t.uri.toString())?"♥":"♡",21,PINK,true);row.addView(fav);fav.setContentDescription("Toggle favourite");
-            fav.setOnClickListener(v->toggleFavourite(t,fav));row.setOnClickListener(v->playAt(index));trackList.addView(row,margin(-1,-2,0,7));shown++;
+            fav.setOnClickListener(v->toggleFavourite(t,fav));row.setOnClickListener(v->playAt(index));row.setOnLongClickListener(v->{showTrackActions(t);return true;});trackList.addView(row,margin(-1,-2,0,7));shown++;
         }
         if(shown==0)trackList.addView(text(library.isEmpty()?"Scan your phone to find music.":"No matching songs.",12,MUTED,false),margin(-1,-2,8,8));
     }
+
+    private java.util.Set<String> playlistNames(){return new java.util.HashSet<>(saved.getStringSet("playlist_names",Collections.<String>emptySet()));}
+    private void savePlaylistNames(java.util.Set<String> names){saved.edit().putStringSet("playlist_names",names).apply();}
+    private void showPlaylists(){
+        java.util.ArrayList<String> names=new java.util.ArrayList<>(playlistNames());Collections.sort(names);
+        String[] items=new String[names.size()+1];items[0]="＋  Create playlist";for(int i=0;i<names.size();i++)items[i+1]=names.get(i);
+        new android.app.AlertDialog.Builder(this).setTitle("YOUR PLAYLISTS").setItems(items,(d,which)->{if(which==0)createPlaylist();else managePlaylist(names.get(which-1));}).setNegativeButton("CLOSE",null).show();
+    }
+    private void createPlaylist(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Playlist name");
+        new android.app.AlertDialog.Builder(this).setTitle("NEW PLAYLIST").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("CREATE",(d,w)->{
+            String name=input.getText().toString().trim();if(name.isEmpty()){toast("Enter a playlist name.");return;}
+            java.util.Set<String> names=playlistNames();if(names.contains(name)){toast("That playlist already exists.");return;}names.add(name);savePlaylistNames(names);saved.edit().putStringSet("playlist_"+name,new java.util.HashSet<String>()).apply();toast("Playlist created.");
+        }).show();
+    }
+    private void managePlaylist(String name){
+        new android.app.AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Play playlist","Rename","Delete"},(d,w)->{
+            if(w==0){java.util.Set<String> ids=saved.getStringSet("playlist_"+name,Collections.<String>emptySet());for(int i=0;i<library.size();i++)if(ids.contains(library.get(i).uri.toString())){playAt(i);break;}}
+            else if(w==1){EditText input=new EditText(this);input.setText(name);new android.app.AlertDialog.Builder(this).setTitle("RENAME PLAYLIST").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(x,y)->{String next=input.getText().toString().trim();if(next.isEmpty()||next.equals(name))return;java.util.Set<String> names=playlistNames();names.remove(name);names.add(next);savePlaylistNames(names);saved.edit().putStringSet("playlist_"+next,new java.util.HashSet<>(saved.getStringSet("playlist_"+name,Collections.<String>emptySet()))).remove("playlist_"+name).apply();toast("Playlist renamed.");}).show();}
+            else{java.util.Set<String> names=playlistNames();names.remove(name);savePlaylistNames(names);saved.edit().remove("playlist_"+name).apply();toast("Playlist deleted.");}
+        }).show();
+    }
+    private void showTrackActions(Track track){
+        new android.app.AlertDialog.Builder(this).setTitle(track.title).setItems(new String[]{"Add to queue","Add to playlist"},(d,w)->{
+            if(w==0){queue.add(track);toast("Added to queue ("+queue.size()+").");}
+            else{java.util.ArrayList<String> names=new java.util.ArrayList<>(playlistNames());if(names.isEmpty()){createPlaylist();return;}String[] labels=names.toArray(new String[0]);new android.app.AlertDialog.Builder(this).setTitle("ADD TO PLAYLIST").setItems(labels,(x,y)->{java.util.Set<String> ids=new java.util.HashSet<>(saved.getStringSet("playlist_"+labels[y],Collections.<String>emptySet()));ids.add(track.uri.toString());saved.edit().putStringSet("playlist_"+labels[y],ids).apply();toast("Added to "+labels[y]);}).show();}
+        }).show();
+    }
+
     private void toggleFavourite(Track t,TextView view){java.util.Set<String> fav=new java.util.HashSet<>(saved.getStringSet("favourites",Collections.<String>emptySet()));if(!fav.add(t.uri.toString()))fav.remove(t.uri.toString());saved.edit().putStringSet("favourites",fav).apply();view.setText(fav.contains(t.uri.toString())?"♥":"♡");}
     private void playAt(int index){
         if(index<0||index>=library.size())return;
