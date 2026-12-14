@@ -212,7 +212,7 @@ private boolean matchesCategory(int i,String category) {
         TextView action=text("OPEN YOUR DAILY MOMENT   ↗",11,0xFFFFD995,true);
         action.setPadding(0,dp(14),0,0); hero.addView(action);
         hero.setOnClickListener(v->{
-            String greeting=(month==11 && day<=26)?"Merry Christmas! Wishing you warmth, joy and beautiful moments.":"Happy New Year! Wishing you fresh beginnings and a wonderful year.";
+            String greeting=(month==11 && day<=26)?"Merry Christmas! Wishing you warmth, joy and beautiful moments.":((month==11 || (month==0 && day<=2))?"Happy New Year! Wishing you fresh beginnings and a wonderful year.":"Make room for what matters. Your next small step starts today.");
             android.speech.tts.TextToSpeech speaker=new android.speech.tts.TextToSpeech(this,status->{
                 if(status==android.speech.tts.TextToSpeech.SUCCESS){speakerSafeSpeak(speaker,greeting);}
             });
