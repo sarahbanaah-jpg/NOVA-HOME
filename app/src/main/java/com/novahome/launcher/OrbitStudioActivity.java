@@ -65,7 +65,7 @@ public class OrbitStudioActivity extends Activity {
         case 9: securityDialog();break;
         case 10: new AlertDialog.Builder(this).setTitle("Live context").setMessage("Use Orbit → SETUP → Accessibility. When enabled, Orbit can read supported on-screen text. You choose when to ask it to read or share context.").setPositiveButton("Accessibility", (d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("Cancel",null).show();break;
         case 11: prompt("Based only on what I tell you, suggest useful next steps. Do not execute anything without my approval.");break;
-        case 12: new AlertDialog.Builder(this).setTitle("Offline mini-brain").setMessage("Available locally: battery status, time, volume, flashlight, brightness, media controls, alarms, timers, app launching, clipboard, Home, Back and accessibility actions. AI answers require internet.");setPositiveButton("OK",null).show();break;
+        case 12: new AlertDialog.Builder(this).setTitle("Offline mini-brain").setMessage("Available locally: battery status, time, volume, flashlight, brightness, media controls, alarms, timers, app launching, clipboard, Home, Back and accessibility actions. AI answers require internet.").setPositiveButton("OK",null).show();break;
         case 13: specialistDialog();break;
         case 14: searchDialog();break;
         case 15: chooseDocument();break;
