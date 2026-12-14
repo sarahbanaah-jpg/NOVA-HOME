@@ -83,6 +83,14 @@ public class LauncherActivity extends Activity {
         progressParams.topMargin = dp(34);
         center.addView(progress, progressParams);
 
+        // A subtle foreground snowfall ties the launch sequence to the festive
+        // home screen; this decorative view never consumes touch input.
+        View splashSnow = createSnowfallOverlay();
+        splashSnow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        splashSnow.setClickable(false);
+        splashSnow.setFocusable(false);
+        splash.addView(splashSnow, new FrameLayout.LayoutParams(-1, -1));
+
         emblem.setScaleX(0.58f);
         emblem.setScaleY(0.58f);
         emblem.setAlpha(0f);
@@ -91,8 +99,8 @@ public class LauncherActivity extends Activity {
         tagline.setAlpha(0f);
         progress.setAlpha(0f);
 
-        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(0.72f)).start();
+        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(1050)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.45f)).start();
         name.animate().alpha(1f).translationY(0f).setStartDelay(360).setDuration(720)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f)).start();
         tagline.animate().alpha(1f).setStartDelay(700).setDuration(620)
@@ -139,7 +147,13 @@ public class LauncherActivity extends Activity {
         root = vertical();
         root.setBackground(isFestivePeriod() ? new ChristmasSnowDrawable() : new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF060812,0xFF10101D}));
         root.setPadding(dp(10), dp(4), dp(10), dp(6));
-        setContentView(root);
+
+        // Keep the complete launcher inside a full-screen host so festive snow can
+        // be drawn above cards without intercepting taps or scroll gestures.
+        FrameLayout shellFrame = new FrameLayout(this);
+        shellFrame.setBackgroundColor(BG);
+        shellFrame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(shellFrame);
         if (isFestivePeriod()) {
             View homeLights = createChristmasLights();
             root.addView(homeLights, new LinearLayout.LayoutParams(-1, dp(42)));
@@ -161,8 +175,8 @@ public class LauncherActivity extends Activity {
         root.addView(movieProgress, new LinearLayout.LayoutParams(-1, dp(3)));
 
         modeChooser = vertical();
-        modeChooser.setGravity(Gravity.CENTER);
-        modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
+        modeChooser.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        modeChooser.setPadding(dp(18), dp(20), dp(18), dp(28));
 
         welcomeLabel = text("Welcome", 22, NexoraTheme.getAccent(this), true);
         welcomeLabel.setGravity(Gravity.CENTER);
@@ -229,12 +243,27 @@ public class LauncherActivity extends Activity {
         lifeShortcut.setOnClickListener(v -> startActivity(new Intent(this, NexoraLifeActivity.class)));
         mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut};
 
-        root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
+        ScrollView homeScroll = new ScrollView(this);
+        homeScroll.setFillViewport(true);
+        homeScroll.setClipToPadding(false);
+        homeScroll.setVerticalScrollBarEnabled(false);
+        homeScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        homeScroll.setSmoothScrollingEnabled(true);
+        homeScroll.addView(modeChooser, new ScrollView.LayoutParams(-1, -2));
+        root.addView(homeScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         movieWebView = new WebView(this);
         movieWebView.setBackgroundColor(Color.BLACK);
         movieWebView.setVisibility(View.GONE);
         root.addView(movieWebView, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        if (isFestivePeriod()) {
+            View snowfall = createSnowfallOverlay();
+            snowfall.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            snowfall.setClickable(false);
+            snowfall.setFocusable(false);
+            shellFrame.addView(snowfall, new FrameLayout.LayoutParams(-1, -1));
+        }
     }
 
     private void applyPersonalization() {
@@ -310,6 +339,72 @@ public class LauncherActivity extends Activity {
         }).show();
     }
 
+
+    /**
+     * Lightweight foreground snowfall. Unlike the background drawable, this
+     * layer remains visible over opaque feature cards while passing all touch
+     * input through to the controls and ScrollView underneath.
+     */
+    private View createSnowfallOverlay() {
+        return new View(this) {
+            private final android.graphics.Paint flakes =
+                    new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final float[] x = new float[30];
+            private final float[] y = new float[30];
+            private final float[] radius = new float[30];
+            private final float[] speed = new float[30];
+            private android.animation.ValueAnimator drift;
+
+            {
+                for (int i = 0; i < x.length; i++) {
+                    x[i] = ((i * 47f) % 997f) / 997f;
+                    y[i] = ((i * 83f) % 991f) / 991f;
+                    radius[i] = 0.8f + (i % 4) * 0.45f;
+                    speed[i] = 0.10f + (i % 5) * 0.035f;
+                }
+                setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            }
+
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                if (drift == null) {
+                    drift = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                    drift.setDuration(18000L);
+                    drift.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                    drift.setInterpolator(new android.view.animation.LinearInterpolator());
+                    drift.addUpdateListener(a -> invalidate());
+                    drift.start();
+                }
+            }
+
+            @Override protected void onDetachedFromWindow() {
+                if (drift != null) {
+                    drift.cancel();
+                    drift = null;
+                }
+                super.onDetachedFromWindow();
+            }
+
+            @Override protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                float w = getWidth(), h = getHeight();
+                if (w <= 0f || h <= 0f) return;
+                float phase = drift == null ? 0f : (float) drift.getAnimatedValue();
+                for (int i = 0; i < x.length; i++) {
+                    float px = x[i] * w
+                            + (float) Math.sin((phase * Math.PI * 2.0) + i * 0.8) * dp(7);
+                    float py = ((y[i] + phase * speed[i] * 18f) % 1.08f) * h;
+                    int alpha = 78 + (i % 5) * 18;
+                    flakes.setColor(android.graphics.Color.argb(alpha, 245, 248, 255));
+                    canvas.drawCircle(px, py, dp(Math.max(1, Math.round(radius[i]))), flakes);
+                    if (i % 4 == 0) {
+                        flakes.setColor(android.graphics.Color.argb(24, 220, 230, 255));
+                        canvas.drawCircle(px, py, dp(5), flakes);
+                    }
+                }
+            }
+        };
+    }
 
     private View createChristmasLights() {
         return new View(this) {
