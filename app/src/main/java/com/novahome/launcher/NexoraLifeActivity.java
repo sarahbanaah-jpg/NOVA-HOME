@@ -83,7 +83,7 @@ public class NexoraLifeActivity extends Activity {
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(18), dp(18), dp(18), dp(34));
-        content.setBackground(new ChristmasSnowDrawable());
+        java.util.Calendar seasonalNow=java.util.Calendar.getInstance();\n        int seasonalMonth=seasonalNow.get(java.util.Calendar.MONTH), seasonalDay=seasonalNow.get(java.util.Calendar.DAY_OF_MONTH);\n        content.setBackground((seasonalMonth==11 || (seasonalMonth==0 && seasonalDay<=2)) ? new ChristmasSnowDrawable() : panel(BG,0xFF171626,0));
         scroll.addView(content);
         setContentView(scroll);
 
