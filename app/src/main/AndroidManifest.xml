@@ -62,7 +62,6 @@
         </provider>
         <activity android:name=".LoginActivity" android:exported="false"/>
         <activity android:name=".NotificationAdminActivity" android:exported="false"/>
-        <activity android:name=".NexoraMessagingService" android:exported="false"/>
         <service android:name=".NexoraMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
         </service>
