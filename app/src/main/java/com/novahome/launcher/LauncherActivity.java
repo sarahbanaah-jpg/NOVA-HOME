@@ -19,7 +19,7 @@ public class LauncherActivity extends Activity {
     private TextView pageTitle, welcomeLabel, versionLabel;
     private TextView[] mainActionButtons;
     private boolean compactAtBuild;
-    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut;\n    private android.speech.tts.TextToSpeech seasonalTts;
+    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut;\n    private android.speech.tts.TextToSpeech seasonalTts;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
