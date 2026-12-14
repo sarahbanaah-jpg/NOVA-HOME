@@ -137,7 +137,13 @@ public class LauncherActivity extends Activity {
         suiteParams.topMargin = dp(10);
         modeChooser.addView(suiteShortcut, suiteParams);
         suiteShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
-        mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut};
+
+        lifeShortcut = primaryAction("✧  NEXORA LIFE");
+        LinearLayout.LayoutParams lifeParams = new LinearLayout.LayoutParams(-1, dp(58));
+        lifeParams.topMargin = dp(10);
+        modeChooser.addView(lifeShortcut, lifeParams);
+        lifeShortcut.setOnClickListener(v -> startActivity(new Intent(this, NexoraLifeActivity.class)));
+        mainActionButtons = new TextView[]{coming, movies, grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut, lifeShortcut};
 
         root.addView(modeChooser, new LinearLayout.LayoutParams(-1, 0, 1));
 
