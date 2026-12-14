@@ -83,6 +83,14 @@ public class LauncherActivity extends Activity {
         progressParams.topMargin = dp(34);
         center.addView(progress, progressParams);
 
+        // A subtle foreground snowfall ties the launch sequence to the festive
+        // home screen; this decorative view never consumes touch input.
+        View splashSnow = createSnowfallOverlay();
+        splashSnow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        splashSnow.setClickable(false);
+        splashSnow.setFocusable(false);
+        splash.addView(splashSnow, new FrameLayout.LayoutParams(-1, -1));
+
         emblem.setScaleX(0.58f);
         emblem.setScaleY(0.58f);
         emblem.setAlpha(0f);
@@ -91,8 +99,8 @@ public class LauncherActivity extends Activity {
         tagline.setAlpha(0f);
         progress.setAlpha(0f);
 
-        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(0.72f)).start();
+        emblem.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(1050)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.45f)).start();
         name.animate().alpha(1f).translationY(0f).setStartDelay(360).setDuration(720)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f)).start();
         tagline.animate().alpha(1f).setStartDelay(700).setDuration(620)
