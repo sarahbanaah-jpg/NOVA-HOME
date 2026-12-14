@@ -5,30 +5,23 @@ import android.content.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import java.util.*;
 
 public class LauncherActivity extends Activity {
-    private static final int BG = 0xFF060812, VIOLET = 0xFF9B78FF, MUTED = 0xFFC9B8A0;
-    private static final int XMAS_RED = 0xFFC43B4A, XMAS_GREEN = 0xFF1F6B4A, XMAS_GOLD = 0xFFE8C56A;
+    private static final int BG = 0xFF060812, MUTED = 0xFFC9B8A0;
+    private static final int XMAS_GOLD = 0xFFE8C56A;
     private UpdateManager updateManager;
     private WebView movieWebView;
     private ProgressBar movieProgress;
     private LinearLayout root, modeChooser;
-    private View movieCustomView;
-    private WebChromeClient.CustomViewCallback movieCustomViewCallback;
-    private int orientationBeforeMovieFullscreen = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-    private static final String MOVIE_URL = "https://freemovieboxhd.com/movie/7899596263451514496?type=movie";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        // Gate: require login if no token
         android.content.SharedPreferences authPrefs = getSharedPreferences("grimy_suite", MODE_PRIVATE);
         if (authPrefs.getString("access_token", "").isEmpty()) {
             startActivity(new Intent(this, LoginActivity.class));
@@ -92,15 +85,21 @@ public class LauncherActivity extends Activity {
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v4.4.0 · Orbit", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v4.5.7 · Grimy Phone teaser", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
         modeChooser.addView(verLabel, vp);
 
+        TextView coming = primaryAction("✨  WHAT'S COMING");
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(62));
+        cp.topMargin = dp(28);
+        modeChooser.addView(coming, cp);
+        coming.setOnClickListener(v -> startActivity(new Intent(this, GrimyPhoneComingActivity.class)));
+
         TextView movies = primaryAction("🎬  WATCH MOVIES");
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
-        mp.topMargin = dp(28);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(58));
+        mp.topMargin = dp(12);
         modeChooser.addView(movies, mp);
         movies.setOnClickListener(v -> showComingSoon());
 
@@ -158,30 +157,31 @@ public class LauncherActivity extends Activity {
         boolean isAdmin = !authPrefs.getString("access_token", "").isEmpty()
                 && "leonelsquare7@gmail.com".equalsIgnoreCase(authPrefs.getString("email", ""));
         String[] items = isAdmin ? new String[] {
-                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
+                "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
                 "About NEXORA", "Notification Admin", "Sign out"
         } : new String[] {
-                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
+                "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
                 "About NEXORA", "Sign out"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
-            else if (which == 1) showComingSoon();
-            else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
-            else if (which == 3) startActivity(new Intent(this, OrbitActivity.class));
-            else if (which == 4 && updateManager != null) updateManager.check(true);
-            else if (which == 5) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 6) startActivity(new Intent(this, GrimyFeaturesActivity.class));
-            else if (which == 7) startActivity(new Intent(this, GrimyShareActivity.class));
-            else if (which == 8) startActivity(new Intent(this, GrimySuiteActivity.class));
-            else if (which == 9) startActivity(new Intent(this, OrbitStudioActivity.class));
-            else if (which == 10) new AlertDialog.Builder(this).setTitle("NEXORA")
-                    .setMessage("NEXORA 4.4.0 — Orbit assistant, GRIMI AI, Share, Suite.")
+            else if (which == 1) startActivity(new Intent(this, GrimyPhoneComingActivity.class));
+            else if (which == 2) showComingSoon();
+            else if (which == 3) startActivity(new Intent(this, GrimiAiActivity.class));
+            else if (which == 4) startActivity(new Intent(this, OrbitActivity.class));
+            else if (which == 5 && updateManager != null) updateManager.check(true);
+            else if (which == 6) startActivity(new Intent(this, DeviceCommunityActivity.class));
+            else if (which == 7) startActivity(new Intent(this, GrimyFeaturesActivity.class));
+            else if (which == 8) startActivity(new Intent(this, GrimyShareActivity.class));
+            else if (which == 9) startActivity(new Intent(this, GrimySuiteActivity.class));
+            else if (which == 10) startActivity(new Intent(this, OrbitStudioActivity.class));
+            else if (which == 11) new AlertDialog.Builder(this).setTitle("NEXORA")
+                    .setMessage("NEXORA 4.5.7 — Grimy Phone teaser, Orbit, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
-            else if (isAdmin && which == 11) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 11) || (isAdmin && which == 12)) {
+            else if (isAdmin && which == 12) startActivity(new Intent(this, NotificationAdminActivity.class));
+            else if ((!isAdmin && which == 12) || (isAdmin && which == 13)) {
                 authPrefs.edit().clear().apply();
                 startActivity(new Intent(this, LoginActivity.class));
                 finish();

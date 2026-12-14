@@ -98,6 +98,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".GrimyPhoneComingActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme"/>
+        <activity
             android:name=".UpdateActivity"
             android:exported="false"
             android:theme="@style/AppTheme"/>
