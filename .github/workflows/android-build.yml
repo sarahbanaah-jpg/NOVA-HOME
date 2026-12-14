@@ -10,7 +10,7 @@ on:
       - '.github/workflows/android-build.yml'
       - 'README.md'
   push:
-    branches: [ main, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign, nova-guard-christmas-ui, kernl-music-integration, grimy-device-community-2.7.4 ]
+    branches: [ main, feature/nexora-3d-music-player, nova-files-replacement, nova-files-2.2.0-mediahub-upgrade, nova-guard-main-redesign, nova-guard-christmas-ui, kernl-music-integration, grimy-device-community-2.7.4 ]
     paths:
       - 'app/**'
       - '*.gradle'
