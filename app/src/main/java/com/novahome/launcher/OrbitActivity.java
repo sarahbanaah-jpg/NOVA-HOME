@@ -1,20 +1,30 @@
 package com.novahome.launcher;
 
 import android.Manifest;
+import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraManager;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -35,16 +45,19 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 public class OrbitActivity extends Activity implements TextToSpeech.OnInitListener {
     private static final String PREF = "orbit_prefs";
-    private static final String KEY_DEVICE = "orbit_device_id";
+    private static final String KEY_API = "xai_api_key";
     private static final String KEY_VOICE = "orbit_voice_out";
-    private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
-    private static final String SUPABASE_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
+    private static final String KEY_HANDS_FREE = "orbit_hands_free";
+    private static final String XAI_URL = "https://api.x.ai/v1/chat/completions";
+    private static final String MODEL = "grok-2-latest";
     private static final int REQ_SPEECH = 7101;
     private static final int REQ_MIC = 7102;
 
@@ -55,73 +68,64 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     private EditText input;
     private TextView sendBtn;
     private TextView micBtn;
+    private TextView statusLine;
     private boolean busy;
     private boolean voiceOut = true;
+    private boolean handsFree = false;
+    private boolean torchOn = false;
     private TextToSpeech tts;
     private boolean ttsReady;
-    private String deviceId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(0xFF060812);
-        getWindow().setNavigationBarColor(0xFF060812);
+        getWindow().setStatusBarColor(0xFF030712);
+        getWindow().setNavigationBarColor(0xFF030712);
         voiceOut = prefs().getBoolean(KEY_VOICE, true);
-        deviceId = prefs().getString(KEY_DEVICE, null);
-        if (deviceId == null || deviceId.trim().isEmpty()) {
-            deviceId = java.util.UUID.randomUUID().toString();
-            prefs().edit().putString(KEY_DEVICE, deviceId).apply();
-        }
+        handsFree = prefs().getBoolean(KEY_HANDS_FREE, false);
         tts = new TextToSpeech(this, this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF060812);
-        root.setPadding(dp(16), dp(36), dp(16), dp(12));
+        root.setBackgroundColor(0xFF030712);
+        root.setPadding(dp(14), dp(32), dp(14), dp(10));
         setContentView(root);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = chip("←", false);
         back.setOnClickListener(v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(dp(10), 0, 0, 0);
-        titles.addView(label("ORBIT", 20, 0xFFE8C56A, true));
-        titles.addView(label("Voice · commands · Grok", 12, 0xFF9A8FA8, false));
+        titles.addView(label("ORBIT", 22, 0xFF5CE1FF, true));
+        titles.addView(label("Jarvis mode · device control", 12, 0xFF7A8BA8, false));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView voiceToggle = chip(voiceOut ? "🔊" : "🔇", false);
-        voiceToggle.setOnClickListener(v -> {
-            voiceOut = !voiceOut;
-            prefs().edit().putBoolean(KEY_VOICE, voiceOut).apply();
-            voiceToggle.setText(voiceOut ? "🔊" : "🔇");
-            toast(voiceOut ? "Voice replies on" : "Voice replies off");
-        });
-        header.addView(voiceToggle, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
+        TextView perms = chip("SETUP", false);
+        perms.setOnClickListener(v -> showPermissionHub());
+        header.addView(perms, new LinearLayout.LayoutParams(dp(64), dp(42)));
         TextView gear = chip("⚙", false);
-        gear.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("ORBIT · AI service")
-                .setMessage("ORBIT uses the secure NEXORA AI service. The provider API key stays on the server and is never stored in this app.")
-                .setPositiveButton("OK", null).show());
-        header.addView(gear, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        gear.setOnClickListener(v -> showKeyDialog());
+        header.addView(gear, new LinearLayout.LayoutParams(dp(42), dp(42)));
         root.addView(header);
+
+        statusLine = label(statusText(), 12, 0xFF5CE1FF, false);
+        statusLine.setPadding(0, dp(8), 0, dp(4));
+        root.addView(statusLine);
 
         HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
         chipsScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
-        chips.setPadding(0, dp(12), 0, dp(4));
+        chips.setPadding(0, dp(8), 0, dp(4));
         String[][] actions = {
-                {"Movies", "open movies"},
-                {"Updates", "check for updates"},
-                {"GRIMI", "open grimi"},
-                {"Share", "open share"},
-                {"Home", "go home"},
-                {"Help", "what can you do"}
+                {"Battery", "battery status"}, {"Torch", "toggle flashlight"},
+                {"Volume+", "volume up"}, {"Mute", "mute volume"},
+                {"WhatsApp", "open whatsapp"}, {"YouTube", "open youtube"},
+                {"Camera", "open camera"}, {"Home", "go home"}, {"Help", "what can you do"}
         };
         for (String[] a : actions) {
             TextView c = chip(a[0], false);
@@ -139,26 +143,25 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         scroll.setFillViewport(true);
         chatLog = new LinearLayout(this);
         chatLog.setOrientation(LinearLayout.VERTICAL);
-        chatLog.setPadding(0, dp(12), 0, dp(12));
+        chatLog.setPadding(0, dp(10), 0, dp(10));
         scroll.addView(chatLog);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        addBubble("Orbit", "Hi — I'm Orbit. Tap the mic to speak, or type. Try: open movies, check updates, open share, or ask me anything.", false);
+        addBubble("Orbit", "Systems online. Open apps, volume, flashlight, battery, Home/Back (Accessibility). Tap SETUP. Ask with Grok.", false);
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, 0);
-
-        micBtn = chip("MIC", false);
-        row.addView(micBtn, new LinearLayout.LayoutParams(dp(52), dp(48)));
+        micBtn = chip("MIC", true);
+        row.addView(micBtn, new LinearLayout.LayoutParams(dp(56), dp(48)));
         micBtn.setOnClickListener(v -> startVoiceInput());
 
         input = new EditText(this);
-        input.setHint("Message Orbit…");
-        input.setHintTextColor(0xFF6E6578);
+        input.setHint("Command or question…");
+        input.setHintTextColor(0xFF5A6A80);
         input.setTextColor(Color.WHITE);
         input.setTextSize(15);
-        input.setBackground(rounded(0xFF151321, 0x33E8C56A, 18));
+        input.setBackground(rounded(0xFF0C1220, 0x445CE1FF, 18));
         input.setPadding(dp(14), dp(12), dp(14), dp(12));
         input.setMaxLines(4);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -177,21 +180,36 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         row.addView(sendBtn, sp);
         sendBtn.setOnClickListener(v -> send());
         root.addView(row);
-
+        if (apiKey().isEmpty()) main.postDelayed(this::showKeyDialog, 600);
     }
 
-    @Override
-    public void onInit(int status) {
+    private String statusText() {
+        return "● " + (OrbitAccessibilityService.isConnected() ? "Phone control ON" : "Phone control OFF")
+                + (handsFree ? " · hands-free" : "");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (statusLine != null) statusLine.setText(statusText());
+    }
+
+    @Override public void onInit(int status) {
         ttsReady = status == TextToSpeech.SUCCESS;
         if (ttsReady && tts != null) {
             tts.setLanguage(Locale.getDefault());
-            tts.setSpeechRate(1.02f);
+            tts.setSpeechRate(1.05f);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) {}
+                @Override public void onError(String utteranceId) {}
+                @Override public void onDone(String utteranceId) {
+                    if (handsFree) main.postDelayed(() -> startVoiceInput(), 400);
+                }
+            });
         }
     }
 
     private void startVoiceInput() {
-        if (Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
         }
@@ -199,32 +217,22 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Orbit…");
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Listening…");
             startActivityForResult(intent, REQ_SPEECH);
-        } catch (Exception e) {
-            toast("Speech recognition not available on this device.");
-        }
+        } catch (Exception e) { toast("Speech recognition not available."); }
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_MIC && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startVoiceInput();
-        } else if (requestCode == REQ_MIC) {
-            toast("Microphone permission is needed for voice.");
-        }
+        if (requestCode == REQ_MIC && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startVoiceInput();
+        else if (requestCode == REQ_MIC) toast("Microphone permission needed.");
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_SPEECH && resultCode == RESULT_OK && data != null) {
             ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (results != null && !results.isEmpty()) {
-                input.setText(results.get(0));
-                send();
-            }
+            if (results != null && !results.isEmpty()) { input.setText(results.get(0)); send(); }
         }
     }
 
@@ -232,83 +240,155 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         if (busy) return;
         String text = input.getText() == null ? "" : input.getText().toString().trim();
         if (text.isEmpty()) return;
-
-        String handled = tryLocalCommand(text);
+        String cleaned = text.replaceAll("(?i)^(hey\\s+)?(orbit|jarvis|ok\\s+orbit)[,\\s]*", "").trim();
+        if (cleaned.isEmpty()) cleaned = text;
+        String handled = tryLocalCommand(cleaned);
         if (handled != null) {
-            input.setText("");
-            addBubble("You", text, true);
-            addBubble("Orbit", handled, false);
-            speak(handled);
-            return;
+            input.setText(""); addBubble("You", text, true); addBubble("Orbit", handled, false); speak(handled); return;
         }
-
-        input.setText("");
-        addBubble("You", text, true);
-        history.add(new String[]{"user", text});
-        busy = true;
-        sendBtn.setAlpha(0.5f);
-        micBtn.setAlpha(0.5f);
-        TextView thinking = addBubble("Orbit", "Thinking…", false);
-
+        String key = apiKey();
+        if (key.isEmpty()) { toast("Add Grok API key in ⚙"); showKeyDialog(); return; }
+        input.setText(""); addBubble("You", text, true); history.add(new String[]{"user", cleaned});
+        busy = true; sendBtn.setAlpha(0.5f); micBtn.setAlpha(0.5f);
+        TextView thinking = addBubble("Orbit", "Working…", false);
         new Thread(() -> {
             try {
-                String reply = callOrbitService();
+                String reply = callGrok(key);
                 history.add(new String[]{"assistant", reply});
-                main.post(() -> {
-                    thinking.setText(reply);
-                    busy = false;
-                    sendBtn.setAlpha(1f);
-                    micBtn.setAlpha(1f);
-                    scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-                    speak(reply);
-                });
+                main.post(() -> { thinking.setText(reply); busy = false; sendBtn.setAlpha(1f); micBtn.setAlpha(1f);
+                    scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); speak(reply); });
             } catch (Exception e) {
                 String msg = e.getMessage() == null ? "Request failed" : e.getMessage();
-                main.post(() -> {
-                    thinking.setText("Sorry — " + msg);
-                    busy = false;
-                    sendBtn.setAlpha(1f);
-                    micBtn.setAlpha(1f);
-                });
+                main.post(() -> { thinking.setText("Sorry — " + msg); busy = false; sendBtn.setAlpha(1f); micBtn.setAlpha(1f); });
             }
         }, "orbit-chat").start();
     }
 
     private String tryLocalCommand(String text) {
         String lower = text.toLowerCase(Locale.ROOT).trim();
-        if (containsAny(lower, "what can you do", "help", "commands", "what do you do"))
-            return "I can open Movies, Updates, GRIMI AI, Share, Suite, or Home. Tap MIC to talk. Ask general questions with Grok.";
-        if (containsAny(lower, "open movie", "watch movie", "movies", "play movie")) {
-            main.postDelayed(() -> startActivity(new Intent(this, LauncherActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)), 400);
-            return "Opening Movies…";
+        if (containsAny(lower, "what can you do", "help", "commands"))
+            return "Open apps, volume, flashlight, battery, time, search, Home/Back (SETUP), and Grok answers.";
+        if (containsAny(lower, "hands free", "hands-free")) {
+            handsFree = !handsFree; prefs().edit().putBoolean(KEY_HANDS_FREE, handsFree).apply();
+            if (statusLine != null) statusLine.setText(statusText());
+            return handsFree ? "Hands-free on." : "Hands-free off.";
         }
-        if (containsAny(lower, "check update", "check for update", "app update", "update the app")) {
-            main.postDelayed(() -> startActivity(new Intent(this, LauncherActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)), 400);
-            return "Taking you home — tap Check for updates there.";
+        if (containsAny(lower, "stop talking", "be quiet", "mute voice")) {
+            voiceOut = false; handsFree = false;
+            prefs().edit().putBoolean(KEY_VOICE, false).putBoolean(KEY_HANDS_FREE, false).apply();
+            if (tts != null) tts.stop(); return "Voice off.";
         }
-        if (containsAny(lower, "open grimi", "grimi ai", "grimi assistant")) {
-            try { startActivity(new Intent(this, GrimiAiActivity.class)); return "Opening GRIMI AI…"; }
-            catch (Exception e) { return "GRIMI AI isn't available on this build."; }
+        if (containsAny(lower, "battery")) return batteryStatus();
+        if (containsAny(lower, "what time", "current time"))
+            return "It's " + new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date()) + ".";
+        if (containsAny(lower, "volume up", "louder")) { adjustVolume(AudioManager.ADJUST_RAISE); return "Volume up."; }
+        if (containsAny(lower, "volume down", "quieter")) { adjustVolume(AudioManager.ADJUST_LOWER); return "Volume down."; }
+        if (containsAny(lower, "mute") && !lower.contains("unmute")) { adjustVolume(AudioManager.ADJUST_MUTE); return "Muted."; }
+        if (containsAny(lower, "flashlight", "torch")) {
+            boolean on = lower.contains("off") ? false : lower.contains("on") ? true : !torchOn;
+            if (setTorch(on)) { torchOn = on; return on ? "Flashlight on." : "Flashlight off."; }
+            return "Could not control flashlight.";
         }
-        if (containsAny(lower, "open share", "grimy share", "share app")) {
-            try { startActivity(new Intent(this, GrimyShareActivity.class)); return "Opening GRIMY Share…"; }
-            catch (Exception e) { return "Share isn't available on this build."; }
+        if (containsAny(lower, "go home", "home screen")) {
+            if (OrbitAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_HOME)) return "Home.";
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return "Home.";
         }
-        if (containsAny(lower, "open suite", "grimy suite")) {
-            try { startActivity(new Intent(this, GrimySuiteActivity.class)); return "Opening GRIMY Suite…"; }
-            catch (Exception e) { return "Suite isn't available on this build."; }
+        if (containsAny(lower, "go back", "press back")) {
+            if (OrbitAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_BACK)) return "Back.";
+            return "Enable Phone Control in SETUP.";
         }
-        if (containsAny(lower, "go home", "open home", "main screen")) {
-            startActivity(new Intent(this, LauncherActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
-            return "Back to home.";
+        if (containsAny(lower, "recent apps", "recents")) {
+            if (OrbitAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_RECENTS)) return "Recents.";
+            return "Enable Phone Control in SETUP.";
         }
-        if (containsAny(lower, "stop talking", "be quiet", "mute")) {
-            voiceOut = false;
-            prefs().edit().putBoolean(KEY_VOICE, false).apply();
-            if (tts != null) tts.stop();
-            return "Voice replies off.";
+        if (containsAny(lower, "open settings")) { startActivity(new Intent(Settings.ACTION_SETTINGS)); return "Opening Settings."; }
+        if (containsAny(lower, "open camera")) {
+            try { startActivity(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)); return "Opening Camera."; }
+            catch (Exception e) { String r = openAppByName("camera"); if (r != null) return r; }
+        }
+        if (lower.startsWith("open ") || lower.startsWith("launch ")) {
+            String name = lower.replaceFirst("^(open|launch)\\s+", "").trim();
+            String r = openAppByName(name); if (r != null) return r;
+        }
+        if (containsAny(lower, "whatsapp")) { String r = openAppByName("whatsapp"); if (r != null) return r; }
+        if (containsAny(lower, "youtube")) { String r = openAppByName("youtube"); if (r != null) return r; }
+        if (lower.startsWith("search ") || lower.startsWith("google ")) {
+            String q = lower.replaceFirst("^(search|google)\\s+", "").trim();
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))));
+            return "Searching for " + q + ".";
+        }
+        if (containsAny(lower, "phone control", "enable accessibility")) {
+            openAccessibilitySettings(); return "Turn on Orbit in Accessibility settings.";
         }
         return null;
+    }
+
+    private String batteryStatus() {
+        try {
+            BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
+            int pct = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : -1;
+            Intent bat = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int status = bat != null ? bat.getIntExtra(BatteryManager.EXTRA_STATUS, -1) : -1;
+            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+            if (pct < 0) return "Battery unavailable.";
+            return "Battery is at " + pct + "%" + (charging ? " and charging." : ".");
+        } catch (Exception e) { return "Could not read battery."; }
+    }
+
+    private void adjustVolume(int direction) {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+    }
+
+    private boolean setTorch(boolean on) {
+        try {
+            CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+            if (cm == null) return false;
+            for (String id : cm.getCameraIdList()) {
+                try { cm.setTorchMode(id, on); return true; } catch (CameraAccessException ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private String openAppByName(String name) {
+        if (name == null || name.isEmpty()) return null;
+        name = name.toLowerCase(Locale.ROOT).replace("app", "").trim();
+        String[][] aliases = {
+                {"whatsapp", "com.whatsapp"}, {"youtube", "com.google.android.youtube"},
+                {"chrome", "com.android.chrome"}, {"instagram", "com.instagram.android"},
+                {"tiktok", "com.zhiliaoapp.musically"}, {"telegram", "org.telegram.messenger"},
+                {"gmail", "com.google.android.gm"}, {"maps", "com.google.android.apps.maps"},
+                {"spotify", "com.spotify.music"}, {"camera", "com.android.camera"},
+                {"settings", "com.android.settings"}, {"facebook", "com.facebook.katana"}
+        };
+        PackageManager pm = getPackageManager();
+        for (String[] a : aliases) {
+            if (name.contains(a[0]) || a[0].contains(name)) {
+                Intent launch = pm.getLaunchIntentForPackage(a[1]);
+                if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); return "Opening " + a[0] + "."; }
+            }
+        }
+        Intent main = new Intent(Intent.ACTION_MAIN, null);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
+        ResolveInfo best = null;
+        for (ResolveInfo ri : list) {
+            CharSequence label = ri.loadLabel(pm);
+            if (label == null) continue;
+            String l = label.toString().toLowerCase(Locale.ROOT);
+            if (l.equals(name) || l.contains(name) || name.contains(l)) { best = ri; if (l.equals(name)) break; }
+        }
+        if (best != null) {
+            Intent launch = new Intent(Intent.ACTION_MAIN);
+            launch.addCategory(Intent.CATEGORY_LAUNCHER);
+            launch.setComponent(new ComponentName(best.activityInfo.packageName, best.activityInfo.name));
+            launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            return "Opening " + best.loadLabel(pm) + ".";
+        }
+        return "Couldn't find app \"" + name + "\".";
     }
 
     private static boolean containsAny(String hay, String... needles) {
@@ -318,107 +398,122 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
 
     private void speak(String text) {
         if (!voiceOut || !ttsReady || tts == null || text == null) return;
-        String say = text.length() > 280 ? text.substring(0, 277) + "…" : text;
+        String say = text.length() > 320 ? text.substring(0, 317) + "…" : text;
         tts.speak(say, TextToSpeech.QUEUE_FLUSH, null, "orbit-reply");
     }
 
-    private String callOrbitService() throws Exception {
-        HttpURLConnection c = null;
-        try {
-            URL endpoint = new URL(SUPABASE_URL + "/functions/v1/grimi-ai");
-            c = (HttpURLConnection) endpoint.openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(60000);
-            c.setRequestMethod("POST");
-            c.setDoOutput(true);
-            c.setUseCaches(false);
-            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("apikey", SUPABASE_KEY);
-            JSONObject body = new JSONObject();
-            body.put("device_id", deviceId);
-            body.put("assistant", "orbit");
-            JSONArray outgoing = new JSONArray();
-            int start = Math.max(0, history.size() - 12);
-            for (int i = start; i < history.size(); i++) {
-                String[] item = history.get(i);
-                outgoing.put(new JSONObject().put("role", item[0]).put("content",
-                        item[1].length() > 4000 ? item[1].substring(0, 4000) : item[1]));
-            }
-            body.put("messages", outgoing);
-            try (OutputStream os = c.getOutputStream()) {
-                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-                os.flush();
-            }
-            int code = c.getResponseCode();
-            java.io.InputStream stream = (code >= 200 && code < 300)
-                    ? c.getInputStream() : c.getErrorStream();
-            if (stream == null) throw new Exception("AI service returned an empty response (HTTP " + code + ").");
-            StringBuilder raw = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) raw.append(line);
-            }
-            JSONObject result = new JSONObject(raw.toString());
-            if (code < 200 || code >= 300) {
-                throw new Exception(result.optString("error", "AI service error (" + code + ")."));
-            }
-            String answer = result.optString("answer", "").trim();
-            if (answer.isEmpty()) throw new Exception("ORBIT received an empty AI response. Please try again.");
-            return answer;
-        } finally {
-            if (c != null) c.disconnect();
+    private String callGrok(String key) throws Exception {
+        JSONArray messages = new JSONArray();
+        messages.put(new JSONObject().put("role", "system").put("content",
+                "You are Orbit, a Jarvis-style AI in the NEXORA Android app. Be brief, polite, efficient."));
+        int start = Math.max(0, history.size() - 10);
+        for (int i = start; i < history.size(); i++) {
+            String[] h = history.get(i);
+            messages.put(new JSONObject().put("role", h[0]).put("content", h[1]));
         }
+        JSONObject body = new JSONObject().put("model", MODEL).put("messages", messages).put("temperature", 0.7);
+        HttpURLConnection c = (HttpURLConnection) new URL(XAI_URL).openConnection();
+        c.setConnectTimeout(20000); c.setReadTimeout(60000);
+        c.setRequestMethod("POST"); c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + key);
+        c.setRequestProperty("User-Agent", "NEXORA-Orbit/4.5");
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        try (OutputStream os = c.getOutputStream()) { os.write(payload); }
+        int code = c.getResponseCode();
+        BufferedReader reader = new BufferedReader(new InputStreamReader(
+                code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream(), StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder(); String line;
+        while ((line = reader.readLine()) != null) sb.append(line); reader.close();
+        if (code < 200 || code >= 300) {
+            if (code == 401 || code == 403) throw new Exception("API key rejected.");
+            if (code == 429) throw new Exception("Rate limit.");
+            throw new Exception("Orbit error (" + code + ")");
+        }
+        JSONObject res = new JSONObject(sb.toString());
+        JSONArray choices = res.optJSONArray("choices");
+        if (choices == null || choices.length() == 0) throw new Exception("Empty reply");
+        return choices.getJSONObject(0).getJSONObject("message").optString("content", "").trim();
+    }
+
+    private void showPermissionHub() {
+        boolean mic = Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        boolean a11y = OrbitAccessibilityService.isConnected();
+        boolean overlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        String msg = "Permissions:\n\n" + (mic ? "✓" : "○") + " Microphone\n"
+                + (a11y ? "✓" : "○") + " Accessibility (Home/Back)\n"
+                + (overlay ? "✓" : "○") + " Overlay\n\nTurn Orbit on in system settings.";
+        new AlertDialog.Builder(this).setTitle("Orbit · SETUP").setMessage(msg)
+                .setPositiveButton("Mic", (d, w) -> {
+                    if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                })
+                .setNeutralButton("Accessibility", (d, w) -> openAccessibilitySettings())
+                .setNegativeButton("Overlay", (d, w) -> openOverlaySettings()).show();
+    }
+
+    private void openAccessibilitySettings() {
+        try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+        catch (Exception e) { toast("Settings → Accessibility → Orbit"); }
+    }
+
+    private void openOverlaySettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= 23)
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) { toast("Settings → Display over other apps"); }
+    }
+
+    private void showKeyDialog() {
+        final EditText field = new EditText(this);
+        field.setHint("xAI API key"); field.setTextColor(Color.WHITE); field.setHintTextColor(0xFF5A6A80);
+        field.setBackgroundColor(0xFF0C1220); field.setPadding(dp(14), dp(12), dp(14), dp(12));
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        String existing = apiKey(); if (!existing.isEmpty()) field.setText(existing);
+        new AlertDialog.Builder(this).setTitle("Orbit · API key").setMessage("Stored only on this phone.").setView(field)
+                .setPositiveButton("Save", (d, w) -> {
+                    String k = field.getText() == null ? "" : field.getText().toString().trim();
+                    prefs().edit().putString(KEY_API, k).apply(); toast(k.isEmpty() ? "Key cleared" : "Key saved");
+                }).setNegativeButton("Cancel", null)
+                .setNeutralButton("Clear", (d, w) -> { prefs().edit().remove(KEY_API).apply(); toast("Cleared"); }).show();
     }
 
     private TextView addBubble(String who, String text, boolean mine) {
         LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(0, dp(6), 0, dp(6));
+        wrap.setOrientation(LinearLayout.VERTICAL); wrap.setPadding(0, dp(6), 0, dp(6));
         wrap.setGravity(mine ? Gravity.END : Gravity.START);
-        TextView whoTv = label(who, 11, mine ? 0xFF9B78FF : 0xFFE8C56A, true);
-        whoTv.setPadding(dp(4), 0, dp(4), dp(2));
-        wrap.addView(whoTv);
-        TextView bubble = label(text, 14, 0xFFF5F0FA, false);
+        TextView whoTv = label(who, 11, mine ? 0xFF9B78FF : 0xFF5CE1FF, true);
+        whoTv.setPadding(dp(4), 0, dp(4), dp(2)); wrap.addView(whoTv);
+        TextView bubble = label(text, 14, 0xFFE8EEF8, false);
         bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(mine ? 0xFF2A1F3D : 0xFF151321);
-        bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(1), mine ? 0x449B78FF : 0x44E8C56A);
-        bubble.setBackground(bg);
+        bg.setColor(mine ? 0xFF1A1530 : 0xFF0C1220); bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), mine ? 0x559B78FF : 0x555CE1FF); bubble.setBackground(bg);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-        bp.setMargins(mine ? dp(40) : 0, 0, mine ? 0 : dp(40), 0);
-        wrap.addView(bubble, bp);
-        chatLog.addView(wrap);
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-        return bubble;
+        bp.setMargins(mine ? dp(36) : 0, 0, mine ? 0 : dp(36), 0);
+        wrap.addView(bubble, bp); chatLog.addView(wrap);
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); return bubble;
     }
 
     private SharedPreferences prefs() { return getSharedPreferences(PREF, MODE_PRIVATE); }
+    private String apiKey() { String k = prefs().getString(KEY_API, ""); return k == null ? "" : k.trim(); }
     private TextView label(String s, float size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        if (bold) t.setTypeface(null, Typeface.BOLD);
-        return t;
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        if (bold) t.setTypeface(null, Typeface.BOLD); return t;
     }
     private TextView chip(String s, boolean primary) {
-        TextView t = label(s, 13, primary ? 0xFF1A1208 : Color.WHITE, true);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(rounded(primary ? 0xFFE8C56A : 0xFF151321, 0x55E8C56A, 14));
-        t.setClickable(true); t.setFocusable(true);
-        return t;
+        TextView t = label(s, 13, primary ? 0xFF031018 : Color.WHITE, true);
+        t.setGravity(Gravity.CENTER); t.setBackground(rounded(primary ? 0xFF5CE1FF : 0xFF0C1220, 0x665CE1FF, 14));
+        t.setClickable(true); t.setFocusable(true); return t;
     }
     private GradientDrawable rounded(int fill, int stroke, int radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill); g.setCornerRadius(dp(radiusDp)); g.setStroke(dp(1), stroke);
-        return g;
+        GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(radiusDp)); g.setStroke(dp(1), stroke); return g;
     }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
-    @Override
-    protected void onDestroy() {
+    @Override protected void onDestroy() {
         if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+        if (torchOn) setTorch(false);
         super.onDestroy();
     }
 }
