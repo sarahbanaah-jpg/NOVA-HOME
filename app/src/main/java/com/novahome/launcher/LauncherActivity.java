@@ -356,10 +356,10 @@ public class LauncherActivity extends Activity {
                     paint.setAlpha(45);
                     canvas.drawCircle(x, y + dp(10), dp(9), paint);
                     paint.setAlpha(Math.max(125, Math.min(255, (int)(255f * pulse))));
-                    canvas.drawCircle(x, y + dp(10), dp(4.2f), paint);
+                    canvas.drawCircle(x, y + dp(10), dp(4), paint);
                     paint.setColor(0xCCFFFFFF);
                     paint.setAlpha((int)(105f * pulse));
-                    canvas.drawCircle(x - dp(1.2f), y + dp(8.5f), dp(1.1f), paint);
+                    canvas.drawCircle(x - dp(1), y + dp(8), dp(1.1f), paint);
                 }
             }
         };
