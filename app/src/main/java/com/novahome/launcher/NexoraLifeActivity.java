@@ -40,7 +40,10 @@ public class NexoraLifeActivity extends Activity {
         "Fitness & Movement Log", "Music Discovery Journal", "Event Planner",
         "Skill Builder", "Science Lab Notebook", "Budget & Savings Planner",
         "Personal Projects Board", "Revision & Exam Tracker", "Volunteer & Community Log",
-        "Healthy Boundaries Guide", "Emergency Plan"
+        "Healthy Boundaries Guide", "Emergency Plan",
+        "Daily Routine Builder", "Assignment Breakdown", "Exam Countdown", "Creative Prompt Deck",
+        "Celebration & Gift Planner", "Chore Planner", "Pet Care Log", "Personal Wins Timeline",
+        "Outfit Planner", "Digital Declutter Checklist"
     };
     private final String[] hints = {
         "Write a private journal entry", "Record how today feels", "Add a habit you want to build",
@@ -69,7 +72,17 @@ public class NexoraLifeActivity extends Activity {
         "Track exam dates, topics to revise and practice results",
         "Record volunteering ideas, hours and community impact",
         "Write boundaries, warning signs and ways to ask a trusted person for help",
-        "Write a plan with trusted contacts and local emergency information"
+        "Write a plan with trusted contacts and local emergency information",
+        "Build a morning, after-school or evening routine with realistic steps",
+        "Break a large assignment into smaller tasks and due dates",
+        "Track exam dates and make a simple countdown and revision plan",
+        "Save a creative prompt for drawing, writing, photography or music",
+        "Plan a celebration, thoughtful gift idea and safe budget",
+        "Organize shared chores, responsibilities and completion notes",
+        "Keep simple reminders for pet feeding, walks and care appointments",
+        "Save personal achievements, kind moments and milestones",
+        "Plan outfits for occasions and save combinations you like",
+        "Make a checklist for tidying files, apps and digital spaces"
     };
     private LinearLayout content;
 
