@@ -10,11 +10,6 @@ import android.os.*;
 import android.view.*;
 import android.webkit.*;
 import android.widget.*;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.firestore.FirebaseFirestore;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.*;
 
 public class LauncherActivity extends Activity {
@@ -22,26 +17,26 @@ public class LauncherActivity extends Activity {
     private static final int XMAS_RED = 0xFFC43B4A, XMAS_GREEN = 0xFF1F6B4A, XMAS_GOLD = 0xFFE8C56A;
     private UpdateManager updateManager;
     private WebView movieWebView;
-    private String currentBrowserUrl = "";
     private ProgressBar movieProgress;
     private LinearLayout root, modeChooser;
     private View movieCustomView;
     private WebChromeClient.CustomViewCallback movieCustomViewCallback;
     private int orientationBeforeMovieFullscreen = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-    
-    
+    private static final String MOVIE_URL = "https://freemovieboxhd.com/movie/7899596263451514496?type=movie";
+    private static final String AI_SITE_URL = "https://www.nuancelabs.ai/";
+    private static final String AI_ACCESS_KEY = "2120212";
+    private static final String AI_WHATSAPP_URL = "https://wa.me/254702678294?text=Hello%2C%20I%20would%20like%20to%20request%20the%20GRIMY%20MOVIES%20AI%20access%20key.";
+    private boolean aiAccessGranted = false;
+    private String currentBrowserUrl = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        // App access is open. Supabase authentication is optional and is only
-        // requested inside GRIMY CONNECT for account-based social/cloud features.
         initializeMainApp();
     }
 
     private void initializeMainApp() {
-        registerPushToken();
         UpdateWorkScheduler.schedule(getApplicationContext());
         try { DeviceCommunityActivity.registerIfDue(getApplicationContext()); } catch (Exception ignored) {}
         buildShell();
@@ -57,27 +52,7 @@ public class LauncherActivity extends Activity {
         }
         showModeChooser();
         updateManager.showWhatsNewIfNeeded();
-        handleNotificationTarget(getIntent());
         new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(false), 1200);
-    }
-
-    private void registerPushToken() {
-        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> NexoraMessagingService.register(token));
-    }
-
-    @Override protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleNotificationTarget(intent);
-    }
-
-    private void handleNotificationTarget(Intent intent) {
-        if (intent == null) return;
-        String target = intent.getStringExtra("target");
-        if (target == null) target = intent.getStringExtra("notification_target");
-        if ("updates".equalsIgnoreCase(target) && updateManager != null) {
-            new Handler(Looper.getMainLooper()).postDelayed(() -> updateManager.check(true), 350);
-        }
     }
 
     private void buildShell() {
@@ -89,7 +64,7 @@ public class LauncherActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setPadding(dp(8), dp(4), dp(4), dp(8));
-        TextView pageTitle = text("NEXORA", 20, XMAS_GOLD, true);
+        TextView pageTitle = text("GRIMY MOVIES", 20, XMAS_GOLD, true);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView menu = action("⋮");
         toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(46)));
@@ -105,17 +80,17 @@ public class LauncherActivity extends Activity {
         modeChooser.setGravity(Gravity.CENTER);
         modeChooser.setPadding(dp(18), dp(20), dp(18), dp(20));
 
-        TextView welcome = text("WELCOME TO NEXORA", 22, XMAS_GOLD, true);
+        TextView welcome = text("🎄  MERRY CHRISTMAS  🎄", 22, XMAS_GOLD, true);
         welcome.setGravity(Gravity.CENTER);
         modeChooser.addView(welcome);
 
-        TextView intro = text("Your digital world. One home.", 13, MUTED, false);
+        TextView intro = text("A premium winter night · pick your moment", 13, MUTED, false);
         intro.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(8);
         modeChooser.addView(intro, ip);
 
-        TextView verLabel = text("v4.0.0 · NEXORA", 12, XMAS_GOLD, false);
+        TextView verLabel = text("v4.4.0 · Orbit", 12, XMAS_GOLD, false);
         verLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
@@ -125,13 +100,19 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(62));
         mp.topMargin = dp(28);
         modeChooser.addView(movies, mp);
-        movies.setOnClickListener(v -> showComingSoon());
+        movies.setOnClickListener(v -> openMovieMode());
 
         TextView grimi = primaryAction("✦  GRIMI AI ASSISTANT");
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(58));
         gp.topMargin = dp(12);
         modeChooser.addView(grimi, gp);
         grimi.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
+
+        TextView orbitBtn = primaryAction("◈  ORBIT ASSISTANT");
+        LinearLayout.LayoutParams orbitLp = new LinearLayout.LayoutParams(-1, dp(58));
+        orbitLp.topMargin = dp(12);
+        modeChooser.addView(orbitBtn, orbitLp);
+        orbitBtn.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
 
         TextView updates = action("🎁  CHECK FOR UPDATES");
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(54));
@@ -140,14 +121,14 @@ public class LauncherActivity extends Activity {
         updates.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
         TextView share = action("↗  GRIMY SHARE");
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(50));
-        sp.topMargin = dp(12);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(54));
+        sp.topMargin = dp(10);
         modeChooser.addView(share, sp);
         share.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
 
         TextView suite = action("✦  GRIMY SUITE");
-        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(50));
-        suiteParams.topMargin = dp(12);
+        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(54));
+        suiteParams.topMargin = dp(10);
         modeChooser.addView(suite, suiteParams);
         suite.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
 
@@ -225,8 +206,7 @@ public class LauncherActivity extends Activity {
         String s = uri.toString();
         if (s.startsWith("http://") || s.startsWith("https://")) return false;
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, uri);
-            startActivity(i);
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
             return true;
         } catch (Exception e) {
             return true;
@@ -242,51 +222,37 @@ public class LauncherActivity extends Activity {
     }
 
     private void openMovieMode() {
-        showComingSoon();
-    }
-
-    private void showComingSoon() {
-        new AlertDialog.Builder(this)
-                .setTitle("Watch Movies")
-                .setMessage("Coming Soon\n\nWe are preparing the movie experience. GRIMI AI Assistant remains available in the meantime.")
-                .setPositiveButton("OK", null)
-                .show();
+        if (modeChooser != null) modeChooser.setVisibility(View.GONE);
+        movieWebView.setVisibility(View.VISIBLE);
+        movieWebView.loadUrl(MOVIE_URL);
     }
 
     private void showMenu() {
-        android.content.SharedPreferences authPrefs = getSharedPreferences("grimy_suite", MODE_PRIVATE);
-        boolean isAdmin = !authPrefs.getString("access_token", "").isEmpty()
-                && "leonelsquare7@gmail.com".equalsIgnoreCase(authPrefs.getString("email", ""));
-        String[] items = isAdmin ? new String[] {
-                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
-                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
-                "About NEXORA", "Notification Admin", "Sign out"
-        } : new String[] {
-                "Home", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Check for app updates",
-                "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE",
-                "About NEXORA", "Sign out"
+        String[] items = {
+                "Home",
+                "Watch movies",
+                "GRIMI AI",
+                "Orbit assistant",
+                "Check for updates",
+                "GRIMY Share",
+                "GRIMY Suite",
+                "About"
         };
-        new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
+        new AlertDialog.Builder(this).setTitle("GRIMY MOVIES").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
-            else if (which == 1) showComingSoon();
+            else if (which == 1) openMovieMode();
             else if (which == 2) startActivity(new Intent(this, GrimiAiActivity.class));
-            else if (which == 3 && updateManager != null) updateManager.check(true);
-            else if (which == 4) startActivity(new Intent(this, DeviceCommunityActivity.class));
-            else if (which == 5) startActivity(new Intent(this, GrimyFeaturesActivity.class));
-            else if (which == 6) startActivity(new Intent(this, GrimyShareActivity.class));
-            else if (which == 7) startActivity(new Intent(this, GrimySuiteActivity.class));
-            else if (which == 8) new AlertDialog.Builder(this).setTitle("NEXORA")
-                    .setMessage("NEXORA 4.2.0\n\nYour digital world in one app.\nIn-app updates remain available.")
+            else if (which == 3) startActivity(new Intent(this, OrbitActivity.class));
+            else if (which == 4 && updateManager != null) updateManager.check(true);
+            else if (which == 5) startActivity(new Intent(this, GrimyShareActivity.class));
+            else if (which == 6) startActivity(new Intent(this, GrimySuiteActivity.class));
+            else if (which == 7) new AlertDialog.Builder(this)
+                    .setTitle("GRIMY MOVIES")
+                    .setMessage("GRIMY MOVIES 4.4.0\n\nMovies, GRIMI AI, Orbit assistant, Share and Suite.\nIn-app updates without opening a browser.")
                     .setPositiveButton("OK", null).show();
-            else if (isAdmin && which == 9) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 9) || (isAdmin && which == 10)) {
-                FirebaseAuth.getInstance().signOut();
-                getSharedPreferences("grimy_suite", MODE_PRIVATE).edit().clear().apply();
-                startActivity(new Intent(this, LoginActivity.class));
-                finish();
-            }
         }).show();
     }
+
     private LinearLayout vertical() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -344,10 +310,7 @@ public class LauncherActivity extends Activity {
             return;
         }
         if (movieWebView != null && movieWebView.getVisibility() == View.VISIBLE) {
-            if (movieWebView.canGoBack()) {
-                movieWebView.goBack();
-                return;
-            }
+            if (movieWebView.canGoBack()) { movieWebView.goBack(); return; }
             showModeChooser();
             return;
         }
