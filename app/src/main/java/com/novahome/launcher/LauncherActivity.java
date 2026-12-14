@@ -19,7 +19,7 @@ public class LauncherActivity extends Activity {
     private TextView pageTitle, welcomeLabel, versionLabel;
     private TextView[] mainActionButtons;
     private boolean compactAtBuild;
-    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut;
+    private TextView grimiShortcut, orbitShortcut, updatesShortcut, shareShortcut, suiteShortcut;\n    private android.speech.tts.TextToSpeech seasonalTts;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -57,7 +57,7 @@ public class LauncherActivity extends Activity {
     private void buildShell() {
         compactAtBuild = NexoraTheme.isCompact(this);
         root = vertical();
-        root.setBackground(new ChristmasSnowDrawable());
+        root.setBackground(isFestivePeriod() ? new ChristmasSnowDrawable() : new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF060812,0xFF10101D}));
         root.setPadding(dp(10), dp(10), dp(10), dp(6));
         setContentView(root);
 
@@ -221,7 +221,86 @@ public class LauncherActivity extends Activity {
     }
 
 
-    private String getVersionName() {
+private boolean isFestivePeriod() {
+        java.util.Calendar c=java.util.Calendar.getInstance();
+        int m=c.get(java.util.Calendar.MONTH), d=c.get(java.util.Calendar.DAY_OF_MONTH);
+        return m==11 || (m==0 && d<=2);
+    }
+
+    private int seasonalKind() {
+        java.util.Calendar c=java.util.Calendar.getInstance();
+        int m=c.get(java.util.Calendar.MONTH), d=c.get(java.util.Calendar.DAY_OF_MONTH);
+        if(m==11 && d<=26) return 1;
+        if((m==11 && d>=27) || (m==0 && d<=2)) return 2;
+        return 0;
+    }
+
+    private String seasonalMessage() {
+        int kind=seasonalKind();
+        if(kind==1) return "Merry Christmas from NEXORA";
+        if(kind==2) return "Happy New Year from NEXORA";
+        return "";
+    }
+
+    private void addSeasonalBanner() {
+        int kind=seasonalKind();
+        if(kind==0) return;
+        LinearLayout banner=new LinearLayout(this);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setPadding(dp(14),dp(12),dp(14),dp(12));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF24352F,0xFF3A2635,0xFF28213B});
+        bg.setCornerRadius(dp(18)); bg.setStroke(dp(1),0x66D7B66D); banner.setBackground(bg);
+        TextView icon=text(kind==1?"🎄":"🎆",24,Color.WHITE,true);
+        banner.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout words=new LinearLayout(this); words.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,-2,1f); wp.leftMargin=dp(8); banner.addView(words,wp);
+        words.addView(text(seasonalMessage(),14,Color.WHITE,true));
+        words.addView(text(kind==1?"Warm wishes, joy and little moments.":"Fresh beginnings and brighter days ahead.",11,0xFFE8DCC8,false));
+        TextView sound=text("♫",21,0xFFFFD995,true); sound.setGravity(Gravity.CENTER);
+        banner.addView(sound,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2); bp.leftMargin=dp(8); bp.rightMargin=dp(8); bp.bottomMargin=dp(8);
+        root.addView(banner,1,bp);
+        banner.setOnClickListener(v->{
+            android.content.SharedPreferences prefs=getSharedPreferences("nexora_seasonal",MODE_PRIVATE);
+            boolean enabled=prefs.getBoolean("audio_enabled",true);
+            prefs.edit().putBoolean("audio_enabled",!enabled).apply();
+            if(!enabled) speakSeasonalGreeting(true);
+            else toast("Seasonal voice greetings muted.");
+        });
+        banner.setContentDescription("Seasonal greeting. Tap to toggle spoken greetings.");
+    }
+
+    private void maybeSpeakSeasonalGreeting() {
+        if(seasonalKind()==0) return;
+        android.content.SharedPreferences prefs=getSharedPreferences("nexora_seasonal",MODE_PRIVATE);
+        if(!prefs.getBoolean("audio_enabled",true)) return;
+        java.util.Calendar c=java.util.Calendar.getInstance();
+        int year=c.get(java.util.Calendar.YEAR), day=c.get(java.util.Calendar.DAY_OF_YEAR);
+        String key="spoken_"+year+"_"+day;
+        if(prefs.getBoolean(key,false)) return;
+        android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+        if(audio==null || audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)==0
+                || audio.getRingerMode()!=android.media.AudioManager.RINGER_MODE_NORMAL) return;
+        prefs.edit().putBoolean(key,true).apply();
+        speakSeasonalGreeting(false);
+    }
+
+    private void speakSeasonalGreeting(boolean userRequested) {
+        final String greeting=seasonalMessage()+". Wishing you warmth, happiness and beautiful moments.";
+        if(seasonalTts!=null){seasonalTts.stop();seasonalTts.shutdown();seasonalTts=null;}
+        seasonalTts=new android.speech.tts.TextToSpeech(this,status->{
+            if(status==android.speech.tts.TextToSpeech.SUCCESS && seasonalTts!=null){
+                int result=seasonalTts.setLanguage(java.util.Locale.getDefault());
+                if(result==android.speech.tts.TextToSpeech.LANG_MISSING_DATA || result==android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED){
+                    seasonalTts.setLanguage(java.util.Locale.ENGLISH);
+                }
+                seasonalTts.speak(greeting,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"nexora-seasonal-greeting");
+            }
+        });
+    }
+
+        private String getVersionName() {
         try {
             android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             return info.versionName == null ? "4.6.0" : info.versionName;
