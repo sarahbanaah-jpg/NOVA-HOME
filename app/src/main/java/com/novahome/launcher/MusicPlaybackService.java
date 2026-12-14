@@ -28,7 +28,7 @@ public final class MusicPlaybackService extends Service {
     public static boolean available(){return instance!=null;}
     public static boolean isPlaying(){MusicPlaybackService s=instance;return s!=null&&s.player!=null&&s.prepared&&s.player.isPlaying();}
     public static int duration(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getDuration():0;}catch(Exception e){return 0;}}
-    public static int position(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getCurrentPosition():0;}catch(Exception e){return 0;}}
+    public static int position(){MusicPlaybackService s=instance;try{return s!=null&&s.player!=null&&s.prepared?s.player.getCurrentPosition():0;}catch(Exception e){return 0;}}\n    public static String currentUri(){MusicPlaybackService s=instance;return s==null||s.trackUri==null?null:s.trackUri.toString();}\n    public static String currentTitle(){MusicPlaybackService s=instance;return s==null?null:s.trackTitle;}\n    public static String currentArtist(){MusicPlaybackService s=instance;return s==null?null:s.trackArtist;}
     public static void seekTo(int ms){MusicPlaybackService s=instance;try{if(s!=null&&s.player!=null&&s.prepared)s.player.seekTo(ms);}catch(Exception ignored){}}
     public static void command(Context c,String action){Intent i=new Intent(c,MusicPlaybackService.class).setAction(action);if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}
     @Override public void onCreate(){super.onCreate();instance=this;createChannel();session=new MediaSession(this,"NEXORA-Music");session.setCallback(new MediaSession.Callback(){
