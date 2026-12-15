@@ -41,7 +41,7 @@ public final class DeviceCommunityActivity extends Activity {
     private TextView status, summary;
     private EditText search;
     private JSONArray devices = new JSONArray();
-    private String ownerPassword = "";
+    private String ownerSession = "";
 
     public static void registerIfDue(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -146,10 +146,9 @@ public final class DeviceCommunityActivity extends Activity {
         enter.setOnClickListener(v -> {
             String supplied = password.getText().toString();
             if (supplied.length() < 20) { status.setText("Enter your full owner password."); return; }
-            ownerPassword = supplied;
             enter.setEnabled(false);
-            status.setText("Verifying owner access…");
-            loadDashboard(() -> enter.setEnabled(true));
+            status.setText("Verifying owner password…");
+            loginOwner(supplied, () -> enter.setEnabled(true));
         });
     }
 
@@ -203,11 +202,27 @@ public final class DeviceCommunityActivity extends Activity {
         renderDevices();
     }
 
+    private void loginOwner(String password, Runnable done) {
+        new Thread(() -> {
+            JSONObject result = null; String error = null;
+            try { JSONObject p = new JSONObject(); p.put("action", "owner_login"); p.put("password", password); result = request(p); if (!result.optBoolean("ok", false)) error = result.optString("error", "Owner sign-in failed."); }
+            catch (Exception e) { error = e.getMessage() == null ? "Could not connect to the owner service." : e.getMessage(); }
+            final JSONObject response = result; final String problem = error;
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (problem != null) { status.setText(problem); if (done != null) done.run(); return; }
+                ownerSession = response.optString("owner_session", "");
+                if (ownerSession.isEmpty()) { status.setText("The owner service did not return a session."); if (done != null) done.run(); return; }
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("owner_session", ownerSession).apply();
+                status.setText("Owner password accepted. Opening dashboard…"); loadDashboard(done);
+            });
+        }, "grimy-owner-login").start();
+    }
     private void loadDashboard(Runnable done) {
         new Thread(() -> {
             JSONObject result = null; String error = null;
             try {
-                JSONObject p = new JSONObject(); p.put("action", "admin_list"); p.put("owner_password", ownerPassword);
+                JSONObject p = new JSONObject(); p.put("action", "admin_list"); p.put("owner_session", ownerSession.isEmpty() ? getSharedPreferences(PREFS, MODE_PRIVATE).getString("owner_session", "") : ownerSession);
                 result = request(p);
                 if (!result.optBoolean("ok", false)) error = result.optString("error", "Could not load device records.");
             } catch (Exception e) { error = e.getMessage() == null ? "Could not connect to the device service." : e.getMessage(); }
@@ -282,7 +297,7 @@ public final class DeviceCommunityActivity extends Activity {
             String error = null;
             try {
                 JSONObject p = new JSONObject(); p.put("action", "admin_delete");
-                p.put("owner_password", ownerPassword); p.put("installation_id", id);
+                p.put("owner_session", ownerSession.isEmpty() ? getSharedPreferences(PREFS, MODE_PRIVATE).getString("owner_session", "") : ownerSession); p.put("installation_id", id);
                 JSONObject r = request(p);
                 if (!r.optBoolean("ok", false)) error = r.optString("error", "Could not remove device.");
             } catch (Exception e) { error = e.getMessage(); }
