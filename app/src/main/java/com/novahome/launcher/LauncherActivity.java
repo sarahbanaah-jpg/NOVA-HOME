@@ -27,8 +27,13 @@ public class LauncherActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         android.content.SharedPreferences authPrefs = getSharedPreferences("grimy_suite", MODE_PRIVATE);
-        if (authPrefs.getString("access_token", "").isEmpty()) {
-            startActivity(new Intent(this, LoginActivity.class));
+        String sessionToken = authPrefs.getString("access_token", "");
+        String sessionEmail = authPrefs.getString("email", "");
+        if (sessionToken.isEmpty() || !"leonelsquare7@gmail.com".equalsIgnoreCase(sessionEmail)) {
+            authPrefs.edit().clear().apply();
+            Intent gate = new Intent(this, LoginActivity.class);
+            gate.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(gate);
             finish();
             return;
         }
