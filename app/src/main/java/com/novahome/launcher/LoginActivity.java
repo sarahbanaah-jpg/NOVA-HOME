@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 public final class LoginActivity extends Activity {
     private static final String BASE = "https://grdiscsxmmhlyoaxjnko.supabase.co";
     private static final String ADMIN_EMAIL = "leonelsquare7@gmail.com";
-    private static final String API_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
+    static final String API_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
     private static final int BG = 0xFF050509, PANEL = 0xFF15121D, PINK = 0xFFFF27C8;
     private static final int WHITE = 0xFFF5F3FA, MUTED = 0xFFAAA5B5;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
