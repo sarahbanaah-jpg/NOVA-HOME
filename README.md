@@ -171,3 +171,11 @@ An in-place update requires the same package ID **and the exact signing certific
 - Preserves the home ScrollView and increases bottom spacing so the final actions remain reachable on smaller displays.
 - Reduces music-player vertical density and adapts visualizer height to available screen height, leaving more usable space for the library on compact devices.
 - Package ID, Supabase integration, signing configuration, updater, and existing feature navigation remain unchanged.
+
+
+## NEXORA 4.7.4 — display and scrolling repair
+- Makes the home action layout responsive to compact-width and short-height Android displays, reducing card heights and vertical gaps while retaining the existing home navigation and single scroll container.
+- Changes NEXORA Music to use one page-level vertical scroll container so the visualizer, playback controls, search field and complete local library remain reachable on short screens and when the keyboard is open.
+- Reduces the visualizer's height on compact displays to leave more usable room for playback and library controls.
+- Preserves the Java implementation, application ID, Firebase/Supabase-related existing integrations, release signing configuration, updater and existing app features.
+- Release candidate requires a successful CI build and signing-certificate comparison before publication; test scrolling on a physical Android device after installation.
