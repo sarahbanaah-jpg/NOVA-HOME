@@ -74,6 +74,8 @@ public final class LoginActivity extends Activity {
 
         emailField = field("Email address", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         page.addView(emailField, params(-1, 58, 0, 12, 0));
+        emailField.setText(ADMIN_EMAIL);
+        emailField.setEnabled(false);
         passwordField = field("Password (at least 8 characters)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         page.addView(passwordField, params(-1, 58, 0, 12, 0));
 
