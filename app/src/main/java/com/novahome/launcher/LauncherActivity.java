@@ -175,7 +175,7 @@ public class LauncherActivity extends Activity {
 
         modeChooser = vertical();
         modeChooser.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        modeChooser.setPadding(dp(18), dp(20), dp(18), dp(28));
+        modeChooser.setPadding(dp(16), dp(16), dp(16), dp(30));
 
         welcomeLabel = text(NexoraFeaturePack.greeting(), 22, NexoraTheme.getAccent(this), true);
         welcomeLabel.setGravity(Gravity.CENTER);
@@ -317,14 +317,24 @@ public class LauncherActivity extends Activity {
         int accent = NexoraTheme.getAccent(this);
         if (pageTitle != null) pageTitle.setTextColor(accent);
         if (welcomeLabel != null) welcomeLabel.setTextColor(accent);
-        if (versionLabel != null) versionLabel.setTextColor(accent);
+        if (versionLabel != null) versionLabel.setTextColor(0xFFBDB5D2);
         if (mainActionButtons != null) {
-            for (TextView button : mainActionButtons) {
-                GradientDrawable background = new GradientDrawable();
-                background.setColor(0xCC171523);
-                background.setCornerRadius(dp(18));
-                background.setStroke(dp(2), accent);
+            for (int i = 0; i < mainActionButtons.length; i++) {
+                TextView button = mainActionButtons[i];
+                if (button == null) continue;
+                int[] colors = i == 4 ? new int[]{0xFFB66BDE, 0xFF6546B8}
+                        : (i < 5 ? new int[]{0xFF28223A, 0xFF171522}
+                        : new int[]{0xFF191925, 0xFF11121C});
+                GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+                background.setCornerRadius(dp(20));
+                background.setStroke(dp(i == 4 ? 2 : 1), i == 4 ? 0x99F5D8FF : 0x554F4770);
                 button.setBackground(background);
+                button.setTextColor(Color.WHITE);
+                button.setElevation(dp(i == 4 ? 5 : 1));
+                button.setLetterSpacing(0.015f);
+                button.setMinHeight(dp(54));
+                button.setGravity(Gravity.CENTER);
+                button.setPadding(dp(16), dp(12), dp(16), dp(12));
             }
         }
         if (grimiShortcut != null) grimiShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyAi()) ? View.VISIBLE : View.GONE);
@@ -333,7 +343,6 @@ public class LauncherActivity extends Activity {
         if (shareShortcut != null) shareShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keyShare()) ? View.VISIBLE : View.GONE);
         if (suiteShortcut != null) suiteShortcut.setVisibility(NexoraTheme.isShortcutEnabled(this, NexoraTheme.keySuite()) ? View.VISIBLE : View.GONE);
     }
-
     private void showComingSoon() {
         new AlertDialog.Builder(this).setTitle("Watch Movies")
                 .setMessage("Coming soon.")
