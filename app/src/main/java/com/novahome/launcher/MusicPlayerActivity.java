@@ -79,27 +79,33 @@ public final class MusicPlayerActivity extends Activity {
     private void buildScreen(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(14),dp(18),dp(12));root.setBackgroundColor(BG);setContentView(root);
         TextView back=text("‹  NEXORA",14,VIOLET,true);back.setGravity(Gravity.CENTER_VERTICAL);root.addView(back,new LinearLayout.LayoutParams(-1,dp(36)));back.setOnClickListener(v->finish());
-        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setOrientation(LinearLayout.HORIZONTAL);
-        TextView name=text("NEXORA",25,Color.WHITE,true);TextView music=text("  MUSIC",13,PINK,true);heading.addView(name);heading.addView(music);root.addView(heading);
-        root.addView(text("Your sound. Your space.",12,MUTED,false),margin(-1,-2,2,10));
-        visualizer=new Nexora3DVisualizer(this);LinearLayout.LayoutParams visualParams=margin(-1,dp(205),0,10);root.addView(visualizer,visualParams);
+        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=text("Your soundtrack",25,Color.WHITE,true);heading.addView(name,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView tag=chip("NEXORA  ·  MUSIC");heading.addView(tag,margin(112,dp(32),0,0));root.addView(heading);
+        root.addView(text("A calmer space for everything you love to hear.",12,MUTED,false),margin(-1,-2,5,12));
+        LinearLayout stage=new LinearLayout(this);stage.setOrientation(LinearLayout.VERTICAL);stage.setGravity(Gravity.CENTER);
+        stage.setPadding(dp(14),dp(12),dp(14),dp(12));stage.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF30204A,0xFF171326,0xFF10101B}));
+        stage.setElevation(dp(3));root.addView(stage,margin(-1,dp(182),0,12));
+        visualizer=new Nexora3DVisualizer(this);stage.addView(visualizer,new LinearLayout.LayoutParams(-1,dp(150)));
+        TextView live=text("✦   LIVE VISUALIZER",10,0xFFD8B7FF,true);live.setGravity(Gravity.CENTER);stage.addView(live);
         LinearLayout now=new LinearLayout(this);now.setOrientation(LinearLayout.VERTICAL);now.setGravity(Gravity.CENTER);
-        title=text("Choose a song",19,Color.WHITE,true);artist=text("Your local music library",12,MUTED,false);now.addView(title);now.addView(artist,margin(-1,-2,4,0));root.addView(now,margin(-1,-2,0,12));
+        title=text("Choose a song",20,Color.WHITE,true);artist=text("Your local music library",12,MUTED,false);now.addView(title);now.addView(artist,margin(-1,-2,4,0));root.addView(now,margin(-1,-2,0,12));
         seek=new SeekBar(this);seek.setMax(1000);root.addView(seek,margin(-1,dp(28),0,0));
         LinearLayout times=new LinearLayout(this);times.setGravity(Gravity.CENTER_VERTICAL);timeLabel=text("0:00",11,MUTED,false);durationLabel=text("0:00",11,MUTED,false);times.addView(timeLabel,new LinearLayout.LayoutParams(0,dp(22),1));times.addView(durationLabel);root.addView(times);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){if(user&&MusicPlaybackService.duration()>0)timeLabel.setText(format(MusicPlaybackService.duration()*p/1000));}public void onStartTrackingTouch(SeekBar b){dragging=true;}public void onStopTrackingTouch(SeekBar b){dragging=false;if(MusicPlaybackService.duration()>0)MusicPlaybackService.seekTo(MusicPlaybackService.duration()*b.getProgress()/1000);}});
         LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(8),0,dp(12));
-        TextView shuffleButton=control("⤨"), previous=control("Ⅱ◀"), play=control("▶"), next=control("▶Ⅱ"), repeatButton=control("↻");
+        TextView shuffleButton=control("⤨"),previous=control("◀"),play=control("▶"),next=control("▶"),repeatButton=control("↻");
+        play.setTextSize(22);play.setTextColor(Color.WHITE);play.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{PINK,VIOLET}));play.setElevation(dp(5));
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(58),dp(54));pp.setMargins(dp(7),0,dp(7),0);play.setLayoutParams(pp);
         controls.addView(shuffleButton);controls.addView(previous);controls.addView(play);controls.addView(next);controls.addView(repeatButton);root.addView(controls);
-        playButton=play;shuffleButton.setOnClickListener(v->{shuffle=!shuffle;shuffleButton.setTextColor(shuffle?PINK:Color.WHITE);});
-        repeatButton.setOnClickListener(v->{repeat=!repeat;repeatButton.setTextColor(repeat?PINK:Color.WHITE);});
+        playButton=play;shuffleButton.setOnClickListener(v->{shuffle=!shuffle;shuffleButton.setTextColor(shuffle?PINK:Color.WHITE);});repeatButton.setOnClickListener(v->{repeat=!repeat;repeatButton.setTextColor(repeat?PINK:Color.WHITE);});
         previous.setOnClickListener(v->playAt(Math.max(0,current-1)));next.setOnClickListener(v->nextTrack());play.setOnClickListener(v->togglePlayback());
         LinearLayout libraryHeader=new LinearLayout(this);libraryHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView libraryTitle=text("YOUR LIBRARY",12,PINK,true);libraryHeader.addView(libraryTitle,new LinearLayout.LayoutParams(0,dp(34),1));
-        countLabel=text("0 TRACKS",10,MUTED,true);libraryHeader.addView(countLabel);TextView playlists=chip("PLAYLISTS");libraryHeader.addView(playlists,margin(84,dp(30),0,0));playlists.setOnClickListener(v->showPlaylists());root.addView(libraryHeader);
-        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF8D849F);search.setHint("Search songs or artists");search.setTextSize(13);search.setPadding(dp(13),0,dp(13),0);search.setBackground(panel());root.addView(search,margin(-1,dp(44),0,8));
+        TextView libraryTitle=text("YOUR LIBRARY",12,PINK,true);libraryHeader.addView(libraryTitle,new LinearLayout.LayoutParams(0,dp(36),1));
+        countLabel=text("0 TRACKS",10,MUTED,true);libraryHeader.addView(countLabel);TextView playlists=chip("PLAYLISTS");libraryHeader.addView(playlists,margin(84,dp(32),8,0));playlists.setOnClickListener(v->showPlaylists());root.addView(libraryHeader);
+        search=new EditText(this);search.setSingleLine(true);search.setTextColor(Color.WHITE);search.setHintTextColor(0xFF8D849F);search.setHint("⌕   Search your music");search.setTextSize(14);search.setPadding(dp(15),0,dp(15),0);search.setBackground(panel());root.addView(search,margin(-1,dp(48),0,9));
         search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){renderTracks(s.toString());}public void afterTextChanged(Editable e){}});
-        ScrollView listScroll=new ScrollView(this);listScroll.setFillViewport(false);listScroll.setVerticalScrollBarEnabled(false);trackList=new LinearLayout(this);trackList.setOrientation(LinearLayout.VERTICAL);listScroll.addView(trackList);root.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView listScroll=new ScrollView(this);listScroll.setFillViewport(false);listScroll.setVerticalScrollBarEnabled(false);trackList=new LinearLayout(this);trackList.setOrientation(LinearLayout.VERTICAL);trackList.setPadding(0,dp(2),0,dp(12));listScroll.addView(trackList);root.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
     }
 
     private void scanLibrary(){
@@ -116,8 +122,8 @@ public final class MusicPlayerActivity extends Activity {
     private void renderTracks(String query){
         if(trackList==null)return;trackList.removeAllViews();String q=query.toLowerCase(Locale.ROOT);int shown=0;
         for(int i=0;i<library.size();i++){Track t=library.get(i);if(!q.isEmpty()&&!t.title.toLowerCase(Locale.ROOT).contains(q)&&!t.artist.toLowerCase(Locale.ROOT).contains(q))continue;final int index=i;
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(11),dp(7),dp(9),dp(7));row.setBackground(panel());row.setOrientation(LinearLayout.HORIZONTAL);
-            TextView art=text("♫",21,shown%2==0?PINK:VIOLET,true);art.setGravity(Gravity.CENTER);art.setBackground(artwork());row.addView(art,new LinearLayout.LayoutParams(dp(44),dp(44)));
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(9),dp(10),dp(9));row.setBackground(panel());row.setOrientation(LinearLayout.HORIZONTAL);
+            TextView art=text("♫",21,shown%2==0?PINK:VIOLET,true);art.setGravity(Gravity.CENTER);art.setBackground(artwork());row.addView(art,new LinearLayout.LayoutParams(dp(48),dp(48)));
             LinearLayout meta=new LinearLayout(this);meta.setOrientation(LinearLayout.VERTICAL);meta.setPadding(dp(10),0,dp(4),0);meta.addView(text(t.title,13,Color.WHITE,true));meta.addView(text(t.artist,11,MUTED,false));row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
             TextView fav=text(saved.getStringSet("favourites",Collections.<String>emptySet()).contains(t.uri.toString())?"♥":"♡",21,PINK,true);row.addView(fav);fav.setContentDescription("Toggle favourite");
             fav.setOnClickListener(v->toggleFavourite(t,fav));row.setOnClickListener(v->playAt(index));row.setOnLongClickListener(v->{showTrackActions(t);return true;});trackList.addView(row,margin(-1,-2,0,7));shown++;
@@ -173,7 +179,7 @@ public final class MusicPlayerActivity extends Activity {
     private String format(int ms){int sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
 
-    private TextView control(String s){TextView t=text(s,19,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(panel());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(46));p.setMargins(dp(4),0,dp(4),0);t.setLayoutParams(p);return t;}
+    private TextView control(String s){TextView t=text(s,19,Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(panel());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(46),dp(46));p.setMargins(dp(4),0,dp(4),0);t.setLayoutParams(p);return t;}
     private TextView chip(String s){TextView t=text(s,11,PINK,true);t.setGravity(Gravity.CENTER);t.setBackground(panel());return t;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(null,android.graphics.Typeface.BOLD);return t;}
     private android.graphics.drawable.GradientDrawable panel(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xFF201832,0xFF11101D});d.setCornerRadius(dp(16));d.setStroke(dp(1),0x554E3D70);return d;}
