@@ -164,3 +164,10 @@ An in-place update requires the same package ID **and the exact signing certific
 - Keeps the existing Supabase project, publishable client configuration, RLS-protected tables and server-side Edge Functions unchanged.
 - Preserves the existing application ID, signing configuration, updater, movie/AI entry points and other app modules.
 - Version: 4.2.0 / versionCode 40200.
+
+
+## NEXORA 4.7.3 — display refinement candidate
+- Restores visual hierarchy on the home screen: primary destinations use refined violet surfaces, Music receives a distinct premium treatment, and utility actions use quieter dark surfaces.
+- Preserves the home ScrollView and increases bottom spacing so the final actions remain reachable on smaller displays.
+- Reduces music-player vertical density and adapts visualizer height to available screen height, leaving more usable space for the library on compact devices.
+- Package ID, Supabase integration, signing configuration, updater, and existing feature navigation remain unchanged.
