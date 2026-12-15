@@ -29,12 +29,13 @@ import java.util.concurrent.Executors;
 /** NEXORA NEXUS authentication backed by Supabase Auth. */
 public final class LoginActivity extends Activity {
     private static final String BASE = "https://grdiscsxmmhlyoaxjnko.supabase.co";
+    private static final String ADMIN_EMAIL = "leonelsquare7@gmail.com";
     private static final String API_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
     private static final int BG = 0xFF050509, PANEL = 0xFF15121D, PINK = 0xFFFF27C8;
     private static final int WHITE = 0xFFF5F3FA, MUTED = 0xFFAAA5B5;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private EditText emailField, passwordField;
-    private TextView status, signIn, createAccount, reset;
+    private TextView status, signIn, reset;
     private boolean busy;
 
     @Override public void onCreate(Bundle state) {
@@ -65,14 +66,16 @@ public final class LoginActivity extends Activity {
         subbrand.setGravity(Gravity.CENTER);
         page.addView(subbrand);
 
-        TextView heading = label("GRIMY CONNECT", 23, WHITE, true);
+        TextView heading = label("PRIVATE ADMIN ACCESS", 23, WHITE, true);
         LinearLayout.LayoutParams hp = params(-1, -2, 0, 9, 0);
         page.addView(heading, hp);
-        TextView subtitle = label("Create an account or sign in to use GRIMY social and cloud services.", 14, MUTED, false);
+        TextView subtitle = label("NEXORA is restricted to its authorized administrator.", 14, MUTED, false);
         page.addView(subtitle, params(-1, -2, 0, 26, 0));
 
         emailField = field("Email address", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         page.addView(emailField, params(-1, 58, 0, 12, 0));
+        emailField.setText(ADMIN_EMAIL);
+        emailField.setEnabled(false);
         passwordField = field("Password (at least 8 characters)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         page.addView(passwordField, params(-1, 58, 0, 12, 0));
 
@@ -81,10 +84,6 @@ public final class LoginActivity extends Activity {
         signIn = action("SIGN IN", true);
         page.addView(signIn, params(-1, 56, 0, 10, 0));
         signIn.setOnClickListener(v -> signIn());
-        createAccount = action("CREATE ACCOUNT", false);
-        page.addView(createAccount, params(-1, 56, 0, 12, 0));
-        createAccount.setOnClickListener(v -> createAccount());
-
         reset = label("Forgot password?  Reset with email OTP", 14, PINK, true);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(0, dp(12), 0, dp(12));
@@ -158,47 +157,33 @@ public final class LoginActivity extends Activity {
         return true;
     }
 
-    private void createAccount() {
-        if (busy || !validCredentials()) return;
-        JSONObject body = new JSONObject();
-        try { body.put("email", email()); body.put("password", password()); }
-        catch (Exception ignored) {}
-        runRequest("Creating your NEXORA account…", () -> request("/auth/v1/signup", "POST", body, null), result -> {
-            if (result.has("access_token")) {
-                saveSession(result);
-                openApp();
-            } else {
-                showOtpDialog("Verify your email", "Enter the 6-digit signup code sent to " + email(),
-                        "signup", code -> verifyOtp("signup", email(), code, null));
-                setStatus("Account created. Check your inbox and spam folder for the 6-digit code.");
-            }
-        });
-    }
-
     private void signIn() {
-        if (busy || !validCredentials()) return;
+        if (busy) return;
+        if (!ADMIN_EMAIL.equalsIgnoreCase(email())) { setStatus("Access restricted. This account is not authorized to use NEXORA."); return; }
+        if (!validCredentials()) return;
         JSONObject body = new JSONObject();
-        try { body.put("email", email()); body.put("password", password()); }
+        try { body.put("email", ADMIN_EMAIL); body.put("password", password()); }
         catch (Exception ignored) {}
         String path = "/auth/v1/token?grant_type=password";
         runRequest("Signing in securely…", () -> request(path, "POST", body, null), result -> {
             if (result.has("access_token")) {
+                JSONObject user = result.optJSONObject("user");
+                String verifiedEmail = user == null ? "" : user.optString("email", "");
+                if (!ADMIN_EMAIL.equalsIgnoreCase(verifiedEmail)) { setStatus("Access denied. The authenticated account is not the NEXORA administrator."); return; }
                 saveSession(result);
                 openApp();
-            } else setStatus("Sign-in did not return a session. Check your details or verify your email first.");
+            } else setStatus("Sign-in did not return a session. Check your details.");
         }, error -> {
-            if (error.contains("email_not_confirmed")) {
-                setStatus("Your email is not verified yet. Request a fresh code.");
-                showOtpDialog("Verify your email", "Enter the 6-digit signup code sent to " + email(),
-                        "signup", code -> verifyOtp("signup", email(), code, null));
-            } else setStatus(humanError(error));
+            setStatus(humanError(error));
         });
     }
 
     private void requestPasswordReset() {
-        if (busy || !validEmail()) return;
+        if (busy) return;
+        if (!ADMIN_EMAIL.equalsIgnoreCase(email())) { setStatus("Password recovery is available only for the authorized administrator."); return; }
+        if (!validEmail()) return;
         JSONObject body = new JSONObject();
-        try { body.put("email", email()); }
+        try { body.put("email", ADMIN_EMAIL); }
         catch (Exception ignored) {}
         runRequest("Requesting password reset code…", () -> request("/auth/v1/recover", "POST", body, null), result -> {
             setStatus("If this address has an account, a password reset code has been requested. Check inbox and spam.");
@@ -217,10 +202,8 @@ public final class LoginActivity extends Activity {
                 if (recoveryToken.isEmpty()) { setStatus("Code verified, but the recovery session was missing. Request a new code."); return; }
                 showNewPasswordDialog(recoveryToken);
             } else {
-                if (result.has("access_token")) saveSession(result);
-                setStatus("Email verified successfully. You can now sign in.");
+                setStatus("Verification completed. Return to private administrator sign-in.");
                 passwordField.setText("");
-                if (result.has("access_token")) openApp();
             }
         }, error -> setStatus(humanError(error) + " You can request a new code."));
     }
@@ -337,8 +320,10 @@ public final class LoginActivity extends Activity {
         android.content.SharedPreferences.Editor editor = getSharedPreferences("grimy_suite", MODE_PRIVATE).edit();
         editor.putString("access_token", access);
         editor.putString("user_id", userId);
-        editor.putString("email", email());
-        editor.putString("username", email().split("@")[0]);
+        JSONObject user = result.optJSONObject("user");
+        String authenticatedEmail = user == null ? "" : user.optString("email", "");
+        editor.putString("email", authenticatedEmail);
+        editor.putString("username", authenticatedEmail.contains("@") ? authenticatedEmail.split("@")[0] : "admin");
         editor.apply();
     }
 
@@ -362,7 +347,6 @@ public final class LoginActivity extends Activity {
     private void setBusy(boolean value, String message) {
         busy = value; setStatus(message);
         if (signIn != null) { signIn.setEnabled(!value); signIn.setAlpha(value ? .55f : 1f); }
-        if (createAccount != null) { createAccount.setEnabled(!value); createAccount.setAlpha(value ? .55f : 1f); }
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     @Override protected void onDestroy() { io.shutdownNow(); super.onDestroy(); }
