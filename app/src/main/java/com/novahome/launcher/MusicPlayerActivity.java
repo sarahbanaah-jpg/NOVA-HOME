@@ -131,28 +131,46 @@ public final class MusicPlayerActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = pill("‹  Home", false);
         back.setOnClickListener(v -> finish());
-        top.addView(back, new LinearLayout.LayoutParams(-2, dp(36)));
+        top.addView(back, new LinearLayout.LayoutParams(-2, dp(38)));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView brand = text("MUSIC", 12, PINK, true);
-        brand.setLetterSpacing(0.18f);
+        TextView brand = text("NEXORA  ·  MUSIC", 11, PINK, true);
+        brand.setLetterSpacing(0.10f);
         top.addView(brand);
-        top.addView(text("  · 4.6.7", 11, MUTED, false));
-        root.addView(top, margin(-1, -2, 0, 10));
+        root.addView(top, margin(-1, -2, 0, 12));
 
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView headingTitle = text("Your soundtrack", 25, Color.WHITE, true);
+        heading.addView(headingTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView tag = pill("NEXORA MUSIC", true);
+        heading.addView(tag, new LinearLayout.LayoutParams(-2, dp(32)));
+        root.addView(heading);
+        TextView subtitle = text("A calmer space for everything you love to hear.", 12, MUTED, false);
+        root.addView(subtitle, margin(-1, -2, 0, 12));
+
+        LinearLayout stage = new LinearLayout(this);
+        stage.setOrientation(LinearLayout.VERTICAL);
+        stage.setGravity(Gravity.CENTER);
+        stage.setPadding(dp(12), dp(8), dp(12), dp(8));
+        GradientDrawable stageBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF30204A, 0xFF191526, 0xFF10101B});
+        stageBg.setCornerRadius(dp(22));
+        stageBg.setStroke(dp(1), 0x554E3C73);
+        stage.setBackground(stageBg);
+        stage.setElevation(dp(3));
         visualizer = new Nexora3DVisualizer(this);
-        GradientDrawable visFrame = new GradientDrawable();
-        visFrame.setColor(SURFACE);
-        visFrame.setCornerRadius(dp(20));
-        visFrame.setStroke(dp(1), 0x335B4A8A);
-        visualizer.setBackground(visFrame);
-        root.addView(visualizer, margin(-1, dp(118), 0, 12));
+        stage.addView(visualizer, new LinearLayout.LayoutParams(-1, dp(126)));
+        TextView live = text("✦   LIVE VISUALIZER", 10, 0xFFD8B7FF, true);
+        live.setGravity(Gravity.CENTER);
+        stage.addView(live);
+        root.addView(stage, margin(-1, dp(154), 0, 12));
 
-        title = text("Choose a song", 18, Color.WHITE, true);
+        title = text("Choose a song", 20, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         root.addView(title, margin(-1, -2, 0, 2));
-        artist = text("Your local library", 12, MUTED, false);
+        artist = text("Your local music library", 12, MUTED, false);
         artist.setGravity(Gravity.CENTER);
         root.addView(artist, margin(-1, -2, 0, 10));
 
@@ -208,7 +226,7 @@ public final class MusicPlayerActivity extends Activity {
         LinearLayout libraryHeader = new LinearLayout(this);
         libraryHeader.setGravity(Gravity.CENTER_VERTICAL);
         libraryHeader.setPadding(0, dp(4), 0, dp(6));
-        TextView libraryTitle = text("LIBRARY", 11, VIOLET, true);
+        TextView libraryTitle = text("YOUR LIBRARY", 12, PINK, true);
         libraryTitle.setLetterSpacing(0.12f);
         libraryHeader.addView(libraryTitle, new LinearLayout.LayoutParams(0, -2, 1));
         countLabel = text("0", 11, MUTED, true);
@@ -224,11 +242,11 @@ public final class MusicPlayerActivity extends Activity {
         search.setSingleLine(true);
         search.setTextColor(Color.WHITE);
         search.setHintTextColor(0xFF6E6782);
-        search.setHint("Search songs or artists");
-        search.setTextSize(13);
+        search.setHint("⌕   Search your music");
+        search.setTextSize(14);
         search.setPadding(dp(14), 0, dp(14), 0);
         search.setBackground(surface(18, true));
-        root.addView(search, margin(-1, dp(42), 0, 8));
+        root.addView(search, margin(-1, dp(46), 0, 9));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
             public void onTextChanged(CharSequence s, int st, int before, int count) { renderTracks(s.toString()); }
