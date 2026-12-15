@@ -342,7 +342,7 @@ public class LauncherActivity extends Activity {
                 button.setTextColor(Color.WHITE);
                 button.setElevation(dp(i == 4 ? 5 : 1));
                 button.setLetterSpacing(0.015f);
-                button.setMinHeight(dp(54));
+                button.setMinHeight(dp(compactAtBuild ? 48 : 54));
                 button.setGravity(Gravity.CENTER);
                 button.setPadding(dp(16), dp(12), dp(16), dp(12));
             }
