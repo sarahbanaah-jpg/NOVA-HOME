@@ -83,7 +83,7 @@ public class UpdateActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
-        root.addView(label("GRIMY MOVIES", 11, 0xFF9B78FF, true, 0.18f));
+        root.addView(label("NEXORA", 11, 0xFF9B78FF, true, 0.18f));
 
         TextView title = label(mandatory ? "Critical update required" : "Update available", 28, 0xFFFFF8FC, true, 0f);
         title.setPadding(0, dp(12), 0, dp(8));
@@ -188,7 +188,7 @@ public class UpdateActivity extends Activity {
                 connection.setConnectTimeout(30_000);
                 connection.setReadTimeout(180_000);
                 connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent", "GRIMY-MOVIES-Android/" + localVersionName());
+                connection.setRequestProperty("User-Agent", "NEXORA-Android/" + localVersionName());
                 connection.setRequestProperty("Accept", "application/octet-stream");
 
                 int code = connection.getResponseCode();
@@ -301,7 +301,7 @@ public class UpdateActivity extends Activity {
             downloading = false;
             updateButton.setEnabled(true);
             updateButton.setAlpha(1f);
-            toast("Allow GRIMY MOVIES to install updates, then return here.");
+            toast("Allow NEXORA to install updates, then return here.");
             return;
         }
         try {
@@ -388,7 +388,7 @@ public class UpdateActivity extends Activity {
     }
 
     private static String friendlyNotes(String notes) {
-        if (notes == null) return "Improvements and fixes for GRIMY MOVIES.";
+        if (notes == null) return "Improvements and fixes for NEXORA.";
         String[] lines = notes.replace("\r\n", "\n").replace('\r', '\n').split("\n");
         StringBuilder out = new StringBuilder();
         java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
@@ -406,6 +406,6 @@ public class UpdateActivity extends Activity {
             out.append(t);
         }
         String cleaned = out.toString().trim();
-        return cleaned.isEmpty() ? "Improvements and fixes for GRIMY MOVIES." : cleaned;
+        return cleaned.isEmpty() ? "Improvements and fixes for NEXORA." : cleaned;
     }
 }

@@ -24,7 +24,7 @@ import java.net.URL;
 import java.util.Locale;
 
 /**
- * Checks GitHub Releases for a newer GRIMY MOVIES build, then opens the
+ * Checks GitHub Releases for a newer NEXORA build, then opens the
  * full-screen UpdateActivity for notes, download progress and install.
  */
 public final class UpdateManager {
@@ -62,7 +62,7 @@ public final class UpdateManager {
                 c.setConnectTimeout(12000);
                 c.setReadTimeout(15000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
-                c.setRequestProperty("User-Agent", "GRIMY-MOVIES-Updater");
+                c.setRequestProperty("User-Agent", "NEXORA-Updater");
                 int code = c.getResponseCode();
                 if (code != 200) throw new IOException("Release service returned HTTP " + code);
                 InputStream in = c.getInputStream();
@@ -94,7 +94,7 @@ public final class UpdateManager {
                 if (apkUrl == null || apkUrl.isEmpty())
                     throw new IOException("The latest release does not contain an APK asset.");
                 if (!apkUrl.startsWith("https://github.com/sarahbanaah-jpg/NOVA-HOME/releases/download/"))
-                    throw new IOException("The release APK URL is not a trusted GRIMY MOVIES release.");
+                    throw new IOException("The release APK URL is not a trusted NEXORA release.");
 
                 String current = currentVersion();
                 final String v = tag;
@@ -144,7 +144,7 @@ public final class UpdateManager {
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationChannel channel = new NotificationChannel(
                         channelId, "App updates", NotificationManager.IMPORTANCE_DEFAULT);
-                channel.setDescription("New GRIMY MOVIES versions");
+                channel.setDescription("New NEXORA versions");
                 nm.createNotificationChannel(channel);
             }
             Intent open = new Intent(activity, UpdateActivity.class);
@@ -163,8 +163,8 @@ public final class UpdateManager {
             if (Build.VERSION.SDK_INT >= 26) b = new android.app.Notification.Builder(activity, channelId);
             else b = new android.app.Notification.Builder(activity);
             b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("GRIMY MOVIES " + version + " available")
-                    .setContentText("A new version is ready. Open GRIMY MOVIES to review what's new and install.")
+                    .setContentTitle("NEXORA " + version + " available")
+                    .setContentText("A new version is ready. Open NEXORA to review what's new and install.")
                     .setContentIntent(pi)
                     .setAutoCancel(true);
             nm.notify(811, b.build());
@@ -183,7 +183,7 @@ public final class UpdateManager {
             if (current.equals(shown)) return;
             p.edit().putString("whats_new_shown", current).apply();
             new AlertDialog.Builder(activity).setTitle("What's New · " + current)
-                    .setMessage("Welcome to GRIMY MOVIES " + current + ".\n\n"
+                    .setMessage("Welcome to NEXORA " + current + ".\n\n"
                             + sanitizeReleaseNotes(p.getString("release_notes", ""), current))
                     .setPositiveButton("OK", null).show();
         } catch (Exception ignored) {}
@@ -237,7 +237,7 @@ public final class UpdateManager {
         }
         String cleaned = out.toString().trim();
         if (cleaned.isEmpty()) {
-            return "GRIMY MOVIES " + (version == null ? "" : version).trim()
+            return "NEXORA " + (version == null ? "" : version).trim()
                     + "\n\nBug fixes and improvements.\nIn-app updates keep installing without opening a browser.";
         }
         if (cleaned.length() > 500) cleaned = cleaned.substring(0, 497) + "...";

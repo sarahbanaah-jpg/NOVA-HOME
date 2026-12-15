@@ -42,19 +42,26 @@ public final class DeviceCommunityActivity extends Activity {
     private EditText search;
     private JSONArray devices = new JSONArray();
     private String ownerPassword = "";
+    private volatile String ownerSession = "";
 
     public static void registerIfDue(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (System.currentTimeMillis() - prefs.getLong("last_attempt", 0L) < REGISTER_INTERVAL_MS) return;
+        if (System.currentTimeMillis() - prefs.getLong("last_success", 0L) < REGISTER_INTERVAL_MS) return;
         String id = prefs.getString("installation_id", "");
         if (id.isEmpty()) {
             id = UUID.randomUUID().toString();
             prefs.edit().putString("installation_id", id).apply();
         }
         final String installationId = id;
-        prefs.edit().putLong("last_attempt", System.currentTimeMillis()).apply();
         new Thread(() -> {
             try {
+                String appVersion = "Unknown";
+                long appVersionCode = 1L;
+                try {
+                    android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                    if (info.versionName != null) appVersion = info.versionName;
+                    appVersionCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                } catch (Exception ignored) { }
                 JSONObject payload = new JSONObject();
                 payload.put("action", "register");
                 payload.put("installation_id", installationId);
@@ -62,12 +69,17 @@ public final class DeviceCommunityActivity extends Activity {
                 payload.put("model", Build.MODEL);
                 payload.put("android_version", Build.VERSION.RELEASE);
                 payload.put("sdk_int", Build.VERSION.SDK_INT);
-                payload.put("app_version", "3.0.0");
-                payload.put("app_version_code", 30000);
+                payload.put("app_version", appVersion);
+                payload.put("app_version_code", appVersionCode);
                 String[] abis = Build.SUPPORTED_ABIS;
                 payload.put("primary_abi", abis != null && abis.length > 0 ? abis[0] : "Unknown");
-                request(payload);
-            } catch (Exception ignored) { }
+                JSONObject result = request(payload);
+                if (result.optBoolean("registered", false)) {
+                    prefs.edit().putLong("last_success", System.currentTimeMillis()).apply();
+                }
+            } catch (Exception ignored) {
+                // Retry on the next app launch; failed network attempts must not suppress registration for 12 hours.
+            }
         }, "grimy-device-register").start();
     }
 
@@ -207,10 +219,27 @@ public final class DeviceCommunityActivity extends Activity {
         new Thread(() -> {
             JSONObject result = null; String error = null;
             try {
-                JSONObject p = new JSONObject(); p.put("action", "admin_list"); p.put("owner_password", ownerPassword);
-                result = request(p);
-                if (!result.optBoolean("ok", false)) error = result.optString("error", "Could not load device records.");
-            } catch (Exception e) { error = e.getMessage() == null ? "Could not connect to the device service." : e.getMessage(); }
+                if (ownerSession.isEmpty()) {
+                    JSONObject login = new JSONObject();
+                    login.put("action", "admin_login");
+                    login.put("owner_password", ownerPassword);
+                    JSONObject auth = request(login);
+                    ownerSession = auth.optString("owner_session", "");
+                    if (!auth.optBoolean("ok", false) || ownerSession.isEmpty())
+                        throw new IllegalStateException(auth.optString("error", "Owner authentication failed."));
+                    ownerPassword = "";
+                }
+                JSONObject payload = new JSONObject();
+                payload.put("action", "admin_list");
+                payload.put("owner_session", ownerSession);
+                result = request(payload);
+                if (!result.optBoolean("ok", false))
+                    error = result.optString("error", "Could not load device records.");
+            } catch (Exception e) {
+                error = e.getMessage() == null ? "Could not connect to the device service." : e.getMessage();
+                if (error.toLowerCase(Locale.ROOT).contains("session") ||
+                    error.toLowerCase(Locale.ROOT).contains("owner authentication")) ownerSession = "";
+            }
             final JSONObject response = result; final String problem = error;
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -282,7 +311,7 @@ public final class DeviceCommunityActivity extends Activity {
             String error = null;
             try {
                 JSONObject p = new JSONObject(); p.put("action", "admin_delete");
-                p.put("owner_password", ownerPassword); p.put("installation_id", id);
+                p.put("owner_session", ownerSession); p.put("installation_id", id);
                 JSONObject r = request(p);
                 if (!r.optBoolean("ok", false)) error = r.optString("error", "Could not remove device.");
             } catch (Exception e) { error = e.getMessage(); }

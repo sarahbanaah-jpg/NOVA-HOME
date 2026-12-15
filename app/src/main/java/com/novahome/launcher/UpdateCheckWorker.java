@@ -24,7 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Checks GitHub Releases while GRIMY MOVIES is not running.
+ * Checks GitHub Releases while NEXORA is not running.
  * The worker only announces an update; UpdateActivity handles notes,
  * in-app download progress, verification and the system installer.
  */
@@ -46,7 +46,7 @@ public final class UpdateCheckWorker extends Worker {
             c.setConnectTimeout(12000);
             c.setReadTimeout(15000);
             c.setRequestProperty("Accept", "application/vnd.github+json");
-            c.setRequestProperty("User-Agent", "GRIMY-MOVIES-UpdateWorker");
+            c.setRequestProperty("User-Agent", "NEXORA-UpdateWorker");
             if (c.getResponseCode() != 200) return Result.retry();
 
             StringBuilder body = new StringBuilder();
@@ -121,7 +121,7 @@ public final class UpdateCheckWorker extends Worker {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT);
-            channel.setDescription("New GRIMY MOVIES versions and release announcements");
+            channel.setDescription("New NEXORA versions and release announcements");
             nm.createNotificationChannel(channel);
         }
         Intent open = new Intent(context, UpdateActivity.class);
@@ -140,8 +140,8 @@ public final class UpdateCheckWorker extends Worker {
         if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(context, CHANNEL_ID);
         else b = new Notification.Builder(context);
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("GRIMY MOVIES " + version + " available")
-                .setContentText("A new version is ready. Open GRIMY MOVIES to review what's new, download the verified APK and install.")
+                .setContentTitle("NEXORA " + version + " available")
+                .setContentText("A new version is ready. Open NEXORA to review what's new, download the verified APK and install.")
                 .setContentIntent(pi)
                 .setAutoCancel(true);
         nm.notify(811, b.build());
@@ -171,7 +171,7 @@ public final class UpdateCheckWorker extends Worker {
         }
         String cleaned = out.toString().trim();
         if (cleaned.isEmpty()) {
-            return "GRIMY MOVIES " + (version == null ? "" : version).trim()
+            return "NEXORA " + (version == null ? "" : version).trim()
                     + "\n\nBug fixes and improvements.\nIn-app updates keep installing without opening a browser.";
         }
         if (cleaned.length() > 500) cleaned = cleaned.substring(0, 497) + "...";
