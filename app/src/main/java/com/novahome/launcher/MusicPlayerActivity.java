@@ -124,8 +124,20 @@ public final class MusicPlayerActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(8), dp(14), dp(8));
-        setContentView(root);
+        root.setPadding(dp(14), dp(8), dp(14), dp(18));
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+
+        // One page-level scroller keeps the player, controls, search and library
+        // reachable on short displays instead of trapping scrolling in the song list.
+        ScrollView pageScroll = new ScrollView(this);
+        pageScroll.setFillViewport(true);
+        pageScroll.setClipToPadding(false);
+        pageScroll.setVerticalScrollBarEnabled(false);
+        pageScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        pageScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        pageScroll.addView(root, new ScrollView.LayoutParams(-1, -2));
+        setContentView(pageScroll);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -160,7 +172,8 @@ public final class MusicPlayerActivity extends Activity {
         stage.setElevation(dp(3));
         visualizer = new Nexora3DVisualizer(this);
         int availableHeightDp = Math.round(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
-        int visualizerHeight = availableHeightDp < 700 ? 78 : (availableHeightDp < 780 ? 96 : 112);
+        // Keep the visualizer deliberately compact; the entire page now scrolls.
+        int visualizerHeight = availableHeightDp < 680 ? 64 : (availableHeightDp < 760 ? 78 : 96);
         stage.addView(visualizer, new LinearLayout.LayoutParams(-1, dp(visualizerHeight)));
         TextView live = text("✦   LIVE VISUALIZER", 10, 0xFFD8B7FF, true);
         live.setGravity(Gravity.CENTER);
@@ -255,13 +268,12 @@ public final class MusicPlayerActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
 
-        ScrollView listScroll = new ScrollView(this);
-        listScroll.setFillViewport(false);
-        listScroll.setVerticalScrollBarEnabled(false);
         trackList = new LinearLayout(this);
         trackList.setOrientation(LinearLayout.VERTICAL);
-        listScroll.addView(trackList);
-        root.addView(listScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        trackList.setClipToPadding(false);
+        // The page ScrollView owns vertical movement, so every section can be
+        // reached even when the keyboard or a compact viewport reduces height.
+        root.addView(trackList, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void playEntrance() {
