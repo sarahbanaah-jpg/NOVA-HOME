@@ -26,17 +26,8 @@ public class LauncherActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        android.content.SharedPreferences authPrefs = getSharedPreferences("grimy_suite", MODE_PRIVATE);
-        String sessionToken = authPrefs.getString("access_token", "");
-        String sessionEmail = authPrefs.getString("email", "");
-        if (sessionToken.isEmpty() || !"leonelsquare7@gmail.com".equalsIgnoreCase(sessionEmail)) {
-            authPrefs.edit().clear().apply();
-            Intent gate = new Intent(this, LoginActivity.class);
-            gate.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(gate);
-            finish();
-            return;
-        }
+        // Guest access is the default. Admin authentication is optional and only
+        // unlocks the private administrator controls in the menu.
         showOpeningAnimation();
     }
 
@@ -367,7 +358,7 @@ public class LauncherActivity extends Activity {
         } : new String[] {
                 "Home", "What's Coming · Grimy Phone", "Watch Movies · Coming Soon", "GRIMI AI Assistant", "Orbit assistant", "Check for app updates",
                 "Device Community", "GRIMY Control Center", "GRIMY SHARE", "GRIMY SUITE", "Orbit Intelligence Studio",
-                "NEXORA Life", "Personalize NEXORA", "About NEXORA", "Sign out"
+                "NEXORA Life", "Personalize NEXORA", "About NEXORA", "Administrator sign-in"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -387,10 +378,10 @@ public class LauncherActivity extends Activity {
                     .setMessage("NEXORA " + getVersionName() + " — personalization foundation, Orbit, GRIMI AI, Share, Suite.")
                     .setPositiveButton("OK", null).show();
             else if (isAdmin && which == 14) startActivity(new Intent(this, NotificationAdminActivity.class));
-            else if ((!isAdmin && which == 14) || (isAdmin && which == 15)) {
+            else if (!isAdmin && which == 14) startActivity(new Intent(this, LoginActivity.class));
+            else if (isAdmin && which == 15) {
                 authPrefs.edit().clear().apply();
-                startActivity(new Intent(this, LoginActivity.class));
-                finish();
+                toast("Signed out. You are continuing as a guest.");
             }
         }).show();
     }
