@@ -124,7 +124,7 @@ public final class MusicPlayerActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(16), dp(12), dp(16), dp(10));
+        root.setPadding(dp(14), dp(8), dp(14), dp(8));
         setContentView(root);
 
         LinearLayout top = new LinearLayout(this);
@@ -146,7 +146,7 @@ public final class MusicPlayerActivity extends Activity {
         heading.addView(tag, new LinearLayout.LayoutParams(-2, dp(32)));
         root.addView(heading);
         TextView subtitle = text("A calmer space for everything you love to hear.", 12, MUTED, false);
-        root.addView(subtitle, margin(-1, -2, 0, 12));
+        root.addView(subtitle, margin(-1, -2, 0, 8));
 
         LinearLayout stage = new LinearLayout(this);
         stage.setOrientation(LinearLayout.VERTICAL);
@@ -159,11 +159,13 @@ public final class MusicPlayerActivity extends Activity {
         stage.setBackground(stageBg);
         stage.setElevation(dp(3));
         visualizer = new Nexora3DVisualizer(this);
-        stage.addView(visualizer, new LinearLayout.LayoutParams(-1, dp(126)));
+        int availableHeightDp = Math.round(getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
+        int visualizerHeight = availableHeightDp < 700 ? 78 : (availableHeightDp < 780 ? 96 : 112);
+        stage.addView(visualizer, new LinearLayout.LayoutParams(-1, dp(visualizerHeight)));
         TextView live = text("✦   LIVE VISUALIZER", 10, 0xFFD8B7FF, true);
         live.setGravity(Gravity.CENTER);
         stage.addView(live);
-        root.addView(stage, margin(-1, dp(154), 0, 12));
+        root.addView(stage, margin(-1, dp(visualizerHeight + 28), 0, 8));
 
         title = text("Choose a song", 20, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
@@ -204,7 +206,7 @@ public final class MusicPlayerActivity extends Activity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
-        controls.setPadding(0, dp(6), 0, dp(10));
+        controls.setPadding(0, dp(3), 0, dp(6));
         shuffleBtn = control("⇄", false);
         TextView previous = control("⏮", false);
         playButton = control("▶", true);
