@@ -147,7 +147,7 @@ public class LauncherActivity extends Activity {
         android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
         int screenWidthDp = Math.round(metrics.widthPixels / metrics.density);
         int screenHeightDp = Math.round(metrics.heightPixels / metrics.density);
-        compactAtBuild = NexoraTheme.isCompact(this) || screenWidthDp < 360 || screenHeightDp < 720;
+        compactAtBuild = NexoraTheme.isCompact(this) || screenWidthDp < 400 || screenHeightDp < 760;
         final int primaryHeight = compactAtBuild ? 52 : 58;
         final int featuredHeight = compactAtBuild ? 54 : 62;
         final int utilityHeight = compactAtBuild ? 48 : 54;
@@ -220,19 +220,19 @@ public class LauncherActivity extends Activity {
         movies.setOnClickListener(v -> showComingSoon());
 
         grimiShortcut = primaryAction("✦  GRIMI AI ASSISTANT");
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(58));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, dp(primaryHeight));
         gp.topMargin = dp(actionGap);
         modeChooser.addView(grimiShortcut, gp);
         grimiShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimiAiActivity.class)));
 
         orbitShortcut = primaryAction("◈  ORBIT ASSISTANT");
-        LinearLayout.LayoutParams orbitLp = new LinearLayout.LayoutParams(-1, dp(58));
+        LinearLayout.LayoutParams orbitLp = new LinearLayout.LayoutParams(-1, dp(primaryHeight));
         orbitLp.topMargin = dp(actionGap);
         modeChooser.addView(orbitShortcut, orbitLp);
         orbitShortcut.setOnClickListener(v -> startActivity(new Intent(this, OrbitActivity.class)));
 
         musicShortcut = primaryAction("♫  NEXORA MUSIC");
-        LinearLayout.LayoutParams musicParams = new LinearLayout.LayoutParams(-1, dp(62));
+        LinearLayout.LayoutParams musicParams = new LinearLayout.LayoutParams(-1, dp(featuredHeight));
         musicParams.topMargin = dp(actionGap);
         modeChooser.addView(musicShortcut, musicParams);
         musicShortcut.setOnClickListener(v -> {
@@ -250,25 +250,25 @@ public class LauncherActivity extends Activity {
         updatesShortcut.setOnClickListener(v -> { if (updateManager != null) updateManager.check(true); });
 
         shareShortcut = action("↗  GRIMY SHARE");
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(54));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(utilityHeight));
         sp.topMargin = dp(actionGap);
         modeChooser.addView(shareShortcut, sp);
         shareShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimyShareActivity.class)));
 
         suiteShortcut = action("✦  GRIMY SUITE");
-        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(54));
+        LinearLayout.LayoutParams suiteParams = new LinearLayout.LayoutParams(-1, dp(utilityHeight));
         suiteParams.topMargin = dp(actionGap);
         modeChooser.addView(suiteShortcut, suiteParams);
         suiteShortcut.setOnClickListener(v -> startActivity(new Intent(this, GrimySuiteActivity.class)));
 
         lifeShortcut = primaryAction("✧  NEXORA LIFE");
-        LinearLayout.LayoutParams lifeParams = new LinearLayout.LayoutParams(-1, dp(58));
+        LinearLayout.LayoutParams lifeParams = new LinearLayout.LayoutParams(-1, dp(primaryHeight));
         lifeParams.topMargin = dp(actionGap);
         modeChooser.addView(lifeShortcut, lifeParams);
         lifeShortcut.setOnClickListener(v -> startActivity(new Intent(this, NexoraLifeActivity.class)));
 
         TextView featuresBtn = action("✦  FEATURE PACK 4.7");
-        LinearLayout.LayoutParams featParams = new LinearLayout.LayoutParams(-1, dp(54));
+        LinearLayout.LayoutParams featParams = new LinearLayout.LayoutParams(-1, dp(utilityHeight));
         featParams.topMargin = dp(actionGap);
         modeChooser.addView(featuresBtn, featParams);
         featuresBtn.setOnClickListener(v -> {
@@ -287,7 +287,6 @@ public class LauncherActivity extends Activity {
         homeScroll.setVerticalScrollBarEnabled(false);
         homeScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         homeScroll.setSmoothScrollingEnabled(true);
-        homeScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         homeScroll.addView(modeChooser, new ScrollView.LayoutParams(-1, -2));
         root.addView(homeScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
