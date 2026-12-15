@@ -5,6 +5,9 @@ on:
     branches: [ main ]
     paths:
       - 'app/**'
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firebase.json'
       - '*.gradle'
       - 'gradle.properties'
       - '.github/workflows/android-build.yml'

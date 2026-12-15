@@ -169,7 +169,7 @@ public final class LoginActivity extends Activity {
             if (result.has("access_token")) {
                 JSONObject user = result.optJSONObject("user");
                 String verifiedEmail = user == null ? "" : user.optString("email", "");
-                if (!ADMIN_EMAIL.equalsIgnoreCase(verifiedEmail)) { setStatus("Access denied. The authenticated account is not the NEXORA administrator."); return; }
+                if (!ADMIN_EMAIL.equalsIgnoreCase(verifiedEmail) || (user != null && user.optString("email_confirmed_at", user.optString("confirmed_at", "")).isEmpty())) { setStatus("Access denied. Sign in with the verified administrator email account."); return; }
                 saveSession(result);
                 openApp();
             } else setStatus("Sign-in did not return a session. Check your details.");
