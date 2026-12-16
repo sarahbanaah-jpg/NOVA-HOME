@@ -1,6 +1,7 @@
 package com.novahome.launcher;
 
 import android.Manifest;
+import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
@@ -24,10 +25,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Locale;
 
-/**
- * Orbit assistant — full command surface restored for 4.9.1.
- * Open via OrbitTermsActivity (agree gate).
- */
+/** Orbit assistant — Lexington terms open via OrbitTermsActivity. */
 public class OrbitActivity extends Activity implements TextToSpeech.OnInitListener {
     private static final int REQ_SPEECH = 7101;
     private static final int REQ_MIC = 7102;
@@ -192,10 +190,16 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         if (lower.contains("whatsapp")) { openApp("com.whatsapp"); return "Opening WhatsApp."; }
         if (lower.contains("youtube")) { openApp("com.google.android.youtube"); return "Opening YouTube."; }
         if (lower.contains("chrome")) { openApp("com.android.chrome"); return "Opening Chrome."; }
-        if (lower.contains("torch") || lower.contains("flashlight")) return "Use SETUP and phone control for torch commands when Accessibility is on.";
-        if (lower.contains("battery")) return "Check your status bar for battery, or enable full phone control in SETUP.";
+        if (lower.contains("torch") || lower.contains("flashlight"))
+            return "Enable Accessibility in SETUP for full torch control, or use your phone quick settings.";
+        if (lower.contains("battery"))
+            return "Check your status bar for battery, or enable full phone control in SETUP.";
         if (lower.contains("go home") || lower.equals("home")) {
-            try { OrbitAccessibilityService.globalHome(); return "Going home."; } catch (Throwable t) { return "Enable Accessibility in SETUP."; }
+            try {
+                if (OrbitAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_HOME))
+                    return "Going home.";
+                return "Enable Accessibility in SETUP.";
+            } catch (Throwable t) { return "Enable Accessibility in SETUP."; }
         }
         return "Got it. For full Jarvis control enable Accessibility in SETUP, then try commands like open WhatsApp, torch on, volume up, or read the screen.";
     }
