@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
@@ -18,13 +19,11 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /**
- * NEXORA 4.9 — minimal home.
- * Other product features are discontinued for users.
- * Remaining: Grimy AI + Orbit assistants.
- * Updates stay hidden: quiet auto-check opens UpdateActivity when a new release exists.
+ * NEXORA 4.9.1 — animated minimal home.
+ * Discontinued notice + Grimy + Orbit only.
+ * Silent updates open UpdateActivity when a release exists.
  */
 public class LauncherActivity extends Activity {
     private static final int BG = 0xFF07060C;
@@ -36,8 +35,10 @@ public class LauncherActivity extends Activity {
     private LinearLayout homePanel;
     private TextView statusLabel;
     private ProgressBar quietProgress;
+    private View pulseRing;
     private int secretTaps;
     private long lastTapMs;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
@@ -58,6 +59,20 @@ public class LauncherActivity extends Activity {
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{0xFF080916, 0xFF151027, 0xFF070810}));
         setContentView(splash);
+
+        View glow = new View(this);
+        GradientDrawable glowBg = new GradientDrawable();
+        glowBg.setShape(GradientDrawable.OVAL);
+        glowBg.setColors(new int[]{0x669B75FF, 0x00000000});
+        glow.setBackground(glowBg);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(dp(220), dp(220), Gravity.CENTER);
+        glp.bottomMargin = dp(40);
+        splash.addView(glow, glp);
+        glow.setScaleX(0.6f);
+        glow.setScaleY(0.6f);
+        glow.setAlpha(0f);
+        glow.animate().alpha(1f).scaleX(1.15f).scaleY(1.15f).setDuration(900)
+                .setInterpolator(new DecelerateInterpolator()).start();
 
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
@@ -91,35 +106,32 @@ public class LauncherActivity extends Activity {
         tp.topMargin = dp(10);
         center.addView(tag, tp);
 
-        emblem.setScaleX(0.55f);
-        emblem.setScaleY(0.55f);
+        emblem.setScaleX(0.5f);
+        emblem.setScaleY(0.5f);
         emblem.setAlpha(0f);
         name.setAlpha(0f);
-        name.setTranslationY(dp(14));
+        name.setTranslationY(dp(16));
         tag.setAlpha(0f);
 
-        emblem.animate().alpha(1f).scaleX(1.05f).scaleY(1.05f).setDuration(720)
-                .setInterpolator(new DecelerateInterpolator(1.2f))
-                .withEndAction(() -> emblem.animate().scaleX(1f).scaleY(1f).setDuration(360)
-                        .setInterpolator(new OvershootInterpolator(1.12f)).start())
+        emblem.animate().alpha(1f).scaleX(1.06f).scaleY(1.06f).setDuration(780)
+                .setInterpolator(new DecelerateInterpolator(1.15f))
+                .withEndAction(() -> emblem.animate().scaleX(1f).scaleY(1f).setDuration(380)
+                        .setInterpolator(new OvershootInterpolator(1.18f)).start())
                 .start();
-        name.animate().alpha(1f).translationY(0f).setStartDelay(380).setDuration(560)
+        name.animate().alpha(1f).translationY(0f).setStartDelay(400).setDuration(560)
                 .setInterpolator(new DecelerateInterpolator(1.35f)).start();
-        tag.animate().alpha(1f).setStartDelay(620).setDuration(480)
+        tag.animate().alpha(1f).setStartDelay(640).setDuration(480)
                 .setInterpolator(new DecelerateInterpolator()).start();
 
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        main.postDelayed(() -> {
             if (isFinishing() || isDestroyed()) return;
-            buildHome();
-            if (homePanel != null) {
-                homePanel.setAlpha(0f);
-                homePanel.setTranslationY(dp(18));
-                homePanel.animate().alpha(1f).translationY(0f).setDuration(420)
-                        .setInterpolator(new DecelerateInterpolator(1.3f)).start();
-            }
-            wireHiddenUpdater();
-            new Handler(Looper.getMainLooper()).postDelayed(this::quietCheck, 1600);
-        }, 1600);
+            splash.animate().alpha(0f).setDuration(280).withEndAction(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                buildHome();
+                wireHiddenUpdater();
+                main.postDelayed(this::quietCheck, 1500);
+            }).start();
+        }, 1650);
     }
 
     private void buildHome() {
@@ -138,7 +150,21 @@ public class LauncherActivity extends Activity {
         homePanel.setPadding(dp(24), dp(48), dp(24), dp(36));
         scroll.addView(homePanel);
 
-        // Emblem (secret: 7 taps = manual update check)
+        FrameLayout emblemHost = new FrameLayout(this);
+        LinearLayout.LayoutParams ehp = new LinearLayout.LayoutParams(dp(110), dp(110));
+        ehp.bottomMargin = dp(14);
+        ehp.gravity = Gravity.CENTER_HORIZONTAL;
+        homePanel.addView(emblemHost, ehp);
+
+        pulseRing = new View(this);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setStroke(dp(2), 0x669B75FF);
+        ring.setColor(Color.TRANSPARENT);
+        pulseRing.setBackground(ring);
+        emblemHost.addView(pulseRing, new FrameLayout.LayoutParams(-1, -1));
+        startPulse();
+
         FrameLayout emblem = new FrameLayout(this);
         GradientDrawable emblemBg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -149,9 +175,8 @@ public class LauncherActivity extends Activity {
         TextView mark = label("N", 36, Color.WHITE, true);
         mark.setGravity(Gravity.CENTER);
         emblem.addView(mark, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(dp(84), dp(84));
-        ep.bottomMargin = dp(18);
-        homePanel.addView(emblem, ep);
+        FrameLayout.LayoutParams elp = new FrameLayout.LayoutParams(dp(84), dp(84), Gravity.CENTER);
+        emblemHost.addView(emblem, elp);
         emblem.setOnClickListener(v -> onSecretTap());
 
         TextView title = label("NEXORA", 24, Color.WHITE, true);
@@ -165,7 +190,6 @@ public class LauncherActivity extends Activity {
         vp.topMargin = dp(6);
         homePanel.addView(version, vp);
 
-        // Discontinued notice card
         LinearLayout notice = new LinearLayout(this);
         notice.setOrientation(LinearLayout.VERTICAL);
         notice.setPadding(dp(18), dp(18), dp(18), dp(18));
@@ -178,17 +202,15 @@ public class LauncherActivity extends Activity {
         np.topMargin = dp(28);
         homePanel.addView(notice, np);
 
-        TextView noticeTitle = label("Features discontinued", 15, PINK, true);
-        notice.addView(noticeTitle);
+        notice.addView(label("Features discontinued", 15, PINK, true));
         TextView noticeBody = label(
-                "Music, Life, Movies, Share, Suite, What's Coming, and the rest of the old home tools are no longer available in this version.\n\n" +
-                        "Only Grimy AI and Orbit remain. Updates still install inside the app when a new release is published.",
+                "Music, Life, Movies, Share, Suite, What's Coming, and the rest of the old home tools are no longer available in this version.\n\n"
+                        + "Only Grimy AI and Orbit remain. Updates still install inside the app when a new release is published.",
                 13, MUTED, false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(10);
         notice.addView(noticeBody, bp);
 
-        // Assistants only
         TextView section = label("ASSISTANTS", 11, VIOLET, true);
         section.setLetterSpacing(0.14f);
         section.setGravity(Gravity.CENTER);
@@ -231,31 +253,44 @@ public class LauncherActivity extends Activity {
         qp.gravity = Gravity.CENTER_HORIZONTAL;
         homePanel.addView(quietProgress, qp);
 
-        // Stagger children in
         for (int i = 0; i < homePanel.getChildCount(); i++) {
             View child = homePanel.getChildAt(i);
             child.setAlpha(0f);
-            child.setTranslationY(dp(12));
+            child.setTranslationY(dp(14));
             child.animate().alpha(1f).translationY(0f)
-                    .setStartDelay(40L * i)
-                    .setDuration(320L)
+                    .setStartDelay(45L * i)
+                    .setDuration(340L)
                     .setInterpolator(new DecelerateInterpolator(1.3f))
                     .start();
         }
+    }
+
+    private void startPulse() {
+        if (pulseRing == null) return;
+        pulseRing.animate().cancel();
+        pulseRing.setScaleX(1f);
+        pulseRing.setScaleY(1f);
+        pulseRing.setAlpha(0.75f);
+        pulseRing.animate()
+                .scaleX(1.35f).scaleY(1.35f).alpha(0f)
+                .setDuration(1600)
+                .setInterpolator(new AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
+                    if (pulseRing != null && !isFinishing()) startPulse();
+                })
+                .start();
     }
 
     private void wireHiddenUpdater() {
         try { UpdateWorkScheduler.schedule(getApplicationContext()); } catch (Exception ignored) {}
         updateManager = new UpdateManager(this, new UpdateManager.Listener() {
             @Override public void onMessage(String message) {
-                // Stay quiet for auto-checks; only surface clear outcomes briefly
                 if (message == null) return;
                 String m = message.toLowerCase();
                 if (m.contains("latest") || m.contains("could not") || m.contains("already"))
                     showStatus(message);
             }
             @Override public void onUpdateAvailable(String version, String notes, Runnable download) {
-                // UpdateManager already opens UpdateActivity; keep UI calm
                 showStatus("Opening update…");
                 setQuietProgress(false);
             }
@@ -268,7 +303,7 @@ public class LauncherActivity extends Activity {
         if (updateManager == null) return;
         setQuietProgress(true);
         updateManager.check(false);
-        new Handler(Looper.getMainLooper()).postDelayed(() -> setQuietProgress(false), 9000);
+        main.postDelayed(() -> setQuietProgress(false), 9000);
     }
 
     private void onSecretTap() {
@@ -301,7 +336,7 @@ public class LauncherActivity extends Activity {
         statusLabel.setText(msg == null ? "" : msg);
         statusLabel.setAlpha(0f);
         statusLabel.animate().alpha(1f).setDuration(260).start();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        main.postDelayed(() -> {
             if (statusLabel == null) return;
             statusLabel.animate().alpha(0f).setDuration(360)
                     .withEndAction(() -> statusLabel.setText(""))
@@ -340,7 +375,7 @@ public class LauncherActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "4.9.0";
+            return "4.9.1";
         }
     }
 
@@ -361,5 +396,12 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (updateManager != null) updateManager.resumeInstall();
+        if (pulseRing != null) startPulse();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (pulseRing != null) pulseRing.animate().cancel();
     }
 }
