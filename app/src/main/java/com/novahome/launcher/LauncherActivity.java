@@ -225,7 +225,7 @@ public class LauncherActivity extends Activity {
         vcp.topMargin = dp(12);
         homePanel.addView(vpnCard, vcp);
         vpnCard.addView(label("◉  GRIMY VPN", 17, Color.WHITE, true));
-        TextView vpnDescription = label("Free test server • US Virginia • OpenVPN TCP 443", 12, MUTED, false);
+        TextView vpnDescription = label("US Virginia test gateway • OpenVPN TCP 443", 12, MUTED, false);
         LinearLayout.LayoutParams vdp = new LinearLayout.LayoutParams(-1, -2);
         vdp.topMargin = dp(7);
         vpnCard.addView(vpnDescription, vdp);
