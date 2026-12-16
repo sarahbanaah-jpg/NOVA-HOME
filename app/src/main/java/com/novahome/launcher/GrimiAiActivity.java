@@ -80,7 +80,6 @@ public class GrimiAiActivity extends Activity {
     private static final class ChatMessage {
         final String role;
         final String content;
-
         ChatMessage(String role, String content) {
             this.role = role;
             this.content = content;
@@ -91,16 +90,12 @@ public class GrimiAiActivity extends Activity {
         final String answer;
         final String error;
         final String quotaText;
-
         ApiResult(String answer, String error, String quotaText) {
             this.answer = answer;
             this.error = error;
             this.quotaText = quotaText;
         }
-
-        boolean isSuccess() {
-            return answer != null && !answer.isEmpty();
-        }
+        boolean isSuccess() { return answer != null && !answer.isEmpty(); }
     }
 
     @Override
@@ -108,14 +103,12 @@ public class GrimiAiActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         deviceId = prefs.getString("device_id", null);
         if (deviceId == null || deviceId.trim().isEmpty()) {
             deviceId = UUID.randomUUID().toString();
             prefs.edit().putString("device_id", deviceId).apply();
         }
-
         chatPrefs = getSharedPreferences(CHAT_PREFS, MODE_PRIVATE);
         buildUi();
         addMessage("assistant", "Hi, I'm GRIMI. What can I help you with?");
@@ -156,13 +149,11 @@ public class GrimiAiActivity extends Activity {
 
         TextView newChat = label("＋", 25, TEXT, false);
         newChat.setGravity(Gravity.CENTER);
-        newChat.setContentDescription("Start a new chat");
         header.addView(newChat, new LinearLayout.LayoutParams(dp(46), dp(44)));
         newChat.setOnClickListener(v -> startNewChat());
 
         TextView device = label("ID", 11, MUTED, true);
         device.setGravity(Gravity.CENTER);
-        device.setContentDescription("Copy device ID");
         header.addView(device, new LinearLayout.LayoutParams(dp(34), dp(44)));
         device.setOnClickListener(v -> copyDeviceId());
 
@@ -173,7 +164,6 @@ public class GrimiAiActivity extends Activity {
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
         messages = new LinearLayout(this);
         messages.setOrientation(LinearLayout.VERTICAL);
         messages.setPadding(0, dp(17), 0, dp(18));
@@ -186,7 +176,7 @@ public class GrimiAiActivity extends Activity {
         statusParams.bottomMargin = dp(5);
         root.addView(status, statusParams);
 
-        quota = label("Daily usage limits apply", 10, 0xFF77737F, false);
+        quota = label(DailyQuota.statusLine(this), 10, 0xFF77737F, false);
         quota.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams quotaParams = new LinearLayout.LayoutParams(-1, -2);
         quotaParams.bottomMargin = dp(8);
@@ -204,7 +194,6 @@ public class GrimiAiActivity extends Activity {
         mic.setImageResource(android.R.drawable.ic_btn_speak_now);
         mic.setColorFilter(0xFFD2C8E5);
         mic.setBackgroundColor(Color.TRANSPARENT);
-        mic.setContentDescription("Speak a message");
         composer.addView(mic, new LinearLayout.LayoutParams(dp(42), dp(44)));
         mic.setOnClickListener(v -> startVoice());
 
@@ -228,7 +217,6 @@ public class GrimiAiActivity extends Activity {
         sendBg.setColor(0xFF9674D8);
         sendBg.setShape(GradientDrawable.OVAL);
         send.setBackground(sendBg);
-        send.setContentDescription("Send message");
         composer.addView(send, new LinearLayout.LayoutParams(dp(43), dp(43)));
         send.setOnClickListener(v -> submit());
         root.addView(composer);
@@ -251,9 +239,7 @@ public class GrimiAiActivity extends Activity {
                 if (rawHistory != null) {
                     saved = new JSONArray(rawHistory);
                 } else {
-                    // Migrate the previous multi-conversation format without blocking the UI.
-                    JSONArray conversations = new JSONArray(
-                            chatPrefs.getString("conversations", "[]"));
+                    JSONArray conversations = new JSONArray(chatPrefs.getString("conversations", "[]"));
                     String selectedId = chatPrefs.getString("current_chat_id", null);
                     saved = new JSONArray();
                     for (int i = 0; i < conversations.length(); i++) {
@@ -295,21 +281,17 @@ public class GrimiAiActivity extends Activity {
         boolean assistant = "assistant".equals(role);
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
-
         if (assistant) {
             LinearLayout heading = new LinearLayout(this);
             heading.setGravity(Gravity.CENTER_VERTICAL);
-            heading.addView(label("✦", 16, ACCENT, true),
-                    new LinearLayout.LayoutParams(dp(25), dp(27)));
+            heading.addView(label("✦", 16, ACCENT, true), new LinearLayout.LayoutParams(dp(25), dp(27)));
             heading.addView(label("GRIMI", 12, 0xFFD9C9F8, true));
             block.addView(heading);
-
             TextView body = label(content, 15, TEXT, false);
             body.setTextIsSelectable(true);
             body.setLineSpacing(dp(4), 1.0f);
             body.setPadding(dp(2), dp(6), dp(2), dp(4));
             block.addView(body, new LinearLayout.LayoutParams(-1, -2));
-
             TextView copy = label("Copy", 11, MUTED, true);
             copy.setPadding(dp(3), dp(7), dp(12), dp(7));
             copy.setOnClickListener(v -> {
@@ -326,13 +308,11 @@ public class GrimiAiActivity extends Activity {
             bubble.setColor(USER_BUBBLE);
             bubble.setCornerRadius(dp(19));
             body.setBackground(bubble);
-
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.END);
             line.addView(body, new LinearLayout.LayoutParams(-2, -2));
             block.addView(line);
         }
-
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = assistant ? dp(20) : dp(14);
         messages.addView(block, params);
@@ -345,13 +325,11 @@ public class GrimiAiActivity extends Activity {
         if (requestInProgress || destroyed) return;
         String prompt = input.getText().toString().trim();
         if (prompt.isEmpty()) return;
-
         input.setText("");
         Object service = getSystemService(Context.INPUT_METHOD_SERVICE);
         if (service instanceof InputMethodManager) {
             ((InputMethodManager) service).hideSoftInputFromWindow(input.getWindowToken(), 0);
         }
-
         chatTouched = true;
         addToHistory("user", prompt);
         addMessage("user", prompt);
@@ -374,8 +352,7 @@ public class GrimiAiActivity extends Activity {
                     object.put("role", item.role);
                     object.put("content", item.content);
                     saved.put(object);
-                } catch (Exception ignored) {
-                }
+                } catch (Exception ignored) {}
             }
             chatPrefs.edit().putString(HISTORY_KEY, saved.toString()).apply();
         });
@@ -397,6 +374,20 @@ public class GrimiAiActivity extends Activity {
 
     private void sendRequest() {
         if (requestInProgress || destroyed) return;
+        if (!DailyQuota.canUse(this)) {
+            String msg = "Daily limit reached (50 / day on this device). Try again tomorrow.";
+            addMessage("assistant", msg);
+            if (quota != null) quota.setText(DailyQuota.statusLine(this));
+            status.setText("Limit reached");
+            return;
+        }
+        if (!DailyQuota.consume(this)) {
+            addMessage("assistant", "Daily limit reached (50 / day). Try again tomorrow.");
+            if (quota != null) quota.setText(DailyQuota.statusLine(this));
+            return;
+        }
+        if (quota != null) quota.setText(DailyQuota.statusLine(this));
+
         requestInProgress = true;
         setBusy(true);
         status.setText("GRIMI is thinking…");
@@ -412,11 +403,13 @@ public class GrimiAiActivity extends Activity {
                     addToHistory("assistant", result.answer);
                     addMessage("assistant", result.answer);
                     if (result.quotaText != null) quota.setText(result.quotaText);
+                    else if (quota != null) quota.setText(DailyQuota.statusLine(GrimiAiActivity.this));
                     status.setText("Ready");
                 } else {
                     addMessage("assistant", result.error == null
                             ? "GRIMI could not respond. Please try again." : result.error);
                     if (result.quotaText != null) quota.setText(result.quotaText);
+                    else if (quota != null) quota.setText(DailyQuota.statusLine(GrimiAiActivity.this));
                     status.setText("Ready");
                 }
             });
@@ -459,14 +452,9 @@ public class GrimiAiActivity extends Activity {
             int code = connection.getResponseCode();
             InputStream stream = (code >= 200 && code < 300)
                     ? connection.getInputStream() : connection.getErrorStream();
-            if (stream == null) {
-                return new ApiResult(null, "GRIMI's server returned an empty response (HTTP "
-                        + code + "). Please try again.", null);
-            }
-
             StringBuilder raw = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            if (stream != null) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
                 String line;
                 while ((line = reader.readLine()) != null) {
                     raw.append(line);
@@ -529,71 +517,52 @@ public class GrimiAiActivity extends Activity {
 
     private void copyDeviceId() {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("GRIMI device ID", deviceId));
+        clipboard.setPrimaryClip(ClipData.newPlainText("device_id", deviceId));
         Toast.makeText(this, "Device ID copied", Toast.LENGTH_SHORT).show();
     }
 
     private void startVoice() {
-        if (destroyed || requestInProgress) return;
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Speech recognition is not available on this device.",
-                    Toast.LENGTH_LONG).show();
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 81);
             return;
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 41);
-            return;
-        }
-
         try {
-            if (recognizer != null) recognizer.destroy();
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            recognizer.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle params) {
-                    if (!destroyed) status.setText("Listening…");
-                }
-                @Override public void onBeginningOfSpeech() {}
-                @Override public void onRmsChanged(float rmsdB) {}
-                @Override public void onBufferReceived(byte[] buffer) {}
-                @Override public void onEndOfSpeech() {
-                    if (!destroyed) status.setText("Processing voice…");
-                }
-                @Override public void onError(int error) {
-                    if (!destroyed) status.setText("Ready");
-                }
-                @Override public void onResults(Bundle results) {
-                    if (destroyed) return;
-                    ArrayList<String> matches =
-                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        input.setText(matches.get(0));
-                        submit();
-                    } else {
+            if (recognizer == null) {
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                recognizer.setRecognitionListener(new RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) { status.setText("Listening…"); }
+                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onRmsChanged(float rmsdB) {}
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() { status.setText("Processing…"); }
+                    @Override public void onError(int error) { status.setText("Ready"); }
+                    @Override public void onResults(Bundle results) {
+                        ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (list != null && !list.isEmpty()) {
+                            input.setText(list.get(0));
+                            submit();
+                        }
                         status.setText("Ready");
                     }
-                }
-                @Override public void onPartialResults(Bundle partialResults) {}
-                @Override public void onEvent(int eventType, Bundle params) {}
-            });
-
+                    @Override public void onPartialResults(Bundle partialResults) {}
+                    @Override public void onEvent(int eventType, Bundle params) {}
+                });
+            }
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             recognizer.startListening(intent);
-        } catch (Exception error) {
-            status.setText("Ready");
-            Toast.makeText(this, "Could not start voice input.", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Voice not available", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private TextView label(String value, float size, int color, boolean bold) {
+    private TextView label(String text, float size, int color, boolean bold) {
         TextView view = new TextView(this);
-        view.setText(value);
+        view.setText(text);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(null, Typeface.BOLD);
+        if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
         return view;
     }
 
@@ -602,14 +571,18 @@ public class GrimiAiActivity extends Activity {
     }
 
     @Override
-    public void onDestroy() {
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 81 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startVoice();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
         destroyed = true;
         if (recognizer != null) {
-            try {
-                recognizer.cancel();
-                recognizer.destroy();
-            } catch (Exception ignored) {
-            }
+            try { recognizer.destroy(); } catch (Exception ignored) {}
             recognizer = null;
         }
         io.shutdownNow();
