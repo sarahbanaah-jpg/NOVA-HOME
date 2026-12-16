@@ -92,6 +92,7 @@
         <activity android:name=".MusicPlayerActivity" android:exported="false" android:screenOrientation="portrait"/>
         <service android:name=".MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <activity android:name=".GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".OrbitTermsActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".OrbitActivity" android:exported="false" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize"/>
         <receiver android:name=".BootCompletedReceiver" android:exported="true" android:enabled="true">
             <intent-filter>
