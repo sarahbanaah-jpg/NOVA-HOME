@@ -520,6 +520,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
 
                 JSONObject payload = new JSONObject();
                 payload.put("device_id", deviceId);
+                payload.put("assistant", "orbit");
                 JSONArray messages = new JSONArray();
                 for (JSONObject item : aiHistory) messages.put(item);
                 payload.put("messages", messages);
