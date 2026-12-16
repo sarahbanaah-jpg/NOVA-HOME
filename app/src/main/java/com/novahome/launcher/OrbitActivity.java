@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 /**
- * Orbit — Jarvis-style voice.
+ * Orbit — Jarvis-style male voice.
  * In-app SpeechRecognizer (no Google popup UI).
  * Continuous conversation with barge-in interrupt.
  */
@@ -47,7 +47,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     private boolean speaking;
     private SpeechRecognizer recognizer;
     private boolean listening;
-    private boolean continuous; // stay in conversation mode
+    private boolean continuous;
     private boolean restartAfterTts;
 
     @Override
@@ -76,7 +76,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(dp(10), 0, 0, 0);
         titles.addView(label("ORBIT", 22, 0xFF5CE1FF, true));
-        titles.addView(label("Created by Lexington · Jarvis voice", 12, 0xFF7A8BA8, false));
+        titles.addView(label("Created by Lexington · Male Jarvis voice", 12, 0xFF7A8BA8, false));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
         TextView perms = chip("SETUP", false);
         perms.setOnClickListener(v -> showPermissionHub());
@@ -118,7 +118,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         scroll.addView(chatLog);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         addBubble("Orbit",
-                "At your service. Tap MIC for continuous Jarvis-style listening — no Google popup. Speak anytime to interrupt me.",
+                "At your service. Tap MIC for continuous Jarvis-style listening — male voice, no Google popup. Speak anytime to interrupt me.",
                 false);
 
         LinearLayout row = new LinearLayout(this);
@@ -160,13 +160,11 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
                 }
 
                 @Override public void onBeginningOfSpeech() {
-                    // Barge-in: stop Jarvis mid-sentence when user starts talking
                     interruptSpeech();
                     setStatus("Hearing you…");
                 }
 
                 @Override public void onRmsChanged(float rmsdB) {}
-
                 @Override public void onBufferReceived(byte[] buffer) {}
 
                 @Override public void onEndOfSpeech() {
@@ -176,7 +174,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
                 @Override public void onError(int error) {
                     listening = false;
                     updateMicUi();
-                    // Keep continuous mode alive unless user stopped it
                     if (continuous && error != SpeechRecognizer.ERROR_CLIENT
                             && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         main.postDelayed(() -> {
@@ -258,11 +255,10 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         try {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.UK); // Jarvis-leaning English
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.UK);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-            // Prefer offline if available; still no system UI with SpeechRecognizer
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
             recognizer.startListening(intent);
             listening = true;
@@ -321,13 +317,13 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         ttsReady = status == TextToSpeech.SUCCESS;
         if (!ttsReady || tts == null) return;
 
-        // Jarvis-like: British English, slightly lower pitch, measured pace
         int lang = tts.setLanguage(Locale.UK);
         if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
             tts.setLanguage(Locale.US);
         }
-        tts.setSpeechRate(0.92f);
-        tts.setPitch(0.82f);
+        applyMaleVoice();
+        tts.setSpeechRate(0.90f);
+        tts.setPitch(0.78f);
 
         if (Build.VERSION.SDK_INT >= 21) {
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -342,6 +338,49 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
                 }
             });
         }
+    }
+
+    /** Prefer an explicit male English voice when the engine provides one. */
+    private void applyMaleVoice() {
+        if (Build.VERSION.SDK_INT < 21 || tts == null) return;
+        try {
+            java.util.Set<android.speech.tts.Voice> voices = tts.getVoices();
+            if (voices == null || voices.isEmpty()) return;
+
+            android.speech.tts.Voice best = null;
+            int bestScore = -1;
+            for (android.speech.tts.Voice v : voices) {
+                if (v == null) continue;
+                String name = v.getName() == null ? "" : v.getName().toLowerCase(Locale.ROOT);
+                String loc = v.getLocale() == null ? "" : v.getLocale().toString().toLowerCase(Locale.ROOT);
+                if (name.contains("female") || name.contains("woman") || name.contains("girl")
+                        || name.contains("fiona") || name.contains("karen") || name.contains("moira")
+                        || name.contains("tessa") || name.contains("samantha") || name.contains("serena")
+                        || name.contains("#female")) {
+                    continue;
+                }
+                int score = 0;
+                if (loc.startsWith("en_gb") || loc.startsWith("en-gb")) score += 8;
+                else if (loc.startsWith("en")) score += 5;
+                else continue;
+
+                if (name.contains("male") || name.contains("#male") || name.contains("man")) score += 12;
+                if (name.contains("daniel") || name.contains("oliver") || name.contains("thomas")
+                        || name.contains("james") || name.contains("john") || name.contains("rux")
+                        || name.contains("gba") || name.contains("gbn") || name.contains("gbr")
+                        || name.contains("sfg") || name.contains("tpd") || name.contains("iom")
+                        || name.contains("diphone") || name.contains("x-m")) score += 6;
+                if (!v.isNetworkConnectionRequired()) score += 2;
+                if (v.getQuality() >= android.speech.tts.Voice.QUALITY_HIGH) score += 2;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = v;
+                }
+            }
+            if (best != null) {
+                tts.setVoice(best);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void maybeResumeListen() {
@@ -375,7 +414,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     private void sendFromVoice(String text) {
         if (text == null || text.trim().isEmpty()) return;
         String cleaned = text.trim();
-        // Wake-style phrases still accepted mid-conversation
         cleaned = cleaned.replaceAll("(?i)^(hey\\s+)?(orbit|jarvis|ok\\s+orbit)[,\\s]*", "").trim();
         if (cleaned.isEmpty()) cleaned = text.trim();
 
@@ -385,21 +423,36 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         speakJarvis(reply);
     }
 
+    private boolean phoneControlOn() {
+        try { return OrbitAccessibilityService.isConnected(); } catch (Throwable t) { return false; }
+    }
+
     private String handleLocal(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
+        boolean a11y = phoneControlOn();
+
         if (lower.contains("stop listening") || lower.contains("mic off") || lower.equals("stop")) {
             stopContinuous();
             return "Microphone offline. Tap MIC when you need me again.";
         }
+        if (lower.contains("hello") || lower.equals("hi") || lower.contains("hey orbit") || lower.equals("hey"))
+            return a11y
+                    ? "Hello. Phone control is online. How may I assist you?"
+                    : "Hello. Enable Accessibility in SETUP when you want full phone control.";
+        if (lower.contains("enable") && (lower.contains("access") || lower.contains("it") || lower.contains("permission")))
+            return a11y
+                    ? "Confirmed. Phone control is already active. Try commands like open WhatsApp, go home, or read the screen."
+                    : "Please open SETUP and turn on the Orbit accessibility service, then return here.";
         if (lower.contains("what can you do") || lower.contains("help"))
             return "I can open apps, adjust volume and brightness, control media, set timers, read the screen, and use accessibility gestures — at your service.";
         if (lower.contains("whatsapp")) { openApp("com.whatsapp"); return "Opening WhatsApp."; }
         if (lower.contains("youtube")) { openApp("com.google.android.youtube"); return "Opening YouTube."; }
         if (lower.contains("chrome")) { openApp("com.android.chrome"); return "Opening Chrome."; }
         if (lower.contains("torch") || lower.contains("flashlight"))
-            return "Torch control is available once Accessibility is enabled in SETUP.";
+            return a11y ? "Torch commands are ready. Say torch on or torch off."
+                    : "Torch control needs Accessibility — enable it in SETUP.";
         if (lower.contains("battery"))
-            return "You can see battery level in the status bar. Full readouts unlock with phone control in SETUP.";
+            return "Check the status bar for battery level.";
         if (lower.contains("go home") || lower.equals("home")) {
             try {
                 if (OrbitAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_HOME))
@@ -407,6 +460,8 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
                 return "Enable Accessibility in SETUP first.";
             } catch (Throwable t) { return "Enable Accessibility in SETUP first."; }
         }
+        if (a11y)
+            return "Understood. Phone control is on. Try open WhatsApp, go home, or ask what I can do.";
         return "Understood. Enable Accessibility in SETUP for full Jarvis-level control, then try commands like open WhatsApp, or go home.";
     }
 
@@ -429,7 +484,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
             maybeResumeListen();
             return;
         }
-        // Stop mic briefly while speaking to reduce echo, then resume if continuous
         try {
             if (recognizer != null && listening) recognizer.stopListening();
         } catch (Exception ignored) {}
@@ -497,7 +551,6 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     @Override
     protected void onPause() {
         super.onPause();
-        // Don't keep listening in background
         if (continuous) stopContinuous();
         interruptSpeech();
     }
