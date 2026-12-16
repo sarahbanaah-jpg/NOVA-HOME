@@ -84,6 +84,18 @@ public final class GrimyVpnActivity extends Activity {
         TextView note = label("This is a third-party shared VPN gateway, not a GRIMY-owned server. Availability, speed and account credentials are controlled by the gateway operator.", 12, MUTED, false);
         hero.addView(note, lp(-1, -2, 14));
 
+        TextView supportButton = button("REQUEST VPN ACCESS ON WHATSAPP");
+        root.addView(supportButton, lp(-1, 54, 18));
+        supportButton.setOnClickListener(v -> {
+            String message = "Hello GRIMY VPN Support,\\n\\nI would like to request access credentials for GRIMY VPN.\\n\\nPlease assist me with obtaining my username and password so I can connect through NEXORA.\\n\\nThank you.";
+            Uri target = Uri.parse("https://wa.me/254702580567?text=" + Uri.encode(message));
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, target));
+            } catch (Exception e) {
+                Toast.makeText(this, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show();
+            }
+        });
+
         TextView importButton = button("IMPORT US16 PROFILE");
         root.addView(importButton, lp(-1, 54, 18));
         importButton.setOnClickListener(v -> openProfilePicker());
