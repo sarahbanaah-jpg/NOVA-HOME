@@ -20,11 +20,6 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * NEXORA 4.9.1 — animated minimal home.
- * Discontinued notice + Grimy + Orbit only.
- * Silent updates open UpdateActivity when a release exists.
- */
 public class LauncherActivity extends Activity {
     private static final int BG = 0xFF07060C;
     private static final int MUTED = 0xFF9B94B0;
@@ -234,7 +229,7 @@ public class LauncherActivity extends Activity {
         homePanel.addView(orbit, op);
         orbit.setOnClickListener(v -> {
             press(v);
-            startActivity(new Intent(this, OrbitActivity.class));
+            startActivity(new Intent(this, OrbitTermsActivity.class));
             fadeTransition();
         });
 
