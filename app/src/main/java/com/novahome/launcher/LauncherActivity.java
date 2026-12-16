@@ -206,6 +206,40 @@ public class LauncherActivity extends Activity {
         bp.topMargin = dp(10);
         notice.addView(noticeBody, bp);
 
+        TextView vpnSection = label("PRIVACY & CONNECTIVITY", 11, VIOLET, true);
+        vpnSection.setLetterSpacing(0.14f);
+        vpnSection.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams vsp = new LinearLayout.LayoutParams(-1, -2);
+        vsp.topMargin = dp(26);
+        homePanel.addView(vpnSection, vsp);
+
+        LinearLayout vpnCard = new LinearLayout(this);
+        vpnCard.setOrientation(LinearLayout.VERTICAL);
+        vpnCard.setPadding(dp(18), dp(17), dp(18), dp(17));
+        GradientDrawable vpnBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF21172F, 0xFF11101C});
+        vpnBg.setCornerRadius(dp(20));
+        vpnBg.setStroke(dp(1), 0x665B4A8A);
+        vpnCard.setBackground(vpnBg);
+        LinearLayout.LayoutParams vcp = new LinearLayout.LayoutParams(-1, -2);
+        vcp.topMargin = dp(12);
+        homePanel.addView(vpnCard, vcp);
+        vpnCard.addView(label("◉  GRIMY VPN", 17, Color.WHITE, true));
+        TextView vpnDescription = label("Free test server • US Virginia • OpenVPN TCP 443", 12, MUTED, false);
+        LinearLayout.LayoutParams vdp = new LinearLayout.LayoutParams(-1, -2);
+        vdp.topMargin = dp(7);
+        vpnCard.addView(vpnDescription, vdp);
+        TextView vpnOpen = primaryButton("OPEN GRIMY VPN");
+        LinearLayout.LayoutParams vbp = new LinearLayout.LayoutParams(-1, dp(48));
+        vbp.topMargin = dp(14);
+        vpnCard.addView(vpnOpen, vbp);
+        vpnOpen.setOnClickListener(v -> {
+            press(v);
+            startActivity(new Intent(this, GrimyVpnActivity.class));
+            fadeTransition();
+        });
+        vpnCard.setOnClickListener(v -> startActivity(new Intent(this, GrimyVpnActivity.class)));
+
         TextView section = label("ASSISTANTS", 11, VIOLET, true);
         section.setLetterSpacing(0.14f);
         section.setGravity(Gravity.CENTER);
