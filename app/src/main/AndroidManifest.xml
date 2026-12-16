@@ -86,6 +86,7 @@
         <activity android:name=".UpdateActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".DeviceCommunityActivity" android:exported="false"/>
         <activity android:name=".GrimyFeaturesActivity" android:exported="false"/>
+        <activity android:name=".GrimyVpnActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".GrimyShareActivity" android:exported="false"/>
         <activity android:name=".OfflineShareActivity" android:exported="false"/>
         <activity android:name=".GrimySuiteActivity" android:exported="false"/>
