@@ -79,9 +79,9 @@ public final class GrimyVpnActivity extends Activity {
         hero.addView(eyebrow);
         TextView server = label("🇺🇸  US16 · Virginia, United States", 18, TEXT, true);
         hero.addView(server, lp(-1, -2, 12));
-        hero.addView(label("VPNBook shared server · OpenVPN TCP · Port 443", 12, MUTED, false),
+        hero.addView(label("Shared test gateway · OpenVPN TCP · Port 443", 12, MUTED, false),
                 lp(-1, -2, 7));
-        TextView note = label("This is a third-party shared server, not a GRIMY-owned VPN gateway. Availability, speed and credentials are controlled by VPNBook.", 12, MUTED, false);
+        TextView note = label("This is a third-party shared VPN gateway, not a GRIMY-owned server. Availability, speed and account credentials are controlled by the gateway operator.", 12, MUTED, false);
         hero.addView(note, lp(-1, -2, 14));
 
         TextView importButton = button("IMPORT US16 PROFILE");
@@ -91,7 +91,7 @@ public final class GrimyVpnActivity extends Activity {
         LinearLayout how = card();
         root.addView(how, lp(-1, -2, 20));
         how.addView(label("HOW IT WORKS", 13, TEXT, true));
-        how.addView(label("1. Choose your vpnbook-us16-tcp443.ovpn file.\n2. NEXORA securely hands the file to OpenVPN Connect.\n3. Enter your VPNBook username and password in OpenVPN Connect, then connect there.", 12, MUTED, false),
+        how.addView(label("1. Choose the supplied US16 OpenVPN profile.\n2. NEXORA securely hands the file to OpenVPN Connect.\n3. Enter the gateway username and password in OpenVPN Connect, then connect there.", 12, MUTED, false),
                 lp(-1, -2, 10));
 
         LinearLayout status = card();
