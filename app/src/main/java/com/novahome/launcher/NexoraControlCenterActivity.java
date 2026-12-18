@@ -100,7 +100,7 @@ public final class NexoraControlCenterActivity extends Activity {
                 "VIEW APP HEALTH", this::showHealth);
         addCard("02  PERMISSION MANAGER", "See permission states and open Android's app settings.",
                 "REVIEW PERMISSIONS", this::showPermissions);
-        addCard("03  NOTIFICATION INBOX", "A private history of NEXORA Control Center events.",
+        addCard("03  NOTIFICATION INBOX", "A local history of NEXORA push announcements and Control Center events.",
                 "OPEN INBOX", this::showInbox);
         addCard("04  NETWORK QUALITY", "Check active connection type and validated internet access.",
                 "CHECK CONNECTION", this::showNetwork);
@@ -147,8 +147,8 @@ public final class NexoraControlCenterActivity extends Activity {
                 + "Package: " + getPackageName() + "\n"
                 + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
                 + "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
-                + "App-private storage free: " + formatBytes(free) + "\n"
-                + "App-private storage total: " + formatBytes(total) + "\n"
+                + "Available storage on device: " + formatBytes(free) + "\n"
+                + "Storage volume total: " + formatBytes(total) + "\n"
                 + "Network: " + networkSummary();
         showTextDialog("APP HEALTH", report);
     }
@@ -240,14 +240,30 @@ public final class NexoraControlCenterActivity extends Activity {
                 + "\nCache files: " + formatBytes(cache)
                 + "\n\nExport creates a small report containing app version, Android version, storage totals and connection type. It does not include account data, tokens, file contents or Supabase records."
                 + "\n\nTo clear all NEXORA data, use Android App info > Storage. That action can sign you out and delete local settings and vault files.";
+        String[] actions = {"EXPORT DIAGNOSTICS REPORT", "CLEAR LOCAL INBOX", "DELETE ALL VAULT FILES", "OPEN ANDROID APP SETTINGS"};
         new AlertDialog.Builder(this).setTitle("PERSONAL DATA CONTROL")
                 .setMessage(message)
-                .setNegativeButton("CLOSE", null)
-                .setNeutralButton("APP STORAGE SETTINGS", (d, w) -> {
-                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:" + getPackageName())));
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) createDiagnosticsExport();
+                    else if (which == 1) {
+                        getPrefs().edit().remove(INBOX).apply();
+                        Toast.makeText(this, "Local inbox cleared", Toast.LENGTH_SHORT).show();
+                    } else if (which == 2) {
+                        new AlertDialog.Builder(this).setTitle("DELETE VAULT FILES?")
+                                .setMessage("This deletes encrypted files stored by NEXORA. It cannot be undone.")
+                                .setNegativeButton("CANCEL", null)
+                                .setPositiveButton("DELETE", (confirm, choice) -> {
+                                    File[] vaultFiles = vaultDirectory().listFiles();
+                                    int deleted = 0;
+                                    if (vaultFiles != null) for (File file : vaultFiles) if (file.isFile() && file.delete()) deleted++;
+                                    Toast.makeText(this, deleted + " vault file(s) deleted", Toast.LENGTH_SHORT).show();
+                                }).show();
+                    } else {
+                        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + getPackageName())));
+                    }
                 })
-                .setPositiveButton("EXPORT REPORT", (d, w) -> createDiagnosticsExport()).show();
+                .setNegativeButton("CLOSE", null).show();
     }
 
     private void createDiagnosticsExport() {
@@ -413,7 +429,17 @@ public final class NexoraControlCenterActivity extends Activity {
     }
 
     private void recordInboxEvent(String message) {
-        SharedPreferences prefs = getPrefs();
+        appendInboxEntry(this, message);
+    }
+
+    static void recordPushNotification(Context context, String title, String body) {
+        String safeTitle = title == null || title.trim().isEmpty() ? "NEXORA announcement" : title.trim();
+        String safeBody = body == null ? "" : body.trim();
+        appendInboxEntry(context, safeBody.isEmpty() ? safeTitle : safeTitle + " — " + safeBody);
+    }
+
+    private static void appendInboxEntry(Context context, String message) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray old;
         try { old = new JSONArray(prefs.getString(INBOX, "[]")); }
         catch (Exception e) { old = new JSONArray(); }
