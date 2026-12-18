@@ -71,6 +71,8 @@ public final class NexoraIslandService extends NotificationListenerService {
     private LinearLayout actions;
     private ScrollView actionScroll;
     private String latestNotificationKey;
+    private String latestTitle = "NEXORA ISLAND";
+    private String latestText = "Your phone, in one living pill.";
     private final SharedPreferences.OnSharedPreferenceChangeListener islandPrefsListener = (prefs, key) -> {
         if (layout == null || island == null) return;
         if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 8));
@@ -86,8 +88,6 @@ public final class NexoraIslandService extends NotificationListenerService {
         if ("reduced_motion".equals(key) && island != null) island.animate().cancel();
     };
     private PendingIntent latestIntent;
-    private String latestTitle = "NEXORA ISLAND";
-    private String latestText = "Your phone, in one living pill.";
     private int batteryLevel = -1;
     private boolean charging;
     private MediaSessionManager mediaSessionManager;
