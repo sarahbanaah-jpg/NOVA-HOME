@@ -1,0 +1,13 @@
+{
+  "name": "NEXORA Chat",
+  "short_name": "NEXORA Chat",
+  "description": "Real-time conversations in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b12",
+  "theme_color": "#090b12",
+  "icons": [
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
