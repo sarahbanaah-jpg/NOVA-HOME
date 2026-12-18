@@ -7,7 +7,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 const $ = (id) => document.getElementById(id);
-const state = { user: null, profile: null, friends: [], activeFriend: null, messages: [], chatChannel: null, inboxChannel: null, presence: new Set(), serviceWorker: null, mode: "login", typingTimer: null, toastTimer: null };
+const state = { user: null, profile: null, friends: [], activeFriend: null, messages: [], chatChannel: null, inboxChannel: null, presence: new Set(), serviceWorker: null, mode: "login", recovery: false, typingTimer: null, toastTimer: null };
 const esc = (value = "") => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const initials = (value = "N") => value.trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase() || "N";
 const timeLabel = (value) => new Date(value).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
@@ -18,16 +18,35 @@ const displayName = (p) => p?.display_name || p?.username || "NEXORA user";
 
 function showAuth() { $("auth-screen").classList.remove("hidden"); $("chat-app").classList.add("hidden"); }
 function showApp() { $("auth-screen").classList.add("hidden"); $("chat-app").classList.remove("hidden"); }
+function appRedirectUrl() { return new URL("./",window.location.href).href; }
 function setMode(mode) {
-  state.mode=mode; const signup=mode==="signup";
+  state.mode=mode;
+  const signup=mode==="signup", forgot=mode==="forgot", recovery=mode==="recovery";
+  const login=mode==="login";
   $("signup-fields").classList.toggle("hidden",!signup);
-  $("login-tab").classList.toggle("active",!signup); $("signup-tab").classList.toggle("active",signup);
-  $("auth-submit").textContent=signup?"Create account":"Sign in";
-  $("password").autocomplete=signup?"new-password":"current-password";
+  $("login-tab").classList.toggle("active",login); $("signup-tab").classList.toggle("active",signup);
+  $("auth-tabs").classList.toggle("hidden",forgot||recovery);
+  $("email-label").classList.toggle("hidden",recovery);
+  $("email").classList.toggle("hidden",recovery);
+  $("email").required=!recovery;
+  $("password-label").classList.toggle("hidden",forgot);
+  $("password").classList.toggle("hidden",forgot);
+  $("password").required=!forgot;
+  $("password").autocomplete=signup||recovery?"new-password":"current-password";
+  $("password-label").textContent=recovery?"New password":"Password";
+  $("confirm-password-wrap").classList.toggle("hidden",!recovery);
+  $("confirm-password").required=recovery;
+  $("forgot-password").classList.toggle("hidden",!login);
+  $("auth-back").classList.toggle("hidden",!(forgot||recovery));
+  $("auth-divider").classList.toggle("hidden",forgot||recovery);
+  $("google-signin").classList.toggle("hidden",forgot||recovery);
+  $("auth-submit").textContent=signup?"Create account":forgot?"Send reset link":recovery?"Save new password":"Sign in";
   setStatus("auth-status","");
 }
 $("login-tab").addEventListener("click",()=>setMode("login"));
 $("signup-tab").addEventListener("click",()=>setMode("signup"));
+$("forgot-password").addEventListener("click",()=>setMode("forgot"));
+$("auth-back").addEventListener("click",()=>{ state.recovery=false; setMode("login"); });
 
 $("google-signin").addEventListener("click",async()=>{
   const button=$("google-signin");
@@ -47,23 +66,53 @@ $("google-signin").addEventListener("click",async()=>{
 });
 
 $("auth-form").addEventListener("submit",async (event)=>{
-  event.preventDefault(); const email=$("email").value.trim(); const password=$("password").value;
-  const button=$("auth-submit"); button.disabled=true; button.textContent="Please wait…";
+  event.preventDefault();
+  const email=$("email").value.trim();
+  const password=$("password").value;
+  const button=$("auth-submit");
+  button.disabled=true; button.textContent="Please wait…";
   try {
+    if(state.mode==="forgot") {
+      const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:appRedirectUrl()});
+      if(error) throw error;
+      setStatus("auth-status","If an account uses that email, a password-reset link has been sent. Check your inbox and spam folder.");
+      return;
+    }
+    if(state.mode==="recovery") {
+      const confirmation=$("confirm-password").value;
+      if(password.length<8) throw new Error("Your new password must contain at least 8 characters.");
+      if(password!==confirmation) throw new Error("The two passwords do not match.");
+      const {data,error}=await supabase.auth.updateUser({password});
+      if(error) throw error;
+      state.recovery=false; state.user=data.user||state.user;
+      setStatus("auth-status","Password updated. Opening your NEXORA account…");
+      if(state.user) await enterApp();
+      else setMode("login");
+      return;
+    }
     if(state.mode==="signup") {
-      const username=$("username").value.trim().toLowerCase(); const name=$("display-name").value.trim();
+      const username=$("username").value.trim().toLowerCase();
+      const name=$("display-name").value.trim();
       if(!/^[a-z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 letters, numbers or underscores.");
       if(name.length<1) throw new Error("Enter a display name.");
-      const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:name},emailRedirectTo:new URL("./",window.location.href).href}});
+      const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:name},emailRedirectTo:appRedirectUrl()}});
       if(error) throw error;
       if(data.session) { state.user=data.user; await enterApp(); }
-      else setStatus("auth-status","Account created. Check your email to confirm it, then sign in.");
+      else setStatus("auth-status","If this email is new, check your inbox to confirm the account. If you already have a NEXORA account, use Sign in or Forgot password.");
     } else {
       const {data,error}=await supabase.auth.signInWithPassword({email,password});
-      if(error) throw error; state.user=data.user; await enterApp();
+      if(error) {
+        if(error.code==="email_not_confirmed") throw new Error("Please confirm your email first. Check your inbox for the confirmation link.");
+        if(error.code==="invalid_credentials") throw new Error("Email or password is incorrect. If you cannot remember the password, use Forgot password.");
+        throw error;
+      }
+      state.user=data.user; await enterApp();
     }
   } catch(error) { setStatus("auth-status",error.message||"Authentication failed.",true); }
-  finally { button.disabled=false; button.textContent=state.mode==="signup"?"Create account":"Sign in"; }
+  finally {
+    button.disabled=false;
+    if(state.mode!=="recovery") button.textContent=state.mode==="signup"?"Create account":state.mode==="forgot"?"Send reset link":"Sign in";
+  }
 });
 
 async function ensureProfile(user) {
@@ -298,8 +347,19 @@ $("signout-button").addEventListener("click",async()=>{
   await supabase.auth.signOut();state.user=null;state.profile=null;state.friends=[];state.activeFriend=null;showAuth();setMode("login");
 });
 
-supabase.auth.onAuthStateChange((event)=>{
-  if(event==="SIGNED_OUT"){state.user=null;state.profile=null;showAuth();}
+supabase.auth.onAuthStateChange((event,session)=>{
+  if(event==="PASSWORD_RECOVERY") {
+    state.recovery=true; state.user=session?.user||null;
+    showAuth(); setMode("recovery");
+    setStatus("auth-status","Choose a new password for your NEXORA account.");
+  }
+  if(event==="SIGNED_OUT"){state.user=null;state.profile=null;state.recovery=false;showAuth();}
 });
+const recoveryInUrl=new URLSearchParams(window.location.hash.slice(1)).get("type")==="recovery";
+if(recoveryInUrl) { state.recovery=true; showAuth(); setMode("recovery"); }
 const {data:{session}}=await supabase.auth.getSession();
-if(session?.user){state.user=session.user;await enterApp();}else showAuth();
+if(session?.user) {
+  state.user=session.user;
+  if(state.recovery) { showAuth(); setMode("recovery"); setStatus("auth-status","Choose a new password for your NEXORA account."); }
+  else await enterApp();
+} else showAuth();
