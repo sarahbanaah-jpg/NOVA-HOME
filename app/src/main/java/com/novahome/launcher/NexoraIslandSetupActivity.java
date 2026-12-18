@@ -39,7 +39,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(-1, -2);
         settingsLp.topMargin = dp(22);
         root.addView(settingsTitle, settingsLp);
-        addPreference(root, "Liquid motion", "Use the island's spring-style morph animation.", "reduced_motion", false);
+        addPreference(root, "Reduce motion", "Turn off morph and pulse animations for a calmer interface.", "reduced_motion", false);
         addPreference(root, "Private notification previews", "Hide notification titles and message text in the island.", "hide_previews", false);
         addPreference(root, "Live media controls", "Show album art, playback, track skip and seeking when supported.", "media_controls", true);
         addPreference(root, "GRIMI AI in the island", "Allow prompts you explicitly send to the existing AI endpoint.", "ai_enabled", true);
