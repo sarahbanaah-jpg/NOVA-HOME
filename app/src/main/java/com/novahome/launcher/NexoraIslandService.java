@@ -358,7 +358,6 @@ public final class NexoraIslandService extends NotificationListenerService {
         row.addView(meta, new LinearLayout.LayoutParams(0, -2, 1f));
         mediaPlay = text("▶", 16, Color.WHITE, true);
         mediaPlay.setGravity(Gravity.CENTER);
-        row.addView(mediaPlay, new LinearLayout.LayoutParams(dp(38), dp(42)));
         mediaPanel.addView(row);
         LinearLayout transport = new LinearLayout(this);
         transport.setGravity(Gravity.CENTER);
