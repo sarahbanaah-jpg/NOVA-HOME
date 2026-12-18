@@ -89,12 +89,12 @@ public class LauncherActivity extends Activity {
         ep.bottomMargin = dp(24);
         center.addView(emblem, ep);
 
-        TextView name = label("NEXORA", 28, Color.WHITE, true);
+        TextView name = label("NEXORA ISLAND", 26, Color.WHITE, true);
         name.setGravity(Gravity.CENTER);
         name.setLetterSpacing(0.22f);
         center.addView(name);
 
-        TextView tag = label("A quieter chapter", 12, 0xFFC8B8F4, true);
+        TextView tag = label("Your phone, one living island", 12, 0xFFC8B8F4, true);
         tag.setGravity(Gravity.CENTER);
         tag.setLetterSpacing(0.12f);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
@@ -184,6 +184,11 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
         homePanel.addView(version, vp);
+        TextView islandSetup = primaryButton("◈  ACTIVATE NEXORA ISLAND");
+        LinearLayout.LayoutParams islandLp = new LinearLayout.LayoutParams(-1, dp(56));
+        islandLp.topMargin = dp(22);
+        homePanel.addView(islandSetup, islandLp);
+        islandSetup.setOnClickListener(v -> { press(v); startActivity(new Intent(this, NexoraIslandSetupActivity.class)); fadeTransition(); });
 
         LinearLayout notice = new LinearLayout(this);
         notice.setOrientation(LinearLayout.VERTICAL);
@@ -197,14 +202,27 @@ public class LauncherActivity extends Activity {
         np.topMargin = dp(28);
         homePanel.addView(notice, np);
 
-        notice.addView(label("Features discontinued", 15, PINK, true));
+        notice.addView(label("A new way to use your phone", 15, PINK, true));
         TextView noticeBody = label(
-                "Music, Life, Movies, Share, Suite, What's Coming, and the rest of the old home tools are no longer available in this version.\n\n"
-                        + "Only Grimy AI and Orbit remain. Updates still install inside the app when a new release is published.",
+                "NEXORA ISLAND adds a system-wide interactive pill while your existing NEXORA tools remain part of the app. Activate the island, then explore Music, Life, Share, Suite, assistants and updates below.\n\n"
+                        + "Android will ask you to grant overlay, notification and accessibility access. For better background reliability, set NEXORA battery use to Unrestricted in system settings. You can revoke permissions at any time.",
                 13, MUTED, false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(10);
         notice.addView(noticeBody, bp);
+
+        TextView toolsSection = label("YOUR NEXORA TOOLS", 11, VIOLET, true);
+        toolsSection.setLetterSpacing(0.14f);
+        toolsSection.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams toolsSectionLp = new LinearLayout.LayoutParams(-1, -2);
+        toolsSectionLp.topMargin = dp(26);
+        homePanel.addView(toolsSection, toolsSectionLp);
+        addShortcutRow(homePanel, "♫  MUSIC", () -> startActivity(new Intent(this, MusicPlayerActivity.class)),
+                "✧  LIFE", () -> startActivity(new Intent(this, NexoraLifeActivity.class)));
+        addShortcutRow(homePanel, "⇧  SHARE", () -> startActivity(new Intent(this, GrimyShareActivity.class)),
+                "▦  SUITE", () -> startActivity(new Intent(this, GrimySuiteActivity.class)));
+        addShortcutRow(homePanel, "⚙  FEATURES", () -> startActivity(new Intent(this, FeaturesActivity.class)),
+                "↻  UPDATES", () -> startActivity(new Intent(this, UpdateActivity.class)));
 
         TextView vpnSection = label("PRIVACY & CONNECTIVITY", 11, VIOLET, true);
         vpnSection.setLetterSpacing(0.14f);
@@ -292,6 +310,27 @@ public class LauncherActivity extends Activity {
                     .setInterpolator(new DecelerateInterpolator(1.3f))
                     .start();
         }
+    }
+
+    private void addShortcutRow(LinearLayout parent, String leftText, Runnable leftAction,
+                                String rightText, Runnable rightAction) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(10);
+        parent.addView(row, rowLp);
+        TextView left = primaryButton(leftText);
+        TextView right = primaryButton(rightText);
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        itemLp.rightMargin = dp(6);
+        row.addView(left, itemLp);
+        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        rightLp.leftMargin = dp(6);
+        row.addView(right, rightLp);
+        left.setTextSize(12);
+        right.setTextSize(12);
+        left.setOnClickListener(v -> { press(v); leftAction.run(); fadeTransition(); });
+        right.setOnClickListener(v -> { press(v); rightAction.run(); fadeTransition(); });
     }
 
     private void startPulse() {
