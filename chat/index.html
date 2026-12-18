@@ -36,6 +36,11 @@
         <input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
         <button class="primary wide" id="auth-submit" type="submit">Sign in</button>
       </form>
+      <div class="auth-divider"><span>OR</span></div>
+      <button class="google-signin wide" id="google-signin" type="button">
+        <span class="google-g" aria-hidden="true">G</span>
+        <span>Continue with Google</span>
+      </button>
       <p id="auth-status" class="status" role="status" aria-live="polite"></p>
       <p class="fine-print">NEXORA accounts use the existing Supabase authentication service. Email confirmation may be required.</p>
     </section>
