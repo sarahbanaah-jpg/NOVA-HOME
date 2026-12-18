@@ -106,6 +106,20 @@ public final class NexoraIslandService extends NotificationListenerService {
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener mediaSessionsChanged =
             controllers -> main.post(() -> chooseMediaController(controllers));
+    private boolean settingsReceiverRegistered;
+    private final BroadcastReceiver settingsChangedReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (island == null) showIsland();
+            if (layout != null && island != null) {
+                SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
+                layout.y = dp(prefs.getInt("island_offset", 8));
+                if (!expanded) layout.width = dp(prefs.getInt("island_width", 190));
+                try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+                refreshMedia();
+                refreshCompact();
+            }
+        }
+    };
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
@@ -123,6 +137,12 @@ public final class NexoraIslandService extends NotificationListenerService {
         main.post(() -> {
             getSharedPreferences("nexora_island", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(islandPrefsListener);
             try { registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); } catch (Exception ignored) {}
+            try {
+                IntentFilter settingsFilter = new IntentFilter("com.novahome.launcher.NEXORA_ISLAND_SETTINGS_CHANGED");
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsChangedReceiver, settingsFilter, Context.RECEIVER_NOT_EXPORTED);
+                else registerReceiver(settingsChangedReceiver, settingsFilter);
+                settingsReceiverRegistered = true;
+            } catch (Exception ignored) {}
             showIsland();
             attachMediaSessions();
             main.removeCallbacks(mediaTicker);
@@ -136,6 +156,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
         removeIsland();
         try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
+        if (settingsReceiverRegistered) { try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {} settingsReceiverRegistered = false; }
         super.onListenerDisconnected();
     }
 
@@ -202,7 +223,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         actionScroll.setFillViewport(false);
         actionScroll.setClipToPadding(false);
         actionScroll.setVisibility(View.GONE);
-        actionScroll.addView(actions, new ScrollView.LayoutParams(-1, -2));
+        actionScroll.addView(actions, new android.widget.FrameLayout.LayoutParams(-1, -2));
         island.addView(actionScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TextView aiLabel = text("✦  ASK GRIMI", 11, 0xFFC9A9FF, true);
         aiLabel.setPadding(0, dp(12), 0, dp(5));
