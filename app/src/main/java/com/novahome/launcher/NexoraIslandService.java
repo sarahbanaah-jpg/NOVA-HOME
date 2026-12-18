@@ -5,6 +5,12 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.animation.ValueAnimator;
+import android.media.session.MediaController;
+import android.media.session.MediaMetadata;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -27,6 +33,8 @@ import android.content.SharedPreferences;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.ImageView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONArray;
@@ -64,6 +72,22 @@ public final class NexoraIslandService extends NotificationListenerService {
     private String latestText = "Your phone, in one living pill.";
     private int batteryLevel = -1;
     private boolean charging;
+    private MediaSessionManager mediaSessionManager;
+    private MediaController mediaController;
+    private MediaController.Callback mediaCallback;
+    private LinearLayout mediaPanel;
+    private ImageView mediaArt;
+    private TextView mediaTitle, mediaArtist, mediaPlay;
+    private SeekBar mediaSeek;
+    private boolean trackingMediaSeek;
+    private final Runnable mediaTicker = new Runnable() {
+        @Override public void run() {
+            updateMediaProgress();
+            main.postDelayed(this, 1000);
+        }
+    };
+    private final MediaSessionManager.OnActiveSessionsChangedListener mediaSessionsChanged =
+            controllers -> main.post(() -> chooseMediaController(controllers));
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
@@ -81,10 +105,15 @@ public final class NexoraIslandService extends NotificationListenerService {
         main.post(() -> {
             registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             showIsland();
+            attachMediaSessions();
+            main.removeCallbacks(mediaTicker);
+            main.post(mediaTicker);
         });
     }
 
     @Override public void onListenerDisconnected() {
+        detachMediaSessions();
+        main.removeCallbacks(mediaTicker);
         removeIsland();
         try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
         super.onListenerDisconnected();
@@ -168,6 +197,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         status = text("GRIMI is ready · private on this device", 10, 0xFF8F899C, false);
         status.setPadding(0, dp(7), 0, 0);
         actions.addView(status);
+        addMediaControls();
         island.setOnClickListener(v -> toggleExpanded());
         top.setOnClickListener(v -> toggleExpanded());
 
@@ -192,14 +222,29 @@ public final class NexoraIslandService extends NotificationListenerService {
     private void toggleExpanded() {
         if (island == null || layout == null) return;
         expanded = !expanded;
-        layout.width = expanded ? Math.min(dp(350), getResources().getDisplayMetrics().widthPixels - dp(24)) : dp(190);
-        layout.height = expanded ? dp(235) : dp(42);
+        int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : dp(190);
+        int targetHeight = expanded ? dp(330) : dp(46);
+        int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | (expanded ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         detail.setVisibility(expanded ? View.VISIBLE : View.GONE);
         actions.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+        try {
+            ValueAnimator morph = ValueAnimator.ofFloat(0f, 1f);
+            morph.setDuration(360);
+            morph.setInterpolator(new android.view.animation.OvershootInterpolator(0.72f));
+            morph.addUpdateListener(a -> {
+                float p = (Float) a.getAnimatedValue();
+                layout.width = Math.round(startWidth + (targetWidth - startWidth) * p);
+                layout.height = Math.round(startHeight + (targetHeight - startHeight) * p);
+                try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+            });
+            morph.start();
+        } catch (Exception ignored) {
+            layout.width = targetWidth; layout.height = targetHeight;
+            try { windowManager.updateViewLayout(island, layout); } catch (Exception ignoredAgain) {}
+        }
         if (expanded) {
             headline.setText("NEXORA ISLAND");
         } else {
@@ -226,7 +271,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     private void buildNotificationActions(Notification n) {
         if (actions == null) return;
         // Expose only actions explicitly supplied by the source notification.
-        for (int i = actions.getChildCount() - 1; i >= 3; i--) actions.removeViewAt(i);
+        for (int i = actions.getChildCount() - 1; i >= 4; i--) actions.removeViewAt(i);
         if (n.actions == null) return;
         int count = Math.min(2, n.actions.length);
         for (int i = 0; i < count; i++) {
@@ -292,13 +337,183 @@ public final class NexoraIslandService extends NotificationListenerService {
         finally { if (c != null) c.disconnect(); }
     }
 
+    private void addMediaControls() {
+        mediaPanel = new LinearLayout(this);
+        mediaPanel.setOrientation(LinearLayout.VERTICAL);
+        mediaPanel.setPadding(dp(10), dp(9), dp(10), dp(8));
+        mediaPanel.setBackground(panel(0xCC201C2C, 0x668C78B7, 18));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        mediaArt = new ImageView(this);
+        mediaArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        mediaArt.setBackground(panel(0xFF302A3D, 0x667F6BA8, 12));
+        row.addView(mediaArt, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setPadding(dp(9), 0, dp(5), 0);
+        mediaTitle = text("Nothing playing", 11, Color.WHITE, true);
+        mediaArtist = text("Start music in any app", 10, 0xFFB9B5C4, false);
+        meta.addView(mediaTitle);
+        meta.addView(mediaArtist);
+        row.addView(meta, new LinearLayout.LayoutParams(0, -2, 1f));
+        mediaPlay = text("▶", 16, Color.WHITE, true);
+        mediaPlay.setGravity(Gravity.CENTER);
+        row.addView(mediaPlay, new LinearLayout.LayoutParams(dp(38), dp(42)));
+        mediaPanel.addView(row);
+        LinearLayout transport = new LinearLayout(this);
+        transport.setGravity(Gravity.CENTER);
+        TextView previous = text("‹", 21, 0xFFE6DDF6, true);
+        TextView next = text("›", 21, 0xFFE6DDF6, true);
+        previous.setGravity(Gravity.CENTER);
+        next.setGravity(Gravity.CENTER);
+        transport.addView(previous, new LinearLayout.LayoutParams(dp(42), dp(28)));
+        transport.addView(mediaPlay, new LinearLayout.LayoutParams(dp(42), dp(28)));
+        transport.addView(next, new LinearLayout.LayoutParams(dp(42), dp(28)));
+        mediaPanel.addView(transport);
+        mediaSeek = new SeekBar(this);
+        mediaSeek.setMax(1000);
+        mediaSeek.setPadding(0, 0, 0, 0);
+        mediaPanel.addView(mediaSeek, new LinearLayout.LayoutParams(-1, dp(22)));
+        mediaPlay.setOnClickListener(v -> {
+            if (mediaController == null) return;
+            PlaybackState state = mediaController.getPlaybackState();
+            if (state != null && state.getState() == PlaybackState.STATE_PLAYING)
+                mediaController.getTransportControls().pause();
+            else mediaController.getTransportControls().play();
+            main.postDelayed(this::refreshMedia, 180);
+        });
+        previous.setOnClickListener(v -> { if (mediaController != null) mediaController.getTransportControls().skipToPrevious(); });
+        next.setOnClickListener(v -> { if (mediaController != null) mediaController.getTransportControls().skipToNext(); });
+        mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seek, int progress, boolean fromUser) {
+                trackingMediaSeek = fromUser;
+            }
+            @Override public void onStartTrackingTouch(SeekBar seek) { trackingMediaSeek = true; }
+            @Override public void onStopTrackingTouch(SeekBar seek) {
+                trackingMediaSeek = false;
+                if (mediaController != null) {
+                    long duration = mediaDuration();
+                    if (duration > 0) mediaController.getTransportControls().seekTo(duration * seek.getProgress() / 1000L);
+                }
+            }
+        });
+        mediaPanel.setVisibility(View.GONE);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(10);
+        actions.addView(mediaPanel, mp);
+    }
+
+    private void attachMediaSessions() {
+        try {
+            mediaSessionManager = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+            if (mediaSessionManager == null) return;
+            mediaSessionManager.addOnActiveSessionsChangedListener(mediaSessionsChanged,
+                    new ComponentName(this, NexoraIslandService.class));
+            chooseMediaController(mediaSessionManager.getActiveSessions(
+                    new ComponentName(this, NexoraIslandService.class)));
+        } catch (SecurityException ignored) {
+            // Active-session access is granted by Android only while this listener is enabled.
+        } catch (Exception ignored) {}
+    }
+
+    private void detachMediaSessions() {
+        try {
+            if (mediaSessionManager != null)
+                mediaSessionManager.removeOnActiveSessionsChangedListener(mediaSessionsChanged);
+        } catch (Exception ignored) {}
+        if (mediaController != null && mediaCallback != null) {
+            try { mediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
+        }
+        mediaController = null;
+        mediaCallback = null;
+        mediaSessionManager = null;
+    }
+
+    private void chooseMediaController(java.util.List<MediaController> controllers) {
+        MediaController chosen = null;
+        if (controllers != null) {
+            for (MediaController candidate : controllers) {
+                if (candidate == null) continue;
+                PlaybackState state = candidate.getPlaybackState();
+                if (chosen == null) chosen = candidate;
+                if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
+                    chosen = candidate;
+                    break;
+                }
+            }
+        }
+        if (mediaController == chosen) { refreshMedia(); return; }
+        if (mediaController != null && mediaCallback != null) {
+            try { mediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
+        }
+        mediaController = chosen;
+        mediaCallback = null;
+        if (chosen != null) {
+            mediaCallback = new MediaController.Callback() {
+                @Override public void onMetadataChanged(MediaMetadata metadata) { main.post(NexoraIslandService.this::refreshMedia); }
+                @Override public void onPlaybackStateChanged(PlaybackState state) { main.post(NexoraIslandService.this::refreshMedia); }
+                @Override public void onSessionDestroyed() { main.post(() -> { mediaController = null; refreshMedia(); }); }
+            };
+            try { chosen.registerCallback(mediaCallback, main); } catch (Exception ignored) {}
+        }
+        refreshMedia();
+    }
+
+    private long mediaDuration() {
+        try {
+            MediaMetadata metadata = mediaController == null ? null : mediaController.getMetadata();
+            return metadata == null ? 0 : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
+        } catch (Exception e) { return 0; }
+    }
+
+    private void refreshMedia() {
+        if (mediaPanel == null) return;
+        if (mediaController == null) {
+            mediaPanel.setVisibility(View.GONE);
+            return;
+        }
+        MediaMetadata metadata = mediaController.getMetadata();
+        PlaybackState state = mediaController.getPlaybackState();
+        if (metadata == null && state == null) {
+            mediaPanel.setVisibility(View.GONE);
+            return;
+        }
+        mediaPanel.setVisibility(View.VISIBLE);
+        String title = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_TITLE);
+        String artist = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        mediaTitle.setText(title == null || title.trim().isEmpty() ? "Media playing" : title);
+        mediaArtist.setText(artist == null ? mediaController.getPackageName() : artist);
+        boolean playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+        mediaPlay.setText(playing ? "Ⅱ" : "▶");
+        android.graphics.Bitmap art = null;
+        if (metadata != null) {
+            art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (art == null) art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        }
+        if (art != null) mediaArt.setImageBitmap(art);
+        else mediaArt.setImageResource(android.R.drawable.ic_media_play);
+        updateMediaProgress();
+    }
+
+    private void updateMediaProgress() {
+        if (mediaController == null || mediaSeek == null || trackingMediaSeek) return;
+        long duration = mediaDuration();
+        PlaybackState state = mediaController.getPlaybackState();
+        long position = state == null ? 0 : state.getPosition();
+        if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
+            long elapsed = Math.max(0, android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime());
+            position += (long) (elapsed * state.getPlaybackSpeed());
+        }
+        if (duration > 0) mediaSeek.setProgress((int) Math.min(1000, position * 1000L / duration));
+    }
+
     private void removeIsland() {
         if (windowManager != null && island != null) try { windowManager.removeView(island); } catch (Exception ignored) {}
-        island = null; headline = null; detail = null; actions = null; status = null; aiInput = null;
+        island = null; headline = null; detail = null; actions = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
     }
 
     private GradientDrawable panel(int color, int stroke, int radius) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius));
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xEE302A3D, color}); d.setCornerRadius(dp(radius));
         d.setStroke(dp(1), stroke); return d;
     }
     private TextView text(String value, int size, int color, boolean bold) {
