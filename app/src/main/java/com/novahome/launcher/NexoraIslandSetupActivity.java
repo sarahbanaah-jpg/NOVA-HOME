@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.SeekBar;
+import android.widget.Toast;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -74,17 +75,33 @@ public final class NexoraIslandSetupActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         addButton(root, "1  ·  ALLOW DISPLAY OVER OTHER APPS", () -> {
-            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this))
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-            else openNotificationAccess();
+            } else if (!hasNotificationAccess()) {
+                openNotificationAccess();
+            } else {
+                notifyIslandSettingsChanged();
+                Toast.makeText(this, "Overlay permission is already enabled.", Toast.LENGTH_SHORT).show();
+            }
         });
-        addButton(root, "2  ·  ENABLE NOTIFICATION ACCESS", this::openNotificationAccess);
+        addButton(root, "2  ·  ENABLE NOTIFICATION ACCESS", () -> {
+            if (hasNotificationAccess()) {
+                Toast.makeText(this, "Notification access is already enabled.", Toast.LENGTH_SHORT).show();
+            } else {
+                openNotificationAccess();
+            }
+        });
         addButton(root, "3  ·  OPEN NEXORA ISLAND", () -> {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
                 return;
             }
-            startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            if (!hasNotificationAccess()) {
+                openNotificationAccess();
+                return;
+            }
+            notifyIslandSettingsChanged();
+            Toast.makeText(this, "NEXORA ISLAND is active above your apps.", Toast.LENGTH_LONG).show();
             finish();
         });
         TextView privacy = label("Notification titles and previews are processed locally by this feature. GRIMI prompts are sent to the existing NEXORA AI endpoint when you choose to send them. You can revoke access in Android Settings at any time.", 12, 0xFF858090, false);
@@ -128,6 +145,17 @@ public final class NexoraIslandSetupActivity extends Activity {
         super.onResume();
         notifyIslandSettingsChanged();
     }
+    private boolean hasNotificationAccess() {
+        String enabled = Settings.Secure.getString(
+                getContentResolver(), Settings.Secure.ENABLED_NOTIFICATION_LISTENERS);
+        if (enabled == null || enabled.isEmpty()) return false;
+        String expected = new ComponentName(this, NexoraIslandService.class).flattenToString();
+        for (String component : enabled.split(":")) {
+            if (expected.equals(component)) return true;
+        }
+        return false;
+    }
+
     private void openNotificationAccess() {
         try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
         catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }

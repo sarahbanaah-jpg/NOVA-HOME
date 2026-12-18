@@ -73,17 +73,27 @@ public final class NexoraIslandService extends NotificationListenerService {
     private String latestNotificationKey;
     private String latestTitle = "NEXORA ISLAND";
     private String latestText = "Your phone, in one living pill.";
+    private String originalNotificationTitle = "NEXORA ISLAND";
+    private String originalNotificationText = "Your phone, in one living pill.";
+    private Notification.Action[] latestActions;
+    private boolean batteryReceiverRegistered;
+    private boolean preferenceListenerRegistered;
     private final SharedPreferences.OnSharedPreferenceChangeListener islandPrefsListener = (prefs, key) -> {
         if (layout == null || island == null) return;
         if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 8));
         if ("island_width".equals(key) && !expanded) layout.width = dp(prefs.getInt(key, 190));
         try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
-        if ("media_controls".equals(key)) refreshMedia();
+        if ("media_controls".equals(key)) {
+            refreshMedia();
+            updateMediaTicker();
+        }
         if ("hide_previews".equals(key)) {
-            latestTitle = prefs.getBoolean(key, false) ? "New notification" : latestTitle;
-            latestText = prefs.getBoolean(key, false) ? "Open the app to view it" : latestText;
+            boolean hidePreview = prefs.getBoolean(key, false);
+            latestTitle = hidePreview ? "New notification" : originalNotificationTitle;
+            latestText = hidePreview ? "Open the app to view it" : originalNotificationText;
             if (headline != null && !expanded) refreshCompact();
             if (detail != null) detail.setText(latestText);
+            renderNotificationActions();
         }
         if ("reduced_motion".equals(key) && island != null) island.animate().cancel();
     };
@@ -101,9 +111,20 @@ public final class NexoraIslandService extends NotificationListenerService {
     private final Runnable mediaTicker = new Runnable() {
         @Override public void run() {
             updateMediaProgress();
-            main.postDelayed(this, 1000);
+            if (mediaController != null
+                    && getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("media_controls", true)) {
+                main.postDelayed(this, 1000);
+            }
         }
     };
+
+    private void updateMediaTicker() {
+        main.removeCallbacks(mediaTicker);
+        if (mediaController != null
+                && getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("media_controls", true)) {
+            main.post(mediaTicker);
+        }
+    }
     private final MediaSessionManager.OnActiveSessionsChangedListener mediaSessionsChanged =
             controllers -> main.post(() -> chooseMediaController(controllers));
     private boolean settingsReceiverRegistered;
@@ -135,28 +156,47 @@ public final class NexoraIslandService extends NotificationListenerService {
     @Override public void onListenerConnected() {
         super.onListenerConnected();
         main.post(() -> {
-            getSharedPreferences("nexora_island", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(islandPrefsListener);
-            try { registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); } catch (Exception ignored) {}
-            try {
-                IntentFilter settingsFilter = new IntentFilter("com.novahome.launcher.NEXORA_ISLAND_SETTINGS_CHANGED");
-                if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsChangedReceiver, settingsFilter, Context.RECEIVER_NOT_EXPORTED);
-                else registerReceiver(settingsChangedReceiver, settingsFilter);
-                settingsReceiverRegistered = true;
-            } catch (Exception ignored) {}
+            if (!preferenceListenerRegistered) {
+                getSharedPreferences("nexora_island", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(islandPrefsListener);
+                preferenceListenerRegistered = true;
+            }
+            if (!batteryReceiverRegistered) {
+                try {
+                    registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                    batteryReceiverRegistered = true;
+                } catch (Exception ignored) {}
+            }
+            if (!settingsReceiverRegistered) {
+                try {
+                    IntentFilter settingsFilter = new IntentFilter("com.novahome.launcher.NEXORA_ISLAND_SETTINGS_CHANGED");
+                    if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsChangedReceiver, settingsFilter, Context.RECEIVER_NOT_EXPORTED);
+                    else registerReceiver(settingsChangedReceiver, settingsFilter);
+                    settingsReceiverRegistered = true;
+                } catch (Exception ignored) {}
+            }
             showIsland();
+            detachMediaSessions();
             attachMediaSessions();
-            main.removeCallbacks(mediaTicker);
-            main.post(mediaTicker);
+            updateMediaTicker();
         });
     }
 
     @Override public void onListenerDisconnected() {
         detachMediaSessions();
         main.removeCallbacks(mediaTicker);
-        getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
+        if (preferenceListenerRegistered) {
+            getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
+            preferenceListenerRegistered = false;
+        }
         removeIsland();
-        try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
-        if (settingsReceiverRegistered) { try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {} settingsReceiverRegistered = false; }
+        if (batteryReceiverRegistered) {
+            try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
+            batteryReceiverRegistered = false;
+        }
+        if (settingsReceiverRegistered) {
+            try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {}
+            settingsReceiverRegistered = false;
+        }
         super.onListenerDisconnected();
     }
 
@@ -167,14 +207,17 @@ public final class NexoraIslandService extends NotificationListenerService {
         CharSequence title = n.extras == null ? null : n.extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = n.extras == null ? null : n.extras.getCharSequence(Notification.EXTRA_TEXT);
         String app = sbn.getPackageName();
+        if (app == null) return;
         try {
             CharSequence label = getPackageManager().getApplicationLabel(
                     getPackageManager().getApplicationInfo(app, 0));
             if (title == null || title.length() == 0) title = label;
         } catch (Exception ignored) {}
         boolean hidePreview = getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("hide_previews", false);
-        latestTitle = hidePreview ? "New notification" : (title == null ? "Notification" : title.toString());
-        latestText = hidePreview ? "Open the app to view it" : (text == null ? "New activity" : text.toString());
+        originalNotificationTitle = title == null ? "Notification" : title.toString();
+        originalNotificationText = text == null ? "New activity" : text.toString();
+        latestTitle = hidePreview ? "New notification" : originalNotificationTitle;
+        latestText = hidePreview ? "Open the app to view it" : originalNotificationText;
         latestIntent = n.contentIntent;
         latestNotificationKey = sbn.getKey();
         main.post(() -> {
@@ -267,8 +310,13 @@ public final class NexoraIslandService extends NotificationListenerService {
                         && latestNotificationKey != null) {
                     try { cancelNotification(latestNotificationKey); } catch (Exception ignored) {}
                     latestNotificationKey = null;
-                    latestTitle = "NEXORA ISLAND";
-                    latestText = "You're all caught up.";
+                    latestIntent = null;
+                    latestActions = null;
+                    originalNotificationTitle = "NEXORA ISLAND";
+                    originalNotificationText = "You're all caught up.";
+                    latestTitle = originalNotificationTitle;
+                    latestText = originalNotificationText;
+                    renderNotificationActions();
                     refreshCompact();
                     if (detail != null) detail.setText(latestText);
                     return true;
@@ -358,13 +406,20 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private void buildNotificationActions(Notification n) {
+        latestActions = n == null ? null : n.actions;
+        renderNotificationActions();
+    }
+
+    private void renderNotificationActions() {
         if (actions == null) return;
-        // Expose only actions explicitly supplied by the source notification.
         for (int i = actions.getChildCount() - 1; i >= 4; i--) actions.removeViewAt(i);
-        if (n.actions == null) return;
-        int count = Math.min(2, n.actions.length);
+        if (getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("hide_previews", false)
+                || latestActions == null) return;
+
+        // Expose at most two actions explicitly supplied by the source notification.
+        int count = Math.min(2, latestActions.length);
         for (int i = 0; i < count; i++) {
-            Notification.Action action = n.actions[i];
+            Notification.Action action = latestActions[i];
             if (action == null || action.actionIntent == null) continue;
             TextView button = text(action.title == null ? "Open" : action.title.toString(), 11, 0xFFE5DDF4, true);
             button.setPadding(dp(8), dp(7), dp(8), dp(7));
@@ -534,7 +589,11 @@ public final class NexoraIslandService extends NotificationListenerService {
                 }
             }
         }
-        if (mediaController == chosen) { refreshMedia(); return; }
+        if (mediaController == chosen) {
+            refreshMedia();
+            updateMediaTicker();
+            return;
+        }
         if (mediaController != null && mediaCallback != null) {
             try { mediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
         }
@@ -549,6 +608,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             try { chosen.registerCallback(mediaCallback, main); } catch (Exception ignored) {}
         }
         refreshMedia();
+        updateMediaTicker();
     }
 
     private long mediaDuration() {
@@ -605,7 +665,10 @@ public final class NexoraIslandService extends NotificationListenerService {
 
     private void removeIsland() {
         if (windowManager != null && island != null) try { windowManager.removeView(island); } catch (Exception ignored) {}
-        island = null; headline = null; detail = null; actions = null; actionScroll = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
+        island = null;
+        layout = null;
+        expanded = false;
+        headline = null; detail = null; actions = null; actionScroll = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
     }
 
     private GradientDrawable panel(int color, int stroke, int radius) { 
@@ -621,10 +684,19 @@ public final class NexoraIslandService extends NotificationListenerService {
     @Override public void onDestroy() {
         detachMediaSessions();
         main.removeCallbacks(mediaTicker);
-        getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
+        if (preferenceListenerRegistered) {
+            getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
+            preferenceListenerRegistered = false;
+        }
         removeIsland();
-        try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
-        if (settingsReceiverRegistered) { try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {} settingsReceiverRegistered = false; }
+        if (batteryReceiverRegistered) {
+            try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
+            batteryReceiverRegistered = false;
+        }
+        if (settingsReceiverRegistered) {
+            try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {}
+            settingsReceiverRegistered = false;
+        }
         io.shutdownNow();
         super.onDestroy();
     }
