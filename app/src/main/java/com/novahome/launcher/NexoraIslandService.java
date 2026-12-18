@@ -8,7 +8,7 @@ import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.animation.ValueAnimator;
 import android.media.session.MediaController;
-import android.media.session.MediaMetadata;
+import android.media.MediaMetadata;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.content.Context;
