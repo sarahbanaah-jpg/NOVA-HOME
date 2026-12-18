@@ -153,7 +153,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         island = new LinearLayout(this);
         island.setOrientation(LinearLayout.VERTICAL);
         island.setPadding(dp(15), dp(10), dp(15), dp(10));
-        island.setBackground(panel(0xFF08090D, 0xFF34323E, 30));
+        island.setBackground(panel(0xCC151321, 0x99BFA9E8, 30));
         island.setElevation(dp(22));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -214,8 +214,12 @@ public final class NexoraIslandService extends NotificationListenerService {
         layout = new WindowManager.LayoutParams(dp(compactWidth), dp(46), type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | (Build.VERSION.SDK_INT >= 31 ? WindowManager.LayoutParams.FLAG_BLUR_BEHIND : 0),
                 PixelFormat.TRANSLUCENT);
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { layout.setBlurBehindRadius(dp(20)); } catch (Exception ignored) {}
+        }
         layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         layout.y = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 8));
         try {
@@ -235,6 +239,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | (Build.VERSION.SDK_INT >= 31 ? WindowManager.LayoutParams.FLAG_BLUR_BEHIND : 0)
                 | (expanded ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         detail.setVisibility(expanded ? View.VISIBLE : View.GONE);
         actions.setVisibility(expanded ? View.VISIBLE : View.GONE);
@@ -533,7 +538,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private GradientDrawable panel(int color, int stroke, int radius) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xEE302A3D, color}); d.setCornerRadius(dp(radius));
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE63C334D, color}); d.setCornerRadius(dp(radius));
         d.setStroke(dp(1), stroke); return d;
     }
     private TextView text(String value, int size, int color, boolean bold) {
