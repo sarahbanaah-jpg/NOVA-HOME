@@ -37,7 +37,7 @@ $("auth-form").addEventListener("submit",async (event)=>{
       const username=$("username").value.trim().toLowerCase(); const name=$("display-name").value.trim();
       if(!/^[a-z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 letters, numbers or underscores.");
       if(name.length<1) throw new Error("Enter a display name.");
-      const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:name}}});
+      const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:name},emailRedirectTo:new URL("./",window.location.href).href}});
       if(error) throw error;
       if(data.session) { state.user=data.user; await enterApp(); }
       else setStatus("auth-status","Account created. Check your email to confirm it, then sign in.");
@@ -281,9 +281,8 @@ $("signout-button").addEventListener("click",async()=>{
   await supabase.auth.signOut();state.user=null;state.profile=null;state.friends=[];state.activeFriend=null;showAuth();setMode("login");
 });
 
-supabase.auth.onAuthStateChange(async(event,session)=>{
-  if(event==="SIGNED_OUT"){showAuth();return;}
-  if(event==="SIGNED_IN"&&session?.user&&!state.user){state.user=session.user;await enterApp();}
+supabase.auth.onAuthStateChange((event)=>{
+  if(event==="SIGNED_OUT"){state.user=null;state.profile=null;showAuth();}
 });
 const {data:{session}}=await supabase.auth.getSession();
 if(session?.user){state.user=session.user;await enterApp();}else showAuth();
