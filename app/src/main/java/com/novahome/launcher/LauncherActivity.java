@@ -205,7 +205,7 @@ public class LauncherActivity extends Activity {
         notice.addView(label("A new way to use your phone", 15, PINK, true));
         TextView noticeBody = label(
                 "NEXORA ISLAND adds a system-wide interactive pill while your existing NEXORA tools remain part of the app. Activate the island, then explore Music, Life, Share, Suite, assistants and updates below.\n\n"
-                        + "Android will ask you to grant overlay and notification access. You can revoke either permission at any time.",
+                        + "Android will ask you to grant overlay, notification and accessibility access. For better background reliability, set NEXORA battery use to Unrestricted in system settings. You can revoke permissions at any time.",
                 13, MUTED, false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(10);

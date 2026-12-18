@@ -198,6 +198,16 @@ public final class NexoraIslandService extends NotificationListenerService {
             settingsReceiverRegistered = false;
         }
         super.onListenerDisconnected();
+        // NotificationListenerService is system-bound; ask Android to rebind it if
+        // the system disconnects it. Never try to launch it as an ordinary service.
+        if (Build.VERSION.SDK_INT >= 24) {
+            main.postDelayed(() -> {
+                try {
+                    NotificationListenerService.requestRebind(
+                            new ComponentName(getPackageName(), NexoraIslandService.class.getName()));
+                } catch (Exception ignored) {}
+            }, 1500);
+        }
     }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
@@ -238,8 +248,9 @@ public final class NexoraIslandService extends NotificationListenerService {
         island = new LinearLayout(this);
         island.setOrientation(LinearLayout.VERTICAL);
         island.setPadding(dp(15), dp(10), dp(15), dp(10));
-        island.setBackground(panel(0xCC151321, 0x99BFA9E8, 30));
-        island.setElevation(dp(22));
+        island.setBackground(panel(0xA6191726, 0xB8FFFFFF, 30));
+        island.setElevation(dp(28));
+        island.setAlpha(0.98f);
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView mark = text("◈", 17, 0xFFC9A9FF, true);
@@ -337,7 +348,7 @@ public final class NexoraIslandService extends NotificationListenerService {
                         | (Build.VERSION.SDK_INT >= 31 ? WindowManager.LayoutParams.FLAG_BLUR_BEHIND : 0),
                 PixelFormat.TRANSLUCENT);
         if (Build.VERSION.SDK_INT >= 31) {
-            try { layout.setBlurBehindRadius(dp(20)); } catch (Exception ignored) {}
+            try { layout.setBlurBehindRadius(dp(30)); } catch (Exception ignored) {}
         }
         layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         layout.y = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 8));
@@ -672,8 +683,12 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private GradientDrawable panel(int color, int stroke, int radius) { 
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE63C334D, color}); d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), stroke); return d;
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xD63D3155, color});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), stroke);
+        d.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+        return d;
     }
     private TextView text(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);

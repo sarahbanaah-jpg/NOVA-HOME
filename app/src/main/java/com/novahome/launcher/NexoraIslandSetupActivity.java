@@ -34,7 +34,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         setContentView(scroll);
         TextView title = label("NEXORA ISLAND", 25, Color.WHITE, true);
         root.addView(title);
-        TextView intro = label("A living pill for notifications, charging and GRIMI AI — available above your other apps when Android permissions are enabled.", 14, 0xFFAAA5B5, false);
+        TextView intro = label("A living pill for notifications, charging and GRIMI AI — available above your other apps when Android permissions are enabled. Allow unrestricted battery use for the most reliable background behaviour.", 14, 0xFFAAA5B5, false);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2); ip.topMargin = dp(12); root.addView(intro, ip);
         TextView settingsTitle = label("ISLAND EXPERIENCE", 11, 0xFFC9A9FF, true);
         LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(-1, -2);
@@ -98,7 +98,8 @@ public final class NexoraIslandSetupActivity extends Activity {
                 openAccessibilitySettings();
             }
         });
-        addButton(root, "4  ·  ACTIVATE NEXORA ISLAND", () -> {
+        addButton(root, "4  ·  REDUCE BACKGROUND RESTRICTIONS", () -> openBatterySettings());
+        addButton(root, "5  ·  ACTIVATE NEXORA ISLAND", () -> {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
                 return;
@@ -187,6 +188,18 @@ public final class NexoraIslandSetupActivity extends Activity {
     private void openAccessibilitySettings() {
         try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    private void openBatterySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+            catch (Exception ignored) {}
+        }
+        Toast.makeText(this,
+                "If your phone offers it, set NEXORA to Unrestricted or Don't optimize.",
+                Toast.LENGTH_LONG).show();
     }
     private void addButton(LinearLayout root, String value, Runnable action) {
         TextView button = label(value, 13, 0xFF100B18, true);
