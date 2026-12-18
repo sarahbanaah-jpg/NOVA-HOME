@@ -26,6 +26,8 @@ import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.view.Gravity;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -67,6 +69,22 @@ public final class NexoraIslandService extends NotificationListenerService {
     private TextView status;
     private EditText aiInput;
     private LinearLayout actions;
+    private ScrollView actionScroll;
+    private String latestNotificationKey;
+    private final SharedPreferences.OnSharedPreferenceChangeListener islandPrefsListener = (prefs, key) -> {
+        if (layout == null || island == null) return;
+        if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 8));
+        if ("island_width".equals(key) && !expanded) layout.width = dp(prefs.getInt(key, 190));
+        try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+        if ("media_controls".equals(key)) refreshMedia();
+        if ("hide_previews".equals(key)) {
+            latestTitle = prefs.getBoolean(key, false) ? "New notification" : latestTitle;
+            latestText = prefs.getBoolean(key, false) ? "Open the app to view it" : latestText;
+            if (headline != null && !expanded) refreshCompact();
+            if (detail != null) detail.setText(latestText);
+        }
+        if ("reduced_motion".equals(key) && island != null) island.animate().cancel();
+    };
     private PendingIntent latestIntent;
     private String latestTitle = "NEXORA ISLAND";
     private String latestText = "Your phone, in one living pill.";
@@ -103,7 +121,8 @@ public final class NexoraIslandService extends NotificationListenerService {
     @Override public void onListenerConnected() {
         super.onListenerConnected();
         main.post(() -> {
-            registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            getSharedPreferences("nexora_island", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(islandPrefsListener);
+            try { registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); } catch (Exception ignored) {}
             showIsland();
             attachMediaSessions();
             main.removeCallbacks(mediaTicker);
@@ -114,6 +133,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     @Override public void onListenerDisconnected() {
         detachMediaSessions();
         main.removeCallbacks(mediaTicker);
+        getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
         removeIsland();
         try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
         super.onListenerDisconnected();
@@ -135,6 +155,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         latestTitle = hidePreview ? "New notification" : (title == null ? "Notification" : title.toString());
         latestText = hidePreview ? "Open the app to view it" : (text == null ? "New activity" : text.toString());
         latestIntent = n.contentIntent;
+        latestNotificationKey = sbn.getKey();
         main.post(() -> {
             if (headline != null) headline.setText(latestTitle);
             if (detail != null) detail.setText(latestText);
@@ -177,7 +198,12 @@ public final class NexoraIslandService extends NotificationListenerService {
         actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.setVisibility(View.GONE);
-        island.addView(actions);
+        actionScroll = new ScrollView(this);
+        actionScroll.setFillViewport(false);
+        actionScroll.setClipToPadding(false);
+        actionScroll.setVisibility(View.GONE);
+        actionScroll.addView(actions, new ScrollView.LayoutParams(-1, -2));
+        island.addView(actionScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         TextView aiLabel = text("✦  ASK GRIMI", 11, 0xFFC9A9FF, true);
         aiLabel.setPadding(0, dp(12), 0, dp(5));
         actions.addView(aiLabel);
@@ -204,8 +230,32 @@ public final class NexoraIslandService extends NotificationListenerService {
         status.setPadding(0, dp(7), 0, 0);
         actions.addView(status);
         addMediaControls();
-        island.setOnClickListener(v -> toggleExpanded());
-        top.setOnClickListener(v -> toggleExpanded());
+        GestureDetector islandGestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent event) { return true; }
+            @Override public boolean onSingleTapUp(MotionEvent event) { toggleExpanded(); return true; }
+            @Override public void onLongPress(MotionEvent event) { if (!expanded) toggleExpanded(); }
+            @Override public boolean onFling(MotionEvent start, MotionEvent end, float velocityX, float velocityY) {
+                float dx = end.getX() - start.getX();
+                float dy = end.getY() - start.getY();
+                if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > dp(35)) {
+                    if (dy < 0 && expanded) toggleExpanded();
+                    else if (dy > 0 && !expanded) toggleExpanded();
+                    return true;
+                }
+                if (Math.abs(dx) > dp(55) && Math.abs(velocityX) > dp(150) && dx < 0
+                        && latestNotificationKey != null) {
+                    try { cancelNotification(latestNotificationKey); } catch (Exception ignored) {}
+                    latestNotificationKey = null;
+                    latestTitle = "NEXORA ISLAND";
+                    latestText = "You're all caught up.";
+                    refreshCompact();
+                    if (detail != null) detail.setText(latestText);
+                    return true;
+                }
+                return false;
+            }
+        });
+        top.setOnTouchListener((view, event) -> islandGestures.onTouchEvent(event));
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -235,14 +285,14 @@ public final class NexoraIslandService extends NotificationListenerService {
         expanded = !expanded;
         int compactWidth = getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190);
         int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : dp(compactWidth);
-        int targetHeight = expanded ? dp(330) : dp(46);
+        int targetHeight = expanded ? dp(390) : dp(46);
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | (Build.VERSION.SDK_INT >= 31 ? WindowManager.LayoutParams.FLAG_BLUR_BEHIND : 0)
                 | (expanded ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         detail.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        actions.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        if (actionScroll != null) actionScroll.setVisibility(expanded ? View.VISIBLE : View.GONE);
         boolean reducedMotion = getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("reduced_motion", false);
         if (reducedMotion) {
             layout.width = targetWidth;
@@ -534,25 +584,7 @@ public final class NexoraIslandService extends NotificationListenerService {
 
     private void removeIsland() {
         if (windowManager != null && island != null) try { windowManager.removeView(island); } catch (Exception ignored) {}
-        island = null; headline = null; detail = null; actions = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
+        island = null; headline = null; detail = null; actions = null; actionScroll = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
     }
 
     private GradientDrawable panel(int color, int stroke, int radius) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE63C334D, color}); d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), stroke); return d;
-    }
-    private TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
-    }
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-
-    @Override public void onDestroy() {
-        detachMediaSessions();
-        main.removeCallbacks(mediaTicker);
-        removeIsland();
-        try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
-        io.shutdownNow();
-        super.onDestroy();
-    }
-}
