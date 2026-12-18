@@ -91,13 +91,25 @@ public final class NexoraIslandSetupActivity extends Activity {
                 openNotificationAccess();
             }
         });
-        addButton(root, "3  ·  OPEN NEXORA ISLAND", () -> {
+        addButton(root, "3  ·  ENABLE ACCESSIBILITY ACCESS", () -> {
+            if (hasAccessibilityAccess()) {
+                Toast.makeText(this, "NEXORA accessibility is already enabled.", Toast.LENGTH_SHORT).show();
+            } else {
+                openAccessibilitySettings();
+            }
+        });
+        addButton(root, "4  ·  ACTIVATE NEXORA ISLAND", () -> {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
                 return;
             }
             if (!hasNotificationAccess()) {
                 openNotificationAccess();
+                return;
+            }
+            if (!hasAccessibilityAccess()) {
+                openAccessibilitySettings();
+                Toast.makeText(this, "Enable NEXORA in Accessibility settings, then return here.", Toast.LENGTH_LONG).show();
                 return;
             }
             notifyIslandSettingsChanged();
@@ -158,6 +170,22 @@ public final class NexoraIslandSetupActivity extends Activity {
 
     private void openNotificationAccess() {
         try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+        catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    private boolean hasAccessibilityAccess() {
+        String enabled = Settings.Secure.getString(
+                getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null || enabled.isEmpty()) return false;
+        String expected = new ComponentName(this, OrbitAccessibilityService.class).flattenToString();
+        for (String component : enabled.split(":")) {
+            if (expected.equalsIgnoreCase(component)) return true;
+        }
+        return false;
+    }
+
+    private void openAccessibilitySettings() {
+        try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
     private void addButton(LinearLayout root, String value, Runnable action) {
