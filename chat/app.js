@@ -29,6 +29,23 @@ function setMode(mode) {
 $("login-tab").addEventListener("click",()=>setMode("login"));
 $("signup-tab").addEventListener("click",()=>setMode("signup"));
 
+$("google-signin").addEventListener("click",async()=>{
+  const button=$("google-signin");
+  button.disabled=true;
+  button.querySelector("span:last-child").textContent="Connecting to Google…";
+  try {
+    const {error}=await supabase.auth.signInWithOAuth({
+      provider:"google",
+      options:{redirectTo:new URL("./",window.location.href).href}
+    });
+    if(error) throw error;
+  } catch(error) {
+    setStatus("auth-status",error.message||"Google sign-in could not start.",true);
+    button.disabled=false;
+    button.querySelector("span:last-child").textContent="Continue with Google";
+  }
+});
+
 $("auth-form").addEventListener("submit",async (event)=>{
   event.preventDefault(); const email=$("email").value.trim(); const password=$("password").value;
   const button=$("auth-submit"); button.disabled=true; button.textContent="Please wait…";
