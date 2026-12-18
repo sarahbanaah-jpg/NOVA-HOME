@@ -204,12 +204,25 @@ public class LauncherActivity extends Activity {
 
         notice.addView(label("A new way to use your phone", 15, PINK, true));
         TextView noticeBody = label(
-                "Music, Life, Movies, Share, Suite, What's Coming, and the rest of the old home tools are no longer available in this version.\n\n"
-                        + "Enable overlay and notification access to activate NEXORA ISLAND. Your existing app identity, signing and updater are preserved.",
+                "NEXORA ISLAND adds a system-wide interactive pill while your existing NEXORA tools remain part of the app. Activate the island, then explore Music, Life, Share, Suite, assistants and updates below.\n\n"
+                        + "Android will ask you to grant overlay and notification access. You can revoke either permission at any time.",
                 13, MUTED, false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(10);
         notice.addView(noticeBody, bp);
+
+        TextView toolsSection = label("YOUR NEXORA TOOLS", 11, VIOLET, true);
+        toolsSection.setLetterSpacing(0.14f);
+        toolsSection.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams toolsSectionLp = new LinearLayout.LayoutParams(-1, -2);
+        toolsSectionLp.topMargin = dp(26);
+        homePanel.addView(toolsSection, toolsSectionLp);
+        addShortcutRow(homePanel, "♫  MUSIC", () -> startActivity(new Intent(this, MusicPlayerActivity.class)),
+                "✧  LIFE", () -> startActivity(new Intent(this, NexoraLifeActivity.class)));
+        addShortcutRow(homePanel, "⇧  SHARE", () -> startActivity(new Intent(this, GrimyShareActivity.class)),
+                "▦  SUITE", () -> startActivity(new Intent(this, GrimySuiteActivity.class)));
+        addShortcutRow(homePanel, "⚙  FEATURES", () -> startActivity(new Intent(this, FeaturesActivity.class)),
+                "↻  UPDATES", () -> startActivity(new Intent(this, UpdateActivity.class)));
 
         TextView vpnSection = label("PRIVACY & CONNECTIVITY", 11, VIOLET, true);
         vpnSection.setLetterSpacing(0.14f);
@@ -297,6 +310,27 @@ public class LauncherActivity extends Activity {
                     .setInterpolator(new DecelerateInterpolator(1.3f))
                     .start();
         }
+    }
+
+    private void addShortcutRow(LinearLayout parent, String leftText, Runnable leftAction,
+                                String rightText, Runnable rightAction) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(10);
+        parent.addView(row, rowLp);
+        TextView left = primaryButton(leftText);
+        TextView right = primaryButton(rightText);
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        itemLp.rightMargin = dp(6);
+        row.addView(left, itemLp);
+        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        rightLp.leftMargin = dp(6);
+        row.addView(right, rightLp);
+        left.setTextSize(12);
+        right.setTextSize(12);
+        left.setOnClickListener(v -> { press(v); leftAction.run(); fadeTransition(); });
+        right.setOnClickListener(v -> { press(v); rightAction.run(); fadeTransition(); });
     }
 
     private void startPulse() {
