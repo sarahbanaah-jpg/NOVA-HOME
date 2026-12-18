@@ -548,6 +548,8 @@ public final class NexoraIslandService extends NotificationListenerService {
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     @Override public void onDestroy() {
+        detachMediaSessions();
+        main.removeCallbacks(mediaTicker);
         removeIsland();
         try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
         io.shutdownNow();
