@@ -206,6 +206,16 @@ public class LauncherActivity extends Activity {
         bp.topMargin = dp(10);
         notice.addView(noticeBody, bp);
 
+        TextView controlCenter = primaryButton("✦  OPEN NEXORA CONTROL CENTER");
+        LinearLayout.LayoutParams ccp = new LinearLayout.LayoutParams(-1, dp(54));
+        ccp.topMargin = dp(16);
+        homePanel.addView(controlCenter, ccp);
+        controlCenter.setOnClickListener(v -> {
+            press(v);
+            startActivity(new Intent(this, NexoraControlCenterActivity.class));
+            fadeTransition();
+        });
+
         TextView vpnSection = label("PRIVACY & CONNECTIVITY", 11, VIOLET, true);
         vpnSection.setLetterSpacing(0.14f);
         vpnSection.setGravity(Gravity.CENTER);
