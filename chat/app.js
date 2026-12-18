@@ -111,7 +111,7 @@ $("auth-form").addEventListener("submit",async (event)=>{
   } catch(error) { setStatus("auth-status",error.message||"Authentication failed.",true); }
   finally {
     button.disabled=false;
-    if(state.mode!=="recovery") button.textContent=state.mode==="signup"?"Create account":state.mode==="forgot"?"Send reset link":"Sign in";
+    button.textContent=state.mode==="signup"?"Create account":state.mode==="forgot"?"Send reset link":state.mode==="recovery"?"Save new password":"Sign in";
   }
 });
 
