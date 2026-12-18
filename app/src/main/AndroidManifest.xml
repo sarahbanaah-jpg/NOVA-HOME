@@ -80,6 +80,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".FeaturesActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".NexoraControlCenterActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".PersonalizationActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".NexoraLifeActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".GrimyPhoneComingActivity" android:exported="false" android:theme="@style/AppTheme"/>
