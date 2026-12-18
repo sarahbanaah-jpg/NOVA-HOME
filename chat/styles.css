@@ -22,3 +22,13 @@
   .auth-card{margin:0 auto;padding:25px 20px}
   .google-signin,.auth-form .primary{min-height:52px}
 }
+
+/* Password recovery and compact mobile auth controls */
+.text-button{display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;border:0;background:transparent;color:#b7adff;padding:8px 2px;font-size:12px}
+.text-button:hover{text-decoration:underline}
+#auth-back{align-self:flex-start;margin-top:4px}
+#confirm-password-wrap{display:grid;gap:9px}
+#confirm-password-wrap label{font-size:12px;color:#c3cad8;margin-top:5px}
+#confirm-password{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#0b101a;color:white;padding:0 14px;outline:none}
+#confirm-password:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8b7cff20}
+#auth-status{overflow-wrap:anywhere}
