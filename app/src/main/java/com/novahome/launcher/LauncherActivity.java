@@ -89,12 +89,12 @@ public class LauncherActivity extends Activity {
         ep.bottomMargin = dp(24);
         center.addView(emblem, ep);
 
-        TextView name = label("NEXORA", 28, Color.WHITE, true);
+        TextView name = label("NEXORA ISLAND", 26, Color.WHITE, true);
         name.setGravity(Gravity.CENTER);
         name.setLetterSpacing(0.22f);
         center.addView(name);
 
-        TextView tag = label("A quieter chapter", 12, 0xFFC8B8F4, true);
+        TextView tag = label("Your phone, one living island", 12, 0xFFC8B8F4, true);
         tag.setGravity(Gravity.CENTER);
         tag.setLetterSpacing(0.12f);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
@@ -184,6 +184,11 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(6);
         homePanel.addView(version, vp);
+        TextView islandSetup = primaryButton("◈  ACTIVATE NEXORA ISLAND");
+        LinearLayout.LayoutParams islandLp = new LinearLayout.LayoutParams(-1, dp(56));
+        islandLp.topMargin = dp(22);
+        homePanel.addView(islandSetup, islandLp);
+        islandSetup.setOnClickListener(v -> { press(v); startActivity(new Intent(this, NexoraIslandSetupActivity.class)); fadeTransition(); });
 
         LinearLayout notice = new LinearLayout(this);
         notice.setOrientation(LinearLayout.VERTICAL);
@@ -197,10 +202,10 @@ public class LauncherActivity extends Activity {
         np.topMargin = dp(28);
         homePanel.addView(notice, np);
 
-        notice.addView(label("Features discontinued", 15, PINK, true));
+        notice.addView(label("A new way to use your phone", 15, PINK, true));
         TextView noticeBody = label(
                 "Music, Life, Movies, Share, Suite, What's Coming, and the rest of the old home tools are no longer available in this version.\n\n"
-                        + "Only Grimy AI and Orbit remain. Updates still install inside the app when a new release is published.",
+                        + "Enable overlay and notification access to activate NEXORA ISLAND. Your existing app identity, signing and updater are preserved.",
                 13, MUTED, false);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(10);
