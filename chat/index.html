@@ -30,12 +30,18 @@
           <input id="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="your_username">
           <small>3–24 letters, numbers or underscores.</small>
         </div>
-        <label for="email">Email address</label>
+        <label id="email-label" for="email">Email address</label>
         <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-        <label for="password">Password</label>
+        <label id="password-label" for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
+        <div id="confirm-password-wrap" class="hidden">
+          <label for="confirm-password">Confirm new password</label>
+          <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="Enter the new password again">
+        </div>
+        <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
         <button class="primary wide" id="auth-submit" type="submit">Sign in</button>
       </form>
+      <button id="auth-back" class="text-button hidden" type="button">← Back to sign in</button>
       <div class="auth-divider"><span>OR</span></div>
       <button class="google-signin wide" id="google-signin" type="button">
         <span class="google-g" aria-hidden="true">G</span>
