@@ -154,7 +154,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         island.setOrientation(LinearLayout.VERTICAL);
         island.setPadding(dp(15), dp(10), dp(15), dp(10));
         island.setBackground(panel(0xFF08090D, 0xFF34323E, 30));
-        island.setElevation(dp(14));
+        island.setElevation(dp(22));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView mark = text("◈", 17, 0xFFC9A9FF, true);
@@ -168,6 +168,11 @@ public final class NexoraIslandService extends NotificationListenerService {
         detail = text(latestText, 11, 0xFFB9B5C4, false);
         detail.setMaxLines(2);
         detail.setVisibility(View.GONE);
+        detail.setOnClickListener(v -> {
+            if (latestIntent != null) {
+                try { latestIntent.send(); } catch (PendingIntent.CanceledException ignored) {}
+            }
+        });
         island.addView(detail);
         actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
@@ -233,7 +238,12 @@ public final class NexoraIslandService extends NotificationListenerService {
                 | (expanded ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         detail.setVisibility(expanded ? View.VISIBLE : View.GONE);
         actions.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        try {
+        boolean reducedMotion = getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("reduced_motion", false);
+        if (reducedMotion) {
+            layout.width = targetWidth;
+            layout.height = targetHeight;
+            try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+        } else try {
             ValueAnimator morph = ValueAnimator.ofFloat(0f, 1f);
             morph.setDuration(360);
             morph.setInterpolator(new android.view.animation.OvershootInterpolator(0.72f));
