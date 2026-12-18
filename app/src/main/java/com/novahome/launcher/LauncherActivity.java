@@ -377,7 +377,9 @@ public class LauncherActivity extends Activity {
     private void showMenu() {
         String[] items = new String[] {
                 "Home", "Feature Pack 4.7", "What's Coming", "GRIMI AI", "Orbit", "Music",
-                "Check updates", "Share", "Suite", "Life", "Personalize", "About", "GRIMY VPN", "Control Center"
+                "Check updates", "Share", "Suite", "Life", "Personalize", "About",
+                "GRIMY VPN", "Control Center", "GRIMY FEATURES", "DEVICE COMMUNITY",
+                "ORBIT STUDIO", "OFFLINE SHARE"
         };
         new AlertDialog.Builder(this).setTitle("NEXORA").setItems(items, (d, which) -> {
             if (which == 0) showModeChooser();
@@ -396,6 +398,10 @@ public class LauncherActivity extends Activity {
                     .setPositiveButton("OK", null).show();
             else if (which == 12) startActivity(new Intent(this, GrimyVpnActivity.class));
             else if (which == 13) startActivity(new Intent(this, NexoraControlCenterActivity.class));
+            else if (which == 14) startActivity(new Intent(this, GrimyFeaturesActivity.class));
+            else if (which == 15) startActivity(new Intent(this, DeviceCommunityActivity.class));
+            else if (which == 16) startActivity(new Intent(this, OrbitStudioActivity.class));
+            else if (which == 17) startActivity(new Intent(this, OfflineShareActivity.class));
         }).show();
     }
 
