@@ -59,7 +59,10 @@ $("google-signin").addEventListener("click",async()=>{
     });
     if(error) throw error;
   } catch(error) {
-    setStatus("auth-status",error.message||"Google sign-in could not start.",true);
+    const message=(error.code==="provider_disabled"||error.code==="oauth_provider_not_supported")
+      ?"Google sign-in is not enabled in NEXORA authentication yet. Use email sign-in or Forgot password for now."
+      :(error.message||"Google sign-in could not start.");
+    setStatus("auth-status",message,true);
     button.disabled=false;
     button.querySelector("span:last-child").textContent="Continue with Google";
   }
