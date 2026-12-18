@@ -124,8 +124,19 @@ public final class MusicPlayerActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(14), dp(8), dp(14), dp(8));
-        setContentView(root);
+        root.setPadding(dp(14), dp(8), dp(14), dp(22));
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+
+        // One page-level scroller keeps the player, search and complete library
+        // reachable on compact screens and while the keyboard is open.
+        ScrollView pageScroll = new ScrollView(this);
+        pageScroll.setFillViewport(true);
+        pageScroll.setClipToPadding(false);
+        pageScroll.setVerticalScrollBarEnabled(false);
+        pageScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        pageScroll.addView(root, new ScrollView.LayoutParams(-1, -2));
+        setContentView(pageScroll);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -255,13 +266,11 @@ public final class MusicPlayerActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
 
-        ScrollView listScroll = new ScrollView(this);
-        listScroll.setFillViewport(false);
-        listScroll.setVerticalScrollBarEnabled(false);
+        // The library participates in the same page scroll to avoid nested-scroll traps.
         trackList = new LinearLayout(this);
         trackList.setOrientation(LinearLayout.VERTICAL);
-        listScroll.addView(trackList);
-        root.addView(listScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        trackList.setPadding(0, dp(2), 0, dp(18));
+        root.addView(trackList, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void playEntrance() {

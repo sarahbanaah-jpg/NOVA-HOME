@@ -80,6 +80,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".FeaturesActivity" android:exported="false" android:theme="@style/AppTheme"/>
+        <activity android:name=".NexoraControlCenterActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".PersonalizationActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".NexoraLifeActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".GrimyPhoneComingActivity" android:exported="false" android:theme="@style/AppTheme"/>
@@ -95,6 +96,7 @@
         <activity android:name=".GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".OrbitTermsActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".OrbitActivity" android:exported="false" android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".OrbitStudioActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <receiver android:name=".BootCompletedReceiver" android:exported="true" android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
