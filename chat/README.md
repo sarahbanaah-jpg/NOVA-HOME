@@ -30,14 +30,15 @@ Existing row-level security policies restrict messages to accepted contacts and 
 
 The workflow `.github/workflows/nexora-chat-pages.yml` deploys the `chat/` directory from `main`.
 
-1. In the GitHub repository, open Settings → Pages.
-2. Set Build and deployment → Source to **GitHub Actions**.
+1. In the Supabase Dashboard, open Authentication → URL Configuration and add the deployed Pages URL to the allowed Redirect URLs: `https://sarahbanaah-jpg.github.io/NOVA-HOME/`.
+2. In the GitHub repository, open Settings → Pages.
+3. Set Build and deployment → Source to **GitHub Actions**.
 3. Merge the chat changes into `main` or run the workflow manually.
-4. After the deployment succeeds, the site is available at:
+4. After the deployment succeeds, open the chat at:
 
    `https://sarahbanaah-jpg.github.io/NOVA-HOME/`
 
-   Chat path: `https://sarahbanaah-jpg.github.io/NOVA-HOME/` if Pages deploys the artifact at the site root. The exact chat entry point is the deployed site root.
+   The workflow publishes the contents of `chat/` at the Pages site root.
 
 ## Notification limits
 
