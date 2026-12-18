@@ -53,7 +53,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         root.addView(offset, new LinearLayout.LayoutParams(-1, dp(42)));
         offset.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                if (fromUser) getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_offset", value).apply();
+                if (fromUser) { getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_offset", value).apply(); notifyIslandSettingsChanged(); }
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
@@ -68,7 +68,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         root.addView(width, new LinearLayout.LayoutParams(-1, dp(42)));
         width.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                if (fromUser) getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_width", value + 140).apply();
+                if (fromUser) { getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_width", value + 140).apply(); notifyIslandSettingsChanged(); }
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
@@ -107,7 +107,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         LinearLayout.LayoutParams switchLp = new LinearLayout.LayoutParams(-2, -2);
         switchLp.gravity = Gravity.RIGHT;
         row.addView(toggle, switchLp);
-        toggle.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
+        toggle.setOnCheckedChangeListener((button, checked) -> { prefs.edit().putBoolean(key, checked).apply(); notifyIslandSettingsChanged(); });
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
         rowLp.topMargin = dp(8);
         root.addView(row, rowLp);
@@ -118,6 +118,15 @@ public final class NexoraIslandSetupActivity extends Activity {
         d.setCornerRadius(dp(14));
         d.setStroke(dp(1), 0x665B4A8A);
         return d;
+    }
+    private void notifyIslandSettingsChanged() {
+        Intent changed = new Intent("com.novahome.launcher.NEXORA_ISLAND_SETTINGS_CHANGED");
+        changed.setPackage(getPackageName());
+        sendBroadcast(changed);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        notifyIslandSettingsChanged();
     }
     private void openNotificationAccess() {
         try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
