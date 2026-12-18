@@ -10,6 +10,10 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.SeekBar;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,11 +27,52 @@ public final class NexoraIslandSetupActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22), dp(42), dp(22), dp(24));
         root.setBackgroundColor(0xFF08090D);
-        setContentView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
         TextView title = label("NEXORA ISLAND", 25, Color.WHITE, true);
         root.addView(title);
         TextView intro = label("A living pill for notifications, charging and GRIMI AI — available above your other apps when Android permissions are enabled.", 14, 0xFFAAA5B5, false);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2); ip.topMargin = dp(12); root.addView(intro, ip);
+        TextView settingsTitle = label("ISLAND EXPERIENCE", 11, 0xFFC9A9FF, true);
+        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(-1, -2);
+        settingsLp.topMargin = dp(22);
+        root.addView(settingsTitle, settingsLp);
+        addPreference(root, "Liquid motion", "Use the island's spring-style morph animation.", "reduced_motion", false);
+        addPreference(root, "Private notification previews", "Hide notification titles and message text in the island.", "hide_previews", false);
+        addPreference(root, "Live media controls", "Show album art, playback, track skip and seeking when supported.", "media_controls", true);
+        addPreference(root, "GRIMI AI in the island", "Allow prompts you explicitly send to the existing AI endpoint.", "ai_enabled", true);
+        TextView offsetLabel = label("VERTICAL POSITION", 11, 0xFFC9A9FF, true);
+        LinearLayout.LayoutParams offsetLp = new LinearLayout.LayoutParams(-1, -2);
+        offsetLp.topMargin = dp(16);
+        root.addView(offsetLabel, offsetLp);
+        SeekBar offset = new SeekBar(this);
+        offset.setMax(80);
+        offset.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 8));
+        root.addView(offset, new LinearLayout.LayoutParams(-1, dp(42)));
+        offset.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if (fromUser) getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_offset", value).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        TextView widthLabel = label("COMPACT WIDTH", 11, 0xFFC9A9FF, true);
+        LinearLayout.LayoutParams widthLp = new LinearLayout.LayoutParams(-1, -2);
+        widthLp.topMargin = dp(10);
+        root.addView(widthLabel, widthLp);
+        SeekBar width = new SeekBar(this);
+        width.setMax(120);
+        width.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190) - 140);
+        root.addView(width, new LinearLayout.LayoutParams(-1, dp(42)));
+        width.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if (fromUser) getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_width", value + 140).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
         addButton(root, "1  ·  ALLOW DISPLAY OVER OTHER APPS", () -> {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this))
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
@@ -44,6 +89,35 @@ public final class NexoraIslandSetupActivity extends Activity {
         });
         TextView privacy = label("Notification titles and previews are processed locally by this feature. GRIMI prompts are sent to the existing NEXORA AI endpoint when you choose to send them. You can revoke access in Android Settings at any time.", 12, 0xFF858090, false);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.topMargin = dp(24); root.addView(privacy, pp);
+    }
+    private void addPreference(LinearLayout root, String title, String subtitle, String key, boolean defaultValue) {
+        SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        row.setBackground(panel());
+        TextView heading = label(title, 13, Color.WHITE, true);
+        row.addView(heading);
+        TextView description = label(subtitle, 10, 0xFFAAA5B5, false);
+        LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(-1, -2);
+        descLp.topMargin = dp(3);
+        row.addView(description, descLp);
+        Switch toggle = new Switch(this);
+        toggle.setChecked(prefs.getBoolean(key, defaultValue));
+        LinearLayout.LayoutParams switchLp = new LinearLayout.LayoutParams(-2, -2);
+        switchLp.gravity = Gravity.RIGHT;
+        row.addView(toggle, switchLp);
+        toggle.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean(key, checked).apply());
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(8);
+        root.addView(row, rowLp);
+    }
+    private GradientDrawable panel() {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(0xFF171421);
+        d.setCornerRadius(dp(14));
+        d.setStroke(dp(1), 0x665B4A8A);
+        return d;
     }
     private void openNotificationAccess() {
         try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
