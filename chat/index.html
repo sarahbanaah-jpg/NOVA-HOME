@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090b12">
+  <meta name="description" content="NEXORA Chat — instant conversations in your browser.">
+  <title>NEXORA Chat</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <main id="auth-screen" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand-mark">N</div>
+      <p class="eyebrow">NEXORA COMMUNICATIONS</p>
+      <h1>Talk without<br><span>the delay.</span></h1>
+      <p class="muted intro">Private conversations, live presence and browser alerts — connected to your NEXORA account.</p>
+      <div class="auth-tabs">
+        <button class="tab active" id="login-tab" type="button">Sign in</button>
+        <button class="tab" id="signup-tab" type="button">Create account</button>
+      </div>
+      <form id="auth-form" class="auth-form">
+        <div id="signup-fields" class="hidden">
+          <label for="display-name">Display name</label>
+          <input id="display-name" autocomplete="name" maxlength="40" placeholder="How people see you">
+          <label for="username">Username</label>
+          <input id="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="your_username">
+          <small>3–24 letters, numbers or underscores.</small>
+        </div>
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
+        <button class="primary wide" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <p id="auth-status" class="status" role="status" aria-live="polite"></p>
+      <p class="fine-print">NEXORA accounts use the existing Supabase authentication service. Email confirmation may be required.</p>
+    </section>
+  </main>
+
+  <main id="chat-app" class="app-shell hidden">
+    <aside class="sidebar">
+      <header class="side-header">
+        <a class="brand" href="./" aria-label="NEXORA Chat home"><span class="brand-mark small">N</span><span>NEXORA <b>CHAT</b></span></a>
+        <button class="icon-button" id="settings-button" type="button" title="Account settings" aria-label="Account settings">⚙</button>
+      </header>
+      <div class="profile-strip">
+        <div class="avatar" id="my-avatar">N</div>
+        <div class="profile-copy"><strong id="my-name">Your account</strong><span id="my-handle">@username</span></div>
+        <span class="online-dot" title="Connected"></span>
+      </div>
+      <div class="side-actions">
+        <button class="primary" id="new-chat-button" type="button">＋ New chat</button>
+        <button class="icon-button notify-button" id="notify-button" type="button" title="Enable browser notifications" aria-label="Enable browser notifications">♧</button>
+      </div>
+      <div class="section-heading"><span>MESSAGES</span><span id="friend-count">0</span></div>
+      <nav id="conversation-list" class="conversation-list" aria-label="Conversations">
+        <div class="empty-note">Your conversations will appear here.</div>
+      </nav>
+      <div class="sidebar-footer"><span class="connection-indicator" id="connection-indicator"></span><span id="connection-label">Connecting…</span><button id="signout-button" type="button">Sign out</button></div>
+    </aside>
+
+    <section class="chat-panel">
+      <header class="chat-header">
+        <button class="back-button" id="mobile-back" type="button" aria-label="Back to conversations">‹</button>
+        <div class="avatar large" id="chat-avatar">N</div>
+        <div class="chat-heading"><h2 id="chat-title">Your space, connected.</h2><p id="chat-subtitle">Choose a conversation or start a new one.</p></div>
+        <div class="header-tools"><span class="secure-label">● LIVE</span><button class="icon-button" id="refresh-button" type="button" title="Refresh conversations" aria-label="Refresh conversations">↻</button></div>
+      </header>
+      <div id="welcome-state" class="welcome-state">
+        <div class="welcome-orbit"><span>✳</span></div>
+        <p class="eyebrow">YOUR NEXORA NETWORK</p>
+        <h2>Good conversations<br>start here.</h2>
+        <p>Find someone by username and send your first message.</p>
+        <button class="primary" id="welcome-new-chat" type="button">Find people <span>→</span></button>
+      </div>
+      <div id="message-area" class="message-area hidden" aria-live="polite">
+        <div id="message-list" class="message-list"></div>
+        <div id="typing-indicator" class="typing-indicator" aria-live="polite"></div>
+      </div>
+      <form id="composer" class="composer hidden">
+        <label class="sr-only" for="message-input">Write a message</label>
+        <input id="message-input" maxlength="4000" autocomplete="off" placeholder="Write a message…">
+        <span class="composer-hint">Enter to send</span>
+        <button class="send-button" type="submit" aria-label="Send message">↑</button>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="new-chat-dialog" class="modal">
+    <form method="dialog" class="modal-close-row"><button class="icon-button" aria-label="Close">×</button></form>
+    <p class="eyebrow">GROW YOUR NETWORK</p>
+    <h2>Find someone</h2>
+    <p class="muted">Search by their exact NEXORA username.</p>
+    <form id="find-user-form" class="search-form">
+      <label for="find-username">Username</label>
+      <div class="search-row"><input id="find-username" required maxlength="24" placeholder="e.g. alex_24"><button class="primary" type="submit">Search</button></div>
+    </form>
+    <div id="find-user-result" class="result-area" aria-live="polite"></div>
+    <div class="divider-label">FRIEND REQUESTS</div>
+    <div id="request-list" class="request-list"><p class="muted">Loading requests…</p></div>
+  </dialog>
+
+  <dialog id="account-dialog" class="modal">
+    <form method="dialog" class="modal-close-row"><button class="icon-button" aria-label="Close">×</button></form>
+    <p class="eyebrow">ACCOUNT</p><h2>Your NEXORA profile</h2>
+    <p id="account-email" class="muted"></p>
+    <button class="secondary wide" id="account-notify" type="button">Enable browser notifications</button>
+    <p id="account-status" class="status" role="status"></p>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
