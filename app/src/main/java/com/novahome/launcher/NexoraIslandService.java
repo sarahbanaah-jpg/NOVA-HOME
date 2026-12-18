@@ -608,4 +608,24 @@ public final class NexoraIslandService extends NotificationListenerService {
         island = null; headline = null; detail = null; actions = null; actionScroll = null; status = null; aiInput = null; mediaPanel = null; mediaController = null; mediaCallback = null;
     }
 
-    private GradientDrawable panel(int color, int stroke, int radius) {
+    private GradientDrawable panel(int color, int stroke, int radius) { 
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xE63C334D, color}); d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), stroke); return d;
+    }
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
+    }
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    @Override public void onDestroy() {
+        detachMediaSessions();
+        main.removeCallbacks(mediaTicker);
+        getSharedPreferences("nexora_island", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(islandPrefsListener);
+        removeIsland();
+        try { unregisterReceiver(batteryReceiver); } catch (Exception ignored) {}
+        if (settingsReceiverRegistered) { try { unregisterReceiver(settingsChangedReceiver); } catch (Exception ignored) {} settingsReceiverRegistered = false; }
+        io.shutdownNow();
+        super.onDestroy();
+    }
+}
