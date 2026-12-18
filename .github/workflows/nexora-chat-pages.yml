@@ -33,6 +33,7 @@ jobs:
           test -s chat/app.js
           test -s chat/sw.js
           test -s chat/manifest.webmanifest
+          node --check chat/app.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
