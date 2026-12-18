@@ -1,6 +1,11 @@
-name: Deploy NEXORA Chat
+name: NEXORA Chat CI and Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "chat/**"
+      - ".github/workflows/nexora-chat-pages.yml"
   push:
     branches: [main]
     paths:
@@ -18,10 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -34,6 +36,17 @@ jobs:
           test -s chat/sw.js
           test -s chat/manifest.webmanifest
           node --check chat/app.js
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
