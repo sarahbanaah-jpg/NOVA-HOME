@@ -131,8 +131,9 @@ public final class NexoraIslandService extends NotificationListenerService {
                     getPackageManager().getApplicationInfo(app, 0));
             if (title == null || title.length() == 0) title = label;
         } catch (Exception ignored) {}
-        latestTitle = title == null ? "Notification" : title.toString();
-        latestText = text == null ? "New activity" : text.toString();
+        boolean hidePreview = getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("hide_previews", false);
+        latestTitle = hidePreview ? "New notification" : (title == null ? "Notification" : title.toString());
+        latestText = hidePreview ? "Open the app to view it" : (text == null ? "New activity" : text.toString());
         latestIntent = n.contentIntent;
         main.post(() -> {
             if (headline != null) headline.setText(latestTitle);
@@ -204,13 +205,14 @@ public final class NexoraIslandService extends NotificationListenerService {
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-        layout = new WindowManager.LayoutParams(dp(190), dp(42), type,
+        int compactWidth = getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190);
+        layout = new WindowManager.LayoutParams(dp(compactWidth), dp(46), type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        layout.y = dp(8);
+        layout.y = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 8));
         try {
             windowManager.addView(island, layout);
             refreshCompact();
@@ -222,7 +224,8 @@ public final class NexoraIslandService extends NotificationListenerService {
     private void toggleExpanded() {
         if (island == null || layout == null) return;
         expanded = !expanded;
-        int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : dp(190);
+        int compactWidth = getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190);
+        int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : dp(compactWidth);
         int targetHeight = expanded ? dp(330) : dp(46);
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -262,7 +265,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private void pulse() {
-        if (island == null) return;
+        if (island == null || getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("reduced_motion", false)) return;
         island.animate().cancel();
         island.setScaleX(0.94f); island.setScaleY(0.94f);
         island.animate().scaleX(1f).scaleY(1f).setDuration(260).start();
@@ -292,6 +295,10 @@ public final class NexoraIslandService extends NotificationListenerService {
     private void askGrimi() {
         String prompt = aiInput == null ? "" : aiInput.getText().toString().trim();
         if (prompt.isEmpty()) return;
+        if (!getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("ai_enabled", true)) {
+            status.setText("GRIMI AI is disabled in Island settings.");
+            return;
+        }
         aiInput.setText("");
         status.setText("GRIMI is thinking…");
         io.execute(() -> {
@@ -467,6 +474,10 @@ public final class NexoraIslandService extends NotificationListenerService {
 
     private void refreshMedia() {
         if (mediaPanel == null) return;
+        if (!getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("media_controls", true)) {
+            mediaPanel.setVisibility(View.GONE);
+            return;
+        }
         if (mediaController == null) {
             mediaPanel.setVisibility(View.GONE);
             return;
