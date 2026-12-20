@@ -25,8 +25,8 @@ import org.json.JSONArray;
 import java.util.ArrayList;
 
 public class NexoraLifeActivity extends Activity {
-    private static final int BG = 0xFF080812;
-    private static final int CARD = 0xFF191626;
+    private static final int BG = 0xFF090910;
+    private static final int CARD = 0xFF171522;
     private static final String PREFS = "nexora_life_local";
     private final String[] names = {
         "Digital Diary", "Mood Check-in", "Habit Tracker", "Study Planner",
@@ -102,22 +102,13 @@ public class NexoraLifeActivity extends Activity {
         scroll.addView(content);
         setContentView(scroll);
 
-        LinearLayout brandRow = new LinearLayout(this);
-        brandRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView eyebrow = text("NEXORA  /  LIFE", 11, 0xFFC9A9FF, true);
-        brandRow.addView(eyebrow, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView privateTag = text("✦  YOUR SPACE", 10, 0xFFE9DFFF, true);
-        privateTag.setPadding(dp(11), dp(8), dp(11), dp(8));
-        privateTag.setBackground(panel(0xFF211B30, 0x664D3C69, 30));
-        brandRow.addView(privateTag);
-        content.addView(brandRow);
-        TextView title = text("Make today\nyour own.", 32, Color.WHITE, true);
-        title.setLetterSpacing(-0.035f);
-        LinearLayout.LayoutParams titleLp=params(-1,-2); titleLp.topMargin=dp(16);
-        content.addView(title,titleLp);
-        TextView intro = text("A thoughtful space for your plans, ideas and little wins.", 14, 0xFFBEB9CC, false);
-        LinearLayout.LayoutParams introLp=params(-1,-2); introLp.topMargin=dp(8);
-        content.addView(intro,introLp);
+        LinearLayout brandRow=new LinearLayout(this); brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView eyebrow=text("NEXORA  /  LIFE",11,0xFFC9A9FF,true); brandRow.addView(eyebrow,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView privateTag=text("✦  YOUR SPACE",10,0xFFE9DFFF,true); privateTag.setPadding(dp(11),dp(8),dp(11),dp(8)); privateTag.setBackground(panel(0xFF211B30,0x664D3C69,30)); brandRow.addView(privateTag); content.addView(brandRow);
+        TextView title=text("Make today\nyour own.",32,Color.WHITE,true); title.setLetterSpacing(-0.035f);
+        LinearLayout.LayoutParams titleLp=params(-1,-2); titleLp.topMargin=dp(16); content.addView(title,titleLp);
+        TextView intro=text("A thoughtful space for your plans, ideas and little wins.",14,0xFFBEB9CC,false);
+        LinearLayout.LayoutParams introLp=params(-1,-2); introLp.topMargin=dp(8); content.addView(intro,introLp);
 
         addFestiveHero();
         addSectionTitle("YOUR DAY", "Small steps count");
@@ -131,7 +122,7 @@ public class NexoraLifeActivity extends Activity {
         search.setSingleLine(true);
         search.setTextSize(14);
         search.setTextColor(Color.WHITE);
-        search.setHintTextColor(0xFF918BA3);
+        search.setHintTextColor(0xFFA9A3B8);
         search.setHint("⌕   Search your collections");
         search.setPadding(dp(16),0,dp(16),0);
         search.setBackground(panel(0xFF171A27,0xFF343448,18));
@@ -241,18 +232,18 @@ private boolean matchesCategory(int i,String category) {
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lp=params(-1,-2); lp.topMargin=dp(22); content.addView(row,lp);
         TextView left=text(heading,12,0xFFD0B7FF,true); row.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
-        TextView right=text(subheading,11,0xFFAAA8B8,false); row.addView(right);
+        TextView right=text(subheading,11,0xFF918BA3,false); row.addView(right);
     }
 
     private void addQuickTool(String icon,String title,String subtitle,View.OnClickListener listener) {
         LinearLayout tile=new LinearLayout(this); tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(15),dp(12),dp(15),dp(12)); tile.setBackground(panel(0xFF191624,0x554B3D68,20));
         LinearLayout.LayoutParams lp=params(-1,dp(66)); lp.topMargin=dp(8); content.addView(tile,lp);
-        TextView glyph=text(icon,20,0xFFE5C47D,true); glyph.setGravity(Gravity.CENTER);
+        TextView glyph=text(icon,21,0xFFD6B8FF,true); glyph.setGravity(Gravity.CENTER);
         tile.addView(glyph,new LinearLayout.LayoutParams(dp(38),dp(40)));
         LinearLayout copy=new LinearLayout(this); copy.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f); cp.leftMargin=dp(10); tile.addView(copy,cp);
-        copy.addView(text(title,14,Color.WHITE,true)); copy.addView(text(subtitle,11,0xFFAAA8B8,false));
+        copy.addView(text(title,14,Color.WHITE,true)); copy.addView(text(subtitle,11,0xFFA9A3B8,false));
         tile.addView(text("↗",18,0xFFD0B7FF,true)); tile.setOnClickListener(listener); animatePress(tile);
     }
 
@@ -262,14 +253,14 @@ private boolean matchesCategory(int i,String category) {
         card.setPadding(dp(15),dp(14),dp(12),dp(13));
         int[] fills={0xFF211B30,0xFF191D2C,0xFF241B2D,0xFF191B29};
         card.setBackground(panel(fills[index%fills.length],0x554A3D66,21));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(146),weight); lp.rightMargin=dp(6); card.setLayoutParams(lp); row.addView(card);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(146),weight); lp.rightMargin=dp(7); card.setLayoutParams(lp); row.addView(card);
         TextView icon=text(glyphs[index],23,(index%3==0?0xFFFFB8D9:0xFFD0B7FF),true);
         icon.setGravity(Gravity.CENTER); icon.setBackground(panel(0x332D2342,0x443E315A,15));
         card.addView(icon,new LinearLayout.LayoutParams(dp(43),dp(43)));
-        TextView name=text(names[index],13,Color.WHITE,true); name.setMaxLines(2);
+        TextView name=text(names[index],14,Color.WHITE,true); name.setMaxLines(2);
         LinearLayout.LayoutParams np=params(-1,-2); np.topMargin=dp(12); card.addView(name,np);
         TextView desc=text("OPEN SPACE   ↗",9,0xFFAFA7C4,true);
-        LinearLayout.LayoutParams dp1=params(-1,-2); dp1.topMargin=dp(4); card.addView(desc,dp1);
+        LinearLayout.LayoutParams dp1=params(-1,-2); dp1.topMargin=dp(7); card.addView(desc,dp1);
         card.setOnClickListener(v->openCollection(index)); animatePress(card);
     }
 
@@ -478,7 +469,7 @@ private boolean matchesCategory(int i,String category) {
         refresh[0].run();
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams al=params(-1,dp(54)); al.topMargin=dp(12); panel.addView(actions,al);
-        TextView close=text("CLOSE",12,0xFFB99BFF,true); close.setGravity(Gravity.CENTER);
+        TextView close=text("CLOSE",12,0xFFD0B7FF,true); close.setGravity(Gravity.CENTER);
         close.setBackground(panel(0xFF252638,0x443F3B55,16));
         actions.addView(close,new LinearLayout.LayoutParams(0,-1,1f)); close.setOnClickListener(v->sheet.dismiss());
         TextView add=text("＋  ADD ENTRY",12,Color.WHITE,true); add.setGravity(Gravity.CENTER);
