@@ -26,8 +26,21 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Orbit — Jarvis-style male voice.
@@ -36,8 +49,14 @@ import java.util.Locale;
  */
 public class OrbitActivity extends Activity implements TextToSpeech.OnInitListener {
     private static final int REQ_MIC = 7102;
+    private static final String SUPABASE_URL = "https://grdiscsxmmhlyoaxjnko.supabase.co";
+    private static final String SUPABASE_KEY = "sb_publishable_54Sme7i-L4s-m6wVwa0XCA_Se_XeUoI";
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
+    private final ArrayList<JSONObject> aiHistory = new ArrayList<>();
+    private String deviceId;
+    private boolean aiRequestInProgress;
     private LinearLayout chatLog;
     private ScrollView scroll;
     private EditText input;
@@ -56,6 +75,13 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
         getWindow().setStatusBarColor(0xFF030712);
         getWindow().setNavigationBarColor(0xFF030712);
         tts = new TextToSpeech(this, this);
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("grimi_ai", MODE_PRIVATE);
+        deviceId = prefs.getString("device_id", null);
+        if (deviceId == null || deviceId.trim().isEmpty()) {
+            deviceId = UUID.randomUUID().toString();
+            prefs.edit().putString("device_id", deviceId).apply();
+        }
         buildUi();
         initRecognizer();
     }
@@ -419,8 +445,12 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
 
         addBubble("You", cleaned, true);
         String reply = handleLocal(cleaned);
-        addBubble("Orbit", reply, false);
-        speakJarvis(reply);
+        if (reply != null && !reply.trim().isEmpty()) {
+            addBubble("Orbit", reply, false);
+            speakJarvis(reply);
+        } else {
+            askOrbitAI(cleaned);
+        }
     }
 
     private boolean phoneControlOn() {
@@ -435,16 +465,10 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
             stopContinuous();
             return "Microphone offline. Tap MIC when you need me again.";
         }
-        if (lower.contains("hello") || lower.equals("hi") || lower.contains("hey orbit") || lower.equals("hey"))
-            return a11y
-                    ? "Hello. Phone control is online. How may I assist you?"
-                    : "Hello. Enable Accessibility in SETUP when you want full phone control.";
         if (lower.contains("enable") && (lower.contains("access") || lower.contains("it") || lower.contains("permission")))
             return a11y
                     ? "Confirmed. Phone control is already active. Try commands like open WhatsApp, go home, or read the screen."
                     : "Please open SETUP and turn on the Orbit accessibility service, then return here.";
-        if (lower.contains("what can you do") || lower.contains("help"))
-            return "I can open apps, adjust volume and brightness, control media, set timers, read the screen, and use accessibility gestures — at your service.";
         if (lower.contains("whatsapp")) { openApp("com.whatsapp"); return "Opening WhatsApp."; }
         if (lower.contains("youtube")) { openApp("com.google.android.youtube"); return "Opening YouTube."; }
         if (lower.contains("chrome")) { openApp("com.android.chrome"); return "Opening Chrome."; }
@@ -460,9 +484,106 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
                 return "Enable Accessibility in SETUP first.";
             } catch (Throwable t) { return "Enable Accessibility in SETUP first."; }
         }
-        if (a11y)
-            return "Understood. Phone control is on. Try open WhatsApp, go home, or ask what I can do.";
-        return "Understood. Enable Accessibility in SETUP for full Jarvis-level control, then try commands like open WhatsApp, or go home.";
+        return null; // General conversation is handled by the AI backend.
+    }
+
+    private void askOrbitAI(String prompt) {
+        if (aiRequestInProgress) {
+            toast("Orbit is still preparing a reply. Please wait.");
+            return;
+        }
+        aiRequestInProgress = true;
+        setStatus("Orbit is thinking…");
+        JSONObject userMessage = new JSONObject();
+        try {
+            userMessage.put("role", "user");
+            userMessage.put("content", prompt);
+            aiHistory.add(userMessage);
+            while (aiHistory.size() > 12) aiHistory.remove(0);
+        } catch (Exception ignored) {}
+
+        aiExecutor.execute(() -> {
+            String answer = null;
+            String error = null;
+            HttpURLConnection connection = null;
+            try {
+                URL endpoint = new URL(SUPABASE_URL + "/functions/v1/grimi-ai");
+                connection = (HttpURLConnection) endpoint.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
+                connection.setDoOutput(true);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("apikey", SUPABASE_KEY);
+
+                JSONObject payload = new JSONObject();
+                payload.put("device_id", deviceId);
+                payload.put("assistant", "orbit");
+                JSONArray messages = new JSONArray();
+                for (JSONObject item : aiHistory) messages.put(item);
+                payload.put("messages", messages);
+
+                try (OutputStream stream = connection.getOutputStream()) {
+                    stream.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+                    stream.flush();
+                }
+
+                int code = connection.getResponseCode();
+                InputStream responseStream = code >= 200 && code < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder body = new StringBuilder();
+                if (responseStream != null) {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(responseStream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null && body.length() < 100000) {
+                            body.append(line);
+                        }
+                    }
+                }
+                JSONObject response = new JSONObject(body.toString());
+                if (code < 200 || code >= 300) {
+                    error = response.optString("error", "");
+                    if (error.isEmpty()) error = code == 429
+                            ? "The AI service has reached its provider or server usage limit."
+                            : "Orbit's AI service returned HTTP " + code + ". Please try again.";
+                } else {
+                    answer = response.optString("answer", "").trim();
+                    if (answer.isEmpty()) error = "Orbit received an empty AI response. Please try again.";
+                }
+            } catch (java.net.SocketTimeoutException e) {
+                error = "Orbit's AI service timed out. Check your connection and try again.";
+            } catch (Exception e) {
+                error = "Orbit could not reach the AI service. Check your connection and try again.";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+
+            final String finalAnswer = answer;
+            final String finalError = error;
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                aiRequestInProgress = false;
+                if (finalAnswer != null && !finalAnswer.isEmpty()) {
+                    try {
+                        JSONObject assistantMessage = new JSONObject();
+                        assistantMessage.put("role", "assistant");
+                        assistantMessage.put("content", finalAnswer);
+                        aiHistory.add(assistantMessage);
+                        while (aiHistory.size() > 12) aiHistory.remove(0);
+                    } catch (Exception ignored) {}
+                    addBubble("Orbit", finalAnswer, false);
+                    speakJarvis(finalAnswer);
+                } else {
+                    String message = finalError == null ? "Orbit could not respond. Please try again." : finalError;
+                    addBubble("Orbit", message, false);
+                    speakJarvis(message);
+                }
+                setStatus(statusText());
+            });
+        });
     }
 
     private void openApp(String pkg) {
@@ -558,6 +679,7 @@ public class OrbitActivity extends Activity implements TextToSpeech.OnInitListen
     @Override
     protected void onDestroy() {
         stopContinuous();
+        aiExecutor.shutdownNow();
         try {
             if (recognizer != null) {
                 recognizer.destroy();
