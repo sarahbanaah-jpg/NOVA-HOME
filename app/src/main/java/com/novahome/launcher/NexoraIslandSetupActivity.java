@@ -83,6 +83,14 @@ public final class NexoraIslandSetupActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
+        addSlider(root, "ISLAND HEIGHT", "island_height", 32, 56, 36);
+        addSlider(root, "GLASS BEND  \u00b7  Android 14+", "glass_bend", 0, 48, 28);
+        if (Build.VERSION.SDK_INT >= 33) {
+            addButton(root, "TURN OFF PHONE POP-UPS", () -> {
+                try { startActivity(new Intent(Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS)); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+            });
+        }
         addButton(root, "1  ·  ALLOW DISPLAY OVER OTHER APPS", () -> {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
@@ -129,6 +137,28 @@ public final class NexoraIslandSetupActivity extends Activity {
         TextView privacy = label("Notification titles and previews are processed locally by this feature. GRIMI prompts are sent to the existing NEXORA AI endpoint when you choose to send them. You can revoke access in Android Settings at any time.", 12, 0xFF858090, false);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.topMargin = dp(24); root.addView(privacy, pp);
     }
+    private void addSlider(LinearLayout root, String name, String key, int min, int max, int fallback) {
+        SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
+        TextView heading = label(name, 11, 0xFFC9A9FF, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        root.addView(heading, lp);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(prefs.getInt(key, fallback) - min);
+        root.addView(bar, new LinearLayout.LayoutParams(-1, dp(42)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seek, int value, boolean fromUser) {
+                if (fromUser) {
+                    prefs.edit().putInt(key, value + min).apply();
+                    notifyIslandSettingsChanged();
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seek) {}
+            @Override public void onStopTrackingTouch(SeekBar seek) {}
+        });
+    }
+
     private void addPreference(LinearLayout root, String title, String subtitle, String key, boolean defaultValue) {
         SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
         LinearLayout row = new LinearLayout(this);

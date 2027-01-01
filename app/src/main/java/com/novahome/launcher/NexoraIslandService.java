@@ -89,6 +89,10 @@ public final class NexoraIslandService extends NotificationListenerService {
         if (layout == null || island == null) return;
         if ("island_offset".equals(key)) layout.y = topPx();
         if ("island_width".equals(key) && !expanded) layout.width = compactWidthPx();
+        if ("island_height".equals(key) && !expanded) layout.height = compactHeightPx();
+        if ("island_height".equals(key)) try { pushLayout(); } catch (Exception ignored) {}
+        if ("glass_bend".equals(key)) island.invalidate();
+        if ("glass_bend".equals(key) && lens != null) lens.invalidateSelf();
         if ("liquid_glass".equals(key)) {
             detachMediaSessions();
             removeIsland();
@@ -154,7 +158,10 @@ public final class NexoraIslandService extends NotificationListenerService {
             if (layout != null && island != null) {
                 SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
                 layout.y = topPx();
-                if (!expanded) layout.width = compactWidthPx();
+                if (!expanded) {
+                    layout.width = compactWidthPx();
+                    layout.height = compactHeightPx();
+                }
                 try { pushLayout(); } catch (Exception ignored) {}
                 refreshMedia();
                 refreshCompact();
@@ -265,7 +272,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             refreshCompact();
             if (detail != null) detail.setText(latestText);
             if (actions != null) buildNotificationActions(n);
-            if ((n.flags & Notification.FLAG_ONGOING_EVENT) == 0) peek(latestTitle + "  \u00b7  " + latestText);
+            if ((n.flags & Notification.FLAG_ONGOING_EVENT) == 0) peek(latestTitle + "\n" + latestText);
         });
     }
 
@@ -298,7 +305,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         detail.setMaxLines(2);
         detail.setVisibility(View.GONE);
         detail.setOnClickListener(v -> {
-            if (!expanded) {
+            if (!expanded && !(peeking && latestIntent != null)) {
                 toggleExpanded();
                 return;
             }
@@ -386,7 +393,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         island.setOnTouchListener(touch);
 
         int type = windowType();
-        layout = new WindowManager.LayoutParams(compactWidthPx(), dp(36), type,
+        layout = new WindowManager.LayoutParams(compactWidthPx(), compactHeightPx(), type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -432,7 +439,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         }
         applyLook();
         int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : compactWidthPx();
-        int targetHeight = expanded ? dp(390) : dp(36);
+        int targetHeight = expanded ? dp(390) : compactHeightPx();
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -523,6 +530,10 @@ public final class NexoraIslandService extends NotificationListenerService {
         } else island.setBackground(glass);
     }
 
+    private int compactHeightPx() {
+        return dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_height", 36));
+    }
+
     private int compactWidthPx() {
         int chosen = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190));
         return Math.min(chosen, getResources().getDisplayMetrics().widthPixels - dp(20));
@@ -576,17 +587,17 @@ public final class NexoraIslandService extends NotificationListenerService {
                 || (keyguard != null && keyguard.isKeyguardLocked())) return;
         main.removeCallbacks(endPeek);
         peeking = true;
-        detail.setMaxLines(1);
+        detail.setMaxLines(2);
         detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         detail.setGravity(Gravity.CENTER);
         detail.setText(line);
         detail.setVisibility(View.VISIBLE);
         layout.width = Math.max(compactWidthPx(),
                 Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(20)));
-        layout.height = dp(62);
+        layout.height = compactHeightPx() + dp(42);
         try { pushLayout(); } catch (Exception ignored) {}
         pulse();
-        main.postDelayed(endPeek, 3500);
+        main.postDelayed(endPeek, 5000);
     }
 
     private final Runnable endPeek = new Runnable() {
@@ -597,7 +608,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             detail.setVisibility(View.GONE);
             detail.setText(latestText);
             layout.width = compactWidthPx();
-            layout.height = dp(36);
+            layout.height = compactHeightPx();
             try { pushLayout(); } catch (Exception ignored) {}
         }
     };

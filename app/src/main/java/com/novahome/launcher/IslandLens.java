@@ -47,7 +47,7 @@ final class IslandLens extends Drawable {
             + "  half3 c = half3(content.eval(s - n * bend * 0.1).r, content.eval(s).g, content.eval(s + n * bend * 0.1).b);\n"
             + "  half3 soft = (content.eval(s + float2(3.0, 3.0)).rgb + content.eval(s + float2(-3.0, 3.0)).rgb\n"
             + "      + content.eval(s + float2(3.0, -3.0)).rgb + content.eval(s + float2(-3.0, -3.0)).rgb) * 0.25;\n"
-            + "  c = mix(c, soft, 0.5);\n"
+            + "  c = mix(c, soft, 0.35);\n"
             + "  c = mix(c, half3(0.05, 0.06, 0.1), dim);\n"
             + "  float rim = smoothstep(-4.0, -0.5, d);\n"
             + "  c += half3(rim * (0.15 + 0.45 * abs(dot(n, float2(-0.45, -0.89)))));\n"
@@ -71,7 +71,7 @@ final class IslandLens extends Drawable {
         @Override public void run() {
             if (!running) return;
             capture();
-            main.postDelayed(this, 400);
+            main.postDelayed(this, 340);
         }
     };
 
@@ -137,9 +137,10 @@ final class IslandLens extends Drawable {
         shader.setFloatUniform("size", b.width(), b.height());
         shader.setFloatUniform("origin", at[0] - window.left, at[1] - window.top);
         shader.setFloatUniform("radius", Math.min(radius, b.height() / 2f));
-        shader.setFloatUniform("bezel", 16f * density);
-        shader.setFloatUniform("strength", 22f * density);
-        shader.setFloatUniform("dim", dense ? 0.62f : 0.18f);
+        shader.setFloatUniform("bezel", 18f * density);
+        shader.setFloatUniform("strength", density * service.getSharedPreferences("nexora_island", Context.MODE_PRIVATE)
+                .getInt("glass_bend", 28));
+        shader.setFloatUniform("dim", dense ? 0.55f : 0.08f);
         paint.setShader(shader);
         canvas.drawRect(b, paint);
     }
