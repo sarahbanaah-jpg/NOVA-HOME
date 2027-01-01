@@ -52,7 +52,7 @@
         android:name=".NexoraApplication"
         android:hardwareAccelerated="true"
         android:allowBackup="false"
-        android:label="NEXORA"
+        android:label="@string/app_name"
         android:icon="@drawable/grimy_movies_icon"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
@@ -73,6 +73,8 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/orbit_accessibility_service"/>
         </service>
         <service android:name=".OrbitBubbleService" android:exported="false"/>
+        <service android:name=".NexoraIslandService" android:label="NEXORA ISLAND" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
+        <activity android:name=".NexoraIslandSetupActivity" android:exported="false" android:theme="@style/AppTheme"/>
         <activity android:name=".LauncherActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

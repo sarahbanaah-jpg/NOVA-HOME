@@ -123,6 +123,17 @@ jobs:
             -H "Content-Type: application/json" \
             -d "{\"version\":\"$RELEASE_VERSION\",\"releaseUrl\":\"https://github.com/$GITHUB_REPOSITORY/releases/tag/v$RELEASE_VERSION\"}" \
             https://us-central1-nova-6744d.cloudfunctions.net/announceRelease
+      - name: Publish island test pre-release
+        if: env.NOVA_KEYSTORE_BASE64 != '' && github.head_ref == 'claude/island-camera-fit'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: island-test
+          name: NEXORA Island test build
+          body: Test build for trying the island. Not a public release.
+          prerelease: true
+          make_latest: 'false'
+          target_commitish: ${{ github.event.pull_request.head.sha }}
+          files: app/build/outputs/apk/release/app-release.apk
       - name: Upload signed branch test APK
         if: github.ref != 'refs/heads/main' && env.NOVA_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v4
