@@ -50,7 +50,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         root.addView(offsetLabel, offsetLp);
         SeekBar offset = new SeekBar(this);
         offset.setMax(80);
-        offset.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 8));
+        offset.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 4));
         root.addView(offset, new LinearLayout.LayoutParams(-1, dp(42)));
         offset.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {

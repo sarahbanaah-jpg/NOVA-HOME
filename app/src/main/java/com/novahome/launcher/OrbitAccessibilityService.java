@@ -214,6 +214,7 @@ public class OrbitAccessibilityService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        refreshIsland();
     }
 
     @Override
@@ -227,6 +228,12 @@ public class OrbitAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         instance = null;
+        refreshIsland();
         super.onDestroy();
+    }
+
+    private void refreshIsland() {
+        sendBroadcast(new android.content.Intent("com.novahome.launcher.NEXORA_ISLAND_SETTINGS_CHANGED")
+                .setPackage(getPackageName()));
     }
 }
