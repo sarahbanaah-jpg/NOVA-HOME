@@ -19,6 +19,7 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -83,7 +84,8 @@ public final class NexoraIslandService extends NotificationListenerService {
     private final SharedPreferences.OnSharedPreferenceChangeListener islandPrefsListener = (prefs, key) -> {
         if (layout == null || island == null) return;
         if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 4));
-        if ("island_width".equals(key) && !expanded) layout.width = dp(prefs.getInt(key, 190));
+        if ("island_width".equals(key) && !expanded) layout.width = compactWidthPx();
+        if ("liquid_glass".equals(key)) applyLook();
         try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
         if ("media_controls".equals(key)) {
             refreshMedia();
@@ -143,7 +145,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             if (layout != null && island != null) {
                 SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
                 layout.y = dp(prefs.getInt("island_offset", 4));
-                if (!expanded) layout.width = dp(prefs.getInt("island_width", 190));
+                if (!expanded) layout.width = compactWidthPx();
                 try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
                 refreshMedia();
                 refreshCompact();
@@ -267,10 +269,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         island = new LinearLayout(this);
         island.setOrientation(LinearLayout.VERTICAL);
         island.setPadding(dp(12), dp(4), dp(12), dp(4));
-        GradientDrawable black = new GradientDrawable();
-        black.setColor(Color.BLACK);
-        black.setCornerRadius(dp(22));
-        island.setBackground(black);
+        applyLook();
         island.setElevation(dp(28));
                 LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -360,8 +359,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         top.setOnTouchListener((view, event) -> islandGestures.onTouchEvent(event));
 
         int type = windowType();
-        int compactWidth = getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190);
-        layout = new WindowManager.LayoutParams(dp(compactWidth), dp(36), type,
+        layout = new WindowManager.LayoutParams(compactWidthPx(), dp(36), type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -390,8 +388,8 @@ public final class NexoraIslandService extends NotificationListenerService {
             mark.setText("◈");
             expandHint.setText("⌃");
         }
-        int compactWidth = getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190);
-        int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : dp(compactWidth);
+        applyLook();
+        int targetWidth = expanded ? Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(20)) : compactWidthPx();
         int targetHeight = expanded ? dp(390) : dp(36);
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -436,6 +434,41 @@ public final class NexoraIslandService extends NotificationListenerService {
         return Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+    /**
+     * Glass finish: tinted body, light sheen along the top and a bright rim. Overlay windows
+     * cannot blur only the area behind themselves, so the glass is drawn, not refracted.
+     */
+    private void applyLook() {
+        if (island == null) return;
+        float radius = dp(expanded ? 32 : 18);
+        if (!getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("liquid_glass", true)) {
+            GradientDrawable black = new GradientDrawable();
+            black.setColor(Color.BLACK);
+            black.setCornerRadius(radius);
+            island.setBackground(black);
+            return;
+        }
+        // The open panel is denser so that text stays readable over bright apps.
+        int[] tint = expanded
+                ? new int[]{0xF2343A52, 0xEB0E1018, 0xF2282440}
+                : new int[]{0xC04A5270, 0x990C0E16, 0xC0463A68};
+        GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TL_BR, tint);
+        body.setCornerRadius(radius);
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x59FFFFFF, 0x0DFFFFFF, 0x00FFFFFF, 0x26FFFFFF});
+        sheen.setCornerRadius(radius);
+        GradientDrawable rim = new GradientDrawable();
+        rim.setColor(Color.TRANSPARENT);
+        rim.setCornerRadius(radius);
+        rim.setStroke(Math.max(1, dp(1)), 0x8CFFFFFF);
+        island.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{body, sheen, rim}));
+    }
+
+    private int compactWidthPx() {
+        int chosen = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190));
+        return Math.min(chosen, getResources().getDisplayMetrics().widthPixels - dp(20));
     }
 
     /** The middle stays empty because the camera is there. */

@@ -40,6 +40,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(-1, -2);
         settingsLp.topMargin = dp(22);
         root.addView(settingsTitle, settingsLp);
+        addPreference(root, "Liquid glass", "See-through finish with a glossy rim. Turn off for solid black.", "liquid_glass", true);
         addPreference(root, "Reduce motion", "Turn off morph and pulse animations for a calmer interface.", "reduced_motion", false);
         addPreference(root, "Private notification previews", "Hide notification titles and message text in the island.", "hide_previews", false);
         addPreference(root, "Live media controls", "Show album art, playback, track skip and seeking when supported.", "media_controls", true);
@@ -59,17 +60,17 @@ public final class NexoraIslandSetupActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
-        TextView widthLabel = label("COMPACT WIDTH", 11, 0xFFC9A9FF, true);
+        TextView widthLabel = label("ISLAND WIDTH  ·  drag to resize", 11, 0xFFC9A9FF, true);
         LinearLayout.LayoutParams widthLp = new LinearLayout.LayoutParams(-1, -2);
         widthLp.topMargin = dp(10);
         root.addView(widthLabel, widthLp);
         SeekBar width = new SeekBar(this);
-        width.setMax(120);
-        width.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190) - 140);
+        width.setMax(230);
+        width.setProgress(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_width", 190) - 110);
         root.addView(width, new LinearLayout.LayoutParams(-1, dp(42)));
         width.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                if (fromUser) { getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_width", value + 140).apply(); notifyIslandSettingsChanged(); }
+                if (fromUser) { getSharedPreferences("nexora_island", MODE_PRIVATE).edit().putInt("island_width", value + 110).apply(); notifyIslandSettingsChanged(); }
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
