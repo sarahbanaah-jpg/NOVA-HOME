@@ -20,6 +20,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 
 public final class NexoraIslandSetupActivity extends Activity {
+    private TextView layerStatus;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF08090D);
@@ -36,6 +37,13 @@ public final class NexoraIslandSetupActivity extends Activity {
         root.addView(title);
         TextView intro = label("A living pill for notifications, charging and GRIMI AI — available above your other apps when Android permissions are enabled. Allow unrestricted battery use for the most reliable background behaviour.", 14, 0xFFAAA5B5, false);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2); ip.topMargin = dp(12); root.addView(intro, ip);
+        layerStatus = label("", 13, Color.WHITE, true);
+        layerStatus.setPadding(dp(12), dp(12), dp(12), dp(12));
+        layerStatus.setBackground(panel());
+        layerStatus.setOnClickListener(v -> openAccessibilitySettings());
+        LinearLayout.LayoutParams layerLp = new LinearLayout.LayoutParams(-1, -2);
+        layerLp.topMargin = dp(16);
+        root.addView(layerStatus, layerLp);
         TextView settingsTitle = label("ISLAND EXPERIENCE", 11, 0xFFC9A9FF, true);
         LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(-1, -2);
         settingsLp.topMargin = dp(22);
@@ -158,7 +166,17 @@ public final class NexoraIslandSetupActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         notifyIslandSettingsChanged();
+        showLayerStatus();
+        layerStatus.postDelayed(this::showLayerStatus, 1200);
     }
+    private void showLayerStatus() {
+        boolean front = OrbitAccessibilityService.isConnected();
+        layerStatus.setText(front
+                ? "\u2713  Island is IN FRONT of the status icons."
+                : "\u2717  Accessibility is not running, so the island sits below the status bar. Tap here, open NEXORA ISLAND and switch it off, then on.");
+        layerStatus.setTextColor(front ? 0xFF6EE7A0 : 0xFFFFB454);
+    }
+
     private boolean hasNotificationAccess() {
         String enabled = Settings.Secure.getString(
                 getContentResolver(), "enabled_notification_listeners");

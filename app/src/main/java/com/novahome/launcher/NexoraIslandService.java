@@ -86,7 +86,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     private boolean preferenceListenerRegistered;
     private final SharedPreferences.OnSharedPreferenceChangeListener islandPrefsListener = (prefs, key) -> {
         if (layout == null || island == null) return;
-        if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 4));
+        if ("island_offset".equals(key)) layout.y = topPx();
         if ("island_width".equals(key) && !expanded) layout.width = compactWidthPx();
         if ("liquid_glass".equals(key)) {
             detachMediaSessions();
@@ -152,7 +152,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             if (island == null) showIsland();
             if (layout != null && island != null) {
                 SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
-                layout.y = dp(prefs.getInt("island_offset", 4));
+                layout.y = topPx();
                 if (!expanded) layout.width = compactWidthPx();
                 try { pushLayout(); } catch (Exception ignored) {}
                 refreshMedia();
@@ -297,6 +297,10 @@ public final class NexoraIslandService extends NotificationListenerService {
         detail.setMaxLines(2);
         detail.setVisibility(View.GONE);
         detail.setOnClickListener(v -> {
+            if (!expanded) {
+                toggleExpanded();
+                return;
+            }
             if (latestIntent != null) {
                 try { latestIntent.send(); } catch (PendingIntent.CanceledException ignored) {}
             }
@@ -369,20 +373,30 @@ public final class NexoraIslandService extends NotificationListenerService {
                 return false;
             }
         });
-        top.setOnTouchListener((view, event) -> islandGestures.onTouchEvent(event));
+        View.OnTouchListener touch = (view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                if (expanded) toggleExpanded();
+                return false;
+            }
+            jelly(event);
+            return islandGestures.onTouchEvent(event);
+        };
+        top.setOnTouchListener(touch);
+        island.setOnTouchListener(touch);
 
         int type = windowType();
         layout = new WindowManager.LayoutParams(compactWidthPx(), dp(36), type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT);
         if (accessibility != null) layout.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
         if (Build.VERSION.SDK_INT >= 30) {
             layout.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         }
         layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        layout.y = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 4));
+        layout.y = topPx();
         try {
             attachWindow(host);
             refreshCompact();
@@ -417,6 +431,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         int startWidth = layout.width, startHeight = layout.height;
         layout.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
                 | (layout.type == windowType() && OrbitAccessibilityService.isConnected()
                         ? WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS : 0)
                 | (expanded ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
@@ -429,8 +444,8 @@ public final class NexoraIslandService extends NotificationListenerService {
             try { pushLayout(); } catch (Exception ignored) {}
         } else try {
             ValueAnimator morph = ValueAnimator.ofFloat(0f, 1f);
-            morph.setDuration(360);
-            morph.setInterpolator(new android.view.animation.OvershootInterpolator(0.72f));
+            morph.setDuration(460);
+            morph.setInterpolator(new android.view.animation.OvershootInterpolator(1.5f));
             morph.addUpdateListener(a -> {
                 float p = (Float) a.getAnimatedValue();
                 layout.width = Math.round(startWidth + (targetWidth - startWidth) * p);
@@ -651,6 +666,29 @@ public final class NexoraIslandService extends NotificationListenerService {
         lp.rightMargin = dp(3);
         row.addView(button, lp);
         return button;
+    }
+
+    /** App overlays draw behind the status icons, so without accessibility the pill goes under the bar. */
+    private int topPx() {
+        int offset = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 4));
+        if (OrbitAccessibilityService.isConnected()) return offset;
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return offset + (id > 0 ? getResources().getDimensionPixelSize(id) : dp(28));
+    }
+
+    /** Squashes on press and springs back. */
+    private void jelly(MotionEvent event) {
+        if (island == null || expanded
+                || getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("reduced_motion", false)) return;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            island.animate().cancel();
+            island.animate().scaleX(0.95f).scaleY(0.86f).setDuration(90).start();
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            island.animate().cancel();
+            island.animate().scaleX(1f).scaleY(1f).setDuration(420)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+        }
     }
 
     /** The middle stays empty because the camera is there. */
