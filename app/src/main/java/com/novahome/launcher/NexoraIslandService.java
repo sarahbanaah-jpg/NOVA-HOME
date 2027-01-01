@@ -68,6 +68,9 @@ public final class NexoraIslandService extends NotificationListenerService {
     private boolean expanded;
     private TextView headline, mark, expandHint;
     private boolean unread;
+    private android.app.Dialog blurDialog;
+    private boolean peeking, torchOn, batterySeen;
+    private int barFrame;
     private TextView detail;
     private TextView status;
     private EditText aiInput;
@@ -85,8 +88,13 @@ public final class NexoraIslandService extends NotificationListenerService {
         if (layout == null || island == null) return;
         if ("island_offset".equals(key)) layout.y = dp(prefs.getInt(key, 4));
         if ("island_width".equals(key) && !expanded) layout.width = compactWidthPx();
-        if ("liquid_glass".equals(key)) applyLook();
-        try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+        if ("liquid_glass".equals(key)) {
+            detachMediaSessions();
+            removeIsland();
+            showIsland();
+            attachMediaSessions();
+        }
+        try { pushLayout(); } catch (Exception ignored) {}
         if ("media_controls".equals(key)) {
             refreshMedia();
             updateMediaTicker();
@@ -146,7 +154,7 @@ public final class NexoraIslandService extends NotificationListenerService {
                 SharedPreferences prefs = getSharedPreferences("nexora_island", MODE_PRIVATE);
                 layout.y = dp(prefs.getInt("island_offset", 4));
                 if (!expanded) layout.width = compactWidthPx();
-                try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+                try { pushLayout(); } catch (Exception ignored) {}
                 refreshMedia();
                 refreshCompact();
             }
@@ -163,8 +171,12 @@ public final class NexoraIslandService extends NotificationListenerService {
             int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
             if (level >= 0 && scale > 0) batteryLevel = Math.round(level * 100f / scale);
+            boolean wasCharging = charging;
+            boolean known = batterySeen;
+            batterySeen = true;
             charging = plugged != 0;
             refreshCompact();
+            if (known && charging && !wasCharging) peek("\u26a1 Charging  \u00b7  " + batteryLevel + "%");
         }
     };
 
@@ -252,7 +264,7 @@ public final class NexoraIslandService extends NotificationListenerService {
             refreshCompact();
             if (detail != null) detail.setText(latestText);
             if (actions != null) buildNotificationActions(n);
-            if (!expanded) pulse();
+            if ((n.flags & Notification.FLAG_ONGOING_EVENT) == 0) peek(latestTitle + "  \u00b7  " + latestText);
         });
     }
 
@@ -299,6 +311,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         actionScroll.setVisibility(View.GONE);
         actionScroll.addView(actions, new android.widget.FrameLayout.LayoutParams(-1, -2));
         island.addView(actionScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        addQuickTools();
         TextView aiLabel = text("✦  ASK GRIMI", 11, 0xFFC9A9FF, true);
         aiLabel.setPadding(0, dp(12), 0, dp(5));
         actions.addView(aiLabel);
@@ -371,9 +384,10 @@ public final class NexoraIslandService extends NotificationListenerService {
         layout.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         layout.y = dp(getSharedPreferences("nexora_island", MODE_PRIVATE).getInt("island_offset", 4));
         try {
-            windowManager.addView(island, layout);
+            attachWindow(host);
             refreshCompact();
         } catch (Exception e) {
+            blurDialog = null;
             island = null;
         }
     }
@@ -383,7 +397,16 @@ public final class NexoraIslandService extends NotificationListenerService {
         KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         if (!expanded && keyguard != null && keyguard.isKeyguardLocked()) return;
         expanded = !expanded;
+        main.removeCallbacks(endPeek);
+        main.removeCallbacks(barTicker);
+        peeking = false;
+        if (detail != null) {
+            detail.setMaxLines(2);
+            detail.setGravity(Gravity.START);
+            detail.setText(latestText);
+        }
         if (expanded) {
+            mark.setCompoundDrawables(null, null, null, null);
             unread = false;
             mark.setText("◈");
             expandHint.setText("⌃");
@@ -403,7 +426,7 @@ public final class NexoraIslandService extends NotificationListenerService {
         if (reducedMotion) {
             layout.width = targetWidth;
             layout.height = targetHeight;
-            try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+            try { pushLayout(); } catch (Exception ignored) {}
         } else try {
             ValueAnimator morph = ValueAnimator.ofFloat(0f, 1f);
             morph.setDuration(360);
@@ -412,12 +435,12 @@ public final class NexoraIslandService extends NotificationListenerService {
                 float p = (Float) a.getAnimatedValue();
                 layout.width = Math.round(startWidth + (targetWidth - startWidth) * p);
                 layout.height = Math.round(startHeight + (targetHeight - startHeight) * p);
-                try { windowManager.updateViewLayout(island, layout); } catch (Exception ignored) {}
+                try { pushLayout(); } catch (Exception ignored) {}
             });
             morph.start();
         } catch (Exception ignored) {
             layout.width = targetWidth; layout.height = targetHeight;
-            try { windowManager.updateViewLayout(island, layout); } catch (Exception ignoredAgain) {}
+            try { pushLayout(); } catch (Exception ignoredAgain) {}
         }
         if (expanded) {
             headline.setText("NEXORA ISLAND");
@@ -451,7 +474,10 @@ public final class NexoraIslandService extends NotificationListenerService {
             return;
         }
         // The open panel is denser so that text stays readable over bright apps.
-        int[] tint = expanded
+        boolean blur = blurDialog != null;
+        int[] tint = blur
+                ? (expanded ? new int[]{0x99343A52, 0x8A0E1018, 0x99282440} : new int[]{0x554A5270, 0x330C0E16, 0x55463A68})
+                : expanded
                 ? new int[]{0xF2343A52, 0xEB0E1018, 0xF2282440}
                 : new int[]{0xC04A5270, 0x990C0E16, 0xC0463A68};
         GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TL_BR, tint);
@@ -463,7 +489,13 @@ public final class NexoraIslandService extends NotificationListenerService {
         rim.setColor(Color.TRANSPARENT);
         rim.setCornerRadius(radius);
         rim.setStroke(Math.max(1, dp(1)), 0x8CFFFFFF);
-        island.setBackground(new LayerDrawable(new android.graphics.drawable.Drawable[]{body, sheen, rim}));
+        LayerDrawable glass = new LayerDrawable(new android.graphics.drawable.Drawable[]{body, sheen, rim});
+        if (blur && Build.VERSION.SDK_INT >= 31) {
+            island.setBackground(null);
+            island.setElevation(0);
+            blurDialog.getWindow().setBackgroundDrawable(glass);
+            blurDialog.getWindow().setBackgroundBlurRadius(dp(24));
+        } else island.setBackground(glass);
     }
 
     private int compactWidthPx() {
@@ -471,13 +503,172 @@ public final class NexoraIslandService extends NotificationListenerService {
         return Math.min(chosen, getResources().getDisplayMetrics().widthPixels - dp(20));
     }
 
+    /** Android 12+ can blur only what is behind a dialog window. Many budget phones switch this off. */
+    private boolean blurSupported() {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        WindowManager manager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        return manager.isCrossWindowBlurEnabled()
+                && getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("liquid_glass", true);
+    }
+
+    private void attachWindow(Context host) {
+        if (!blurSupported()) {
+            windowManager.addView(island, layout);
+            return;
+        }
+        blurDialog = new android.app.Dialog(host, android.R.style.Theme_Translucent_NoTitleBar);
+        android.view.Window window = blurDialog.getWindow();
+        window.setType(layout.type);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        blurDialog.setCancelable(false);
+        blurDialog.setContentView(island, new android.view.ViewGroup.LayoutParams(-1, -1));
+        window.setAttributes(layout);
+        applyLook();
+        blurDialog.show();
+    }
+
+    private void pushLayout() {
+        if (blurDialog != null) blurDialog.getWindow().setAttributes(layout);
+        else windowManager.updateViewLayout(island, layout);
+    }
+
+    private void detachWindow() {
+        if (blurDialog != null) {
+            blurDialog.dismiss();
+            blurDialog = null;
+        } else windowManager.removeView(island);
+    }
+
+    /** Briefly grows the closed pill to show one line under the camera. */
+    private void peek(String line) {
+        KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (island == null || layout == null || detail == null || expanded
+                || (keyguard != null && keyguard.isKeyguardLocked())) return;
+        main.removeCallbacks(endPeek);
+        peeking = true;
+        detail.setMaxLines(1);
+        detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        detail.setGravity(Gravity.CENTER);
+        detail.setText(line);
+        detail.setVisibility(View.VISIBLE);
+        layout.width = Math.max(compactWidthPx(),
+                Math.min(dp(320), getResources().getDisplayMetrics().widthPixels - dp(20)));
+        layout.height = dp(62);
+        try { pushLayout(); } catch (Exception ignored) {}
+        pulse();
+        main.postDelayed(endPeek, 3500);
+    }
+
+    private final Runnable endPeek = new Runnable() {
+        @Override public void run() {
+            if (!peeking) return;
+            peeking = false;
+            if (expanded || island == null || layout == null || detail == null) return;
+            detail.setVisibility(View.GONE);
+            detail.setText(latestText);
+            layout.width = compactWidthPx();
+            layout.height = dp(36);
+            try { pushLayout(); } catch (Exception ignored) {}
+        }
+    };
+
+    private final Runnable barTicker = new Runnable() {
+        @Override public void run() { refreshCompact(); }
+    };
+
+    private boolean musicPlaying() {
+        if (mediaController == null
+                || !getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("media_controls", true)) return false;
+        PlaybackState state = mediaController.getPlaybackState();
+        return state != null && state.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    private void showArt(boolean show) {
+        android.graphics.Bitmap art = null;
+        if (show && mediaController != null && mediaController.getMetadata() != null) {
+            art = mediaController.getMetadata().getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (art == null) art = mediaController.getMetadata().getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        }
+        if (art == null) {
+            mark.setCompoundDrawables(null, null, null, null);
+            if (show) mark.setText("\u266b");
+            return;
+        }
+        androidx.core.graphics.drawable.RoundedBitmapDrawable round =
+                androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(getResources(),
+                        android.graphics.Bitmap.createScaledBitmap(art, dp(22), dp(22), true));
+        round.setCircular(true);
+        round.setBounds(0, 0, dp(22), dp(22));
+        mark.setText("");
+        mark.setCompoundDrawables(round, null, null, null);
+    }
+
+    private void addQuickTools() {
+        LinearLayout row = new LinearLayout(this);
+        TextView torch = tool(row, "Torch");
+        torch.setOnClickListener(v -> {
+            try {
+                android.hardware.camera2.CameraManager cameras =
+                        (android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE);
+                for (String id : cameras.getCameraIdList()) {
+                    Boolean flash = cameras.getCameraCharacteristics(id)
+                            .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    if (flash != null && flash) {
+                        cameras.setTorchMode(id, !torchOn);
+                        torchOn = !torchOn;
+                        torch.setText(torchOn ? "Torch on" : "Torch");
+                        break;
+                    }
+                }
+            } catch (Exception e) {
+                Toast.makeText(this, "Torch is not available right now.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        for (int minutes : new int[]{1, 5, 10}) {
+            tool(row, minutes + " min").setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                            .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60)
+                            .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    toggleExpanded();
+                } catch (Exception e) {
+                    Toast.makeText(this, "No clock app accepted the timer.", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(10);
+        actions.addView(row, rowLp);
+    }
+
+    private TextView tool(LinearLayout row, String name) {
+        TextView button = text(name, 12, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(panel(0x66302C42, 0x55FFFFFF, 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        lp.leftMargin = dp(3);
+        lp.rightMargin = dp(3);
+        row.addView(button, lp);
+        return button;
+    }
+
     /** The middle stays empty because the camera is there. */
     private void refreshCompact() {
         if (headline == null || expanded) return;
         headline.setText("");
         boolean low = batteryLevel >= 0 && batteryLevel <= 20;
+        boolean playing = musicPlaying();
+        main.removeCallbacks(barTicker);
         mark.setText(charging ? "\u26a1" : "\u25c8");
-        expandHint.setText(charging || low ? batteryLevel + "%" : unread ? "\u25cf" : "");
+        showArt(playing);
+        if (playing) {
+            String[] bars = {"\u2582\u2585\u2587", "\u2585\u2587\u2583", "\u2587\u2583\u2585", "\u2583\u2586\u2582"};
+            expandHint.setText(bars[barFrame++ % bars.length]);
+            if (!getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("reduced_motion", false)) {
+                main.postDelayed(barTicker, 260);
+            }
+        } else expandHint.setText(charging || low ? batteryLevel + "%" : unread ? "\u25cf" : "");
     }
 
     private void pulse() {
@@ -701,6 +892,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private void refreshMedia() {
+        main.post(this::refreshCompact);
         if (mediaPanel == null) return;
         if (!getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("media_controls", true)) {
             mediaPanel.setVisibility(View.GONE);
@@ -746,7 +938,10 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private void removeIsland() {
-        if (windowManager != null && island != null) try { windowManager.removeView(island); } catch (Exception ignored) {}
+        main.removeCallbacks(endPeek);
+        main.removeCallbacks(barTicker);
+        peeking = false;
+        if (windowManager != null && island != null) try { detachWindow(); } catch (Exception ignored) {}
         island = null;
         layout = null;
         expanded = false;
