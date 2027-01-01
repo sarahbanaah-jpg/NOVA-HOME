@@ -173,6 +173,7 @@ public final class NexoraIslandSetupActivity extends Activity {
         boolean front = OrbitAccessibilityService.isConnected();
         layerStatus.setText(front
                 ? "\u2713  Island is IN FRONT of the status icons."
+                        + (Build.VERSION.SDK_INT >= 34 ? "\nRefracting glass is available." : "\nRefracting glass needs Android 14 or later.")
                 : "\u2717  Accessibility is not running, so the island sits below the status bar. Tap here, open NEXORA ISLAND and switch it off, then on.");
         layerStatus.setTextColor(front ? 0xFF6EE7A0 : 0xFFFFB454);
     }

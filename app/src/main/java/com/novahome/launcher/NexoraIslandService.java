@@ -69,6 +69,7 @@ public final class NexoraIslandService extends NotificationListenerService {
     private TextView headline, mark, expandHint;
     private boolean unread;
     private android.app.Dialog blurDialog;
+    private IslandLens lens;
     private boolean peeking, torchOn, batterySeen;
     private int barFrame;
     private TextView detail;
@@ -399,6 +400,10 @@ public final class NexoraIslandService extends NotificationListenerService {
         layout.y = topPx();
         try {
             attachWindow(host);
+            if (lensSupported()) {
+                lens = new IslandLens(accessibility, island, this::applyLook);
+                lens.start();
+            }
             refreshCompact();
         } catch (Exception e) {
             blurDialog = null;
@@ -489,6 +494,11 @@ public final class NexoraIslandService extends NotificationListenerService {
             return;
         }
         // The open panel is denser so that text stays readable over bright apps.
+        if (lens != null && lens.ready()) {
+            lens.setLook(radius, expanded);
+            island.setBackground(lens);
+            return;
+        }
         boolean blur = blurDialog != null;
         int[] tint = blur
                 ? (expanded ? new int[]{0x99343A52, 0x8A0E1018, 0x99282440} : new int[]{0x554A5270, 0x330C0E16, 0x55463A68})
@@ -520,9 +530,14 @@ public final class NexoraIslandService extends NotificationListenerService {
 
     /** Android 12+ can blur only what is behind a dialog window. Many budget phones switch this off. */
     private boolean blurSupported() {
-        if (Build.VERSION.SDK_INT < 31) return false;
+        if (Build.VERSION.SDK_INT < 31 || lensSupported()) return false;
         WindowManager manager = (WindowManager) getSystemService(WINDOW_SERVICE);
         return manager.isCrossWindowBlurEnabled()
+                && getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("liquid_glass", true);
+    }
+
+    private boolean lensSupported() {
+        return Build.VERSION.SDK_INT >= 34 && OrbitAccessibilityService.isConnected()
                 && getSharedPreferences("nexora_island", MODE_PRIVATE).getBoolean("liquid_glass", true);
     }
 
@@ -976,6 +991,10 @@ public final class NexoraIslandService extends NotificationListenerService {
     }
 
     private void removeIsland() {
+        if (lens != null) {
+            lens.stop();
+            lens = null;
+        }
         main.removeCallbacks(endPeek);
         main.removeCallbacks(barTicker);
         peeking = false;
